@@ -29,3 +29,14 @@ Dự án sử dụng monorepo với ba workspace:
 3. Xây dựng vòng lặp gameplay PvE: sưu tập tướng → lập đội hình → chiến đấu → nhận thưởng.
 4. Bổ sung nhiệm vụ, phát triển tướng và sự kiện.
 5. Triển khai quốc gia, chức quan và chiến trường lãnh thổ.
+
+
+## Identity & world foundation (Phase 2)
+- MySQL/MariaDB schema is introduced in `backend/migrations/001_identity_and_world.sql`.
+- Accounts use scrypt password hashes; raw passwords are never persisted.
+- Browser sessions use opaque random tokens in HttpOnly cookies; only SHA-256 token hashes are stored.
+- Authentication endpoints: register, login, logout and current-account lookup.
+- Server list is read from `game_servers`; the initial Hoa Linh server is seeded by the migration.
+- Character uniqueness is enforced by database constraints: one character per account per server and unique normalized character name per server.
+- Nation is stored as a non-null enum on character creation; no nation-change endpoint is exposed.
+- Character creation, item-backed renaming and population-balancing workflows are the next API slice; the rules are documented in `ACCOUNT-ONBOARDING-DESIGN.md`.

@@ -67,10 +67,9 @@ async function verifyPassword(password: string, encoded: string): Promise<boolea
 
 async function createSession(accountId: string, res: Response): Promise<void> {
   const token = randomBytes(32).toString("base64url");
-  const expiresAt = new Date(Date.now() + SESSION_TTL_SECONDS * 1000);
   await db.execute(
-    "INSERT INTO auth_sessions (id, account_id, token_hash, expires_at) VALUES (UUID(), ?, ?, ?)",
-    [accountId, hashToken(token), expiresAt],
+    "INSERT INTO auth_sessions (id, account_id, token_hash, expires_at) VALUES (UUID(), ?, ?, DATE_ADD(UTC_TIMESTAMP(3), INTERVAL 30 DAY))",
+    [accountId, hashToken(token)],
   );
   setSessionCookie(res, token);
 }

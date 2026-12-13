@@ -3,6 +3,19 @@ import type { ApiHealth, NationCode } from "@tamquoc/shared";
 
 type Step = "account" | "server" | "nation" | "character" | "complete";
 type Nation = { code: NationCode; name: string; title: string; motto: string; description: string; emblem: string; tone: string };
+type GameServer = { id: string; code: string; name: string; status: "OPEN" | "MAINTENANCE" | "CLOSED" };
+type CharacterProfile = { id: string; serverId: string; displayName: string; nation: NationCode };
+
+async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await fetch(path, {
+    ...init,
+    credentials: "include",
+    headers: { "Content-Type": "application/json", ...(init.headers as Record<string, string> | undefined) },
+  });
+  const payload = await response.json().catch(() => ({})) as { message?: string };
+  if (!response.ok) throw new Error(payload.message || "Không thể kết nối máy chủ. Vui lòng thử lại.");
+  return payload as T;
+}
 
 const nations: Nation[] = [
   { code: "WEI", name: "Ngụy", title: "Hùng cứ phương Bắc", motto: "Kỷ cương · Mưu lược · Thiết huyết", description: "Lấy phép tắc và tài trị quốc làm trọng. Quy tụ những mưu sĩ và danh tướng kiệt xuất.", emblem: "魏", tone: "wei" },
@@ -24,33 +37,95 @@ export default function App() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [server, setServer] = useState("hoa-linh-01");
+  const [servers, setServers] = useState<GameServer[]>([]);
+  const [serverName, setServerName] = useState("Hoa Linh · Khởi Nguyên");
   const [characterName, setCharacterName] = useState("");
   const [nation, setNation] = useState<NationCode | null>(null);
-  const [confirmed, setConfirmed] = useState(false);
+  const [accountEmail, setAccountEmail] = useState("");
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    fetch("/api/health")
-      .then((response) => response.json() as Promise<ApiHealth>)
-      .then((data) => setApiStatus(data.status === "ok" ? "Hệ thống API trực tuyến" : "API chưa sẵn sàng"))
-      .catch(() => setApiStatus("Chế độ xem giao diện · API chưa kết nối"));
+    apiRequest<ApiHealth>("/api/health")
+      .then((data) => setApiStatus(data.status === "ok" ? "Hệ thống API trực tuyến · Database kết nối" : "API chưa sẵn sàng"))
+      .catch(() => setApiStatus("API chưa kết nối"));
+
+    apiRequest<{ account: { id: string; email: string } }>("/api/auth/me")
+      .then(async ({ account }) => {
+        setAccountEmail(account.email);
+        const data = await apiRequest<{ servers: GameServer[] }>("/api/servers");
+        setServers(data.servers);
+        if (data.servers[0]) {
+          setServer(data.servers[0].code);
+          setServerName(data.servers[0].name);
+        }
+        setStep("server");
+      })
+      .catch(() => undefined);
   }, []);
 
   const selectedNation = nations.find((item) => item.code === nation);
   const stepIndex = steps.findIndex((item) => item.id === step);
 
-  function continueAccount() {
+  async function continueAccount() {
     setError("");
     if (!email.trim() || !/^\S+@\S+\.\S+$/.test(email)) return setError("Vui lòng nhập địa chỉ email hợp lệ.");
-    if (password.length < 8) return setError("Mật khẩu cần tối thiểu 8 ký tự trong bản thiết kế này.");
-    setStep("server");
+    if (password.length < 8) return setError("Mật khẩu phải có tối thiểu 8 ký tự.");
+    setBusy(true);
+    try {
+      const data = await apiRequest<{ account: { id: string; email: string } }>(`/api/auth/${accountMode}`, {
+        method: "POST",
+        body: JSON.stringify({ email, password }),
+      });
+      setAccountEmail(data.account.email);
+      const serverData = await apiRequest<{ servers: GameServer[] }>("/api/servers");
+      setServers(serverData.servers);
+      if (!serverData.servers.length) throw new Error("Hiện chưa có máy chủ khả dụng.");
+      setServer(serverData.servers[0].code);
+      setServerName(serverData.servers[0].name);
+      setStep("server");
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Không thể xác thực tài khoản.");
+    } finally {
+      setBusy(false);
+    }
   }
 
-  function continueCharacter() {
+  async function continueServer() {
+    setError("");
+    setBusy(true);
+    try {
+      const data = await apiRequest<{ character: CharacterProfile | null }>(`/api/characters?serverCode=${encodeURIComponent(server)}`);
+      if (data.character) {
+        setCharacterName(data.character.displayName);
+        setNation(data.character.nation);
+        setStep("complete");
+      } else {
+        setStep("nation");
+      }
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Không thể kiểm tra nhân vật.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function continueCharacter() {
     setError("");
     if (!/^[\p{L}\p{N}_ ]{3,16}$/u.test(characterName.trim())) return setError("Tên nhân vật dài 3–16 ký tự, chỉ gồm chữ, số, khoảng trắng hoặc dấu gạch dưới.");
-    setConfirmed(true);
-    setStep("complete");
+    if (!nation) return setError("Vui lòng chọn quốc gia.");
+    setBusy(true);
+    try {
+      await apiRequest("/api/characters", {
+        method: "POST",
+        body: JSON.stringify({ serverCode: server, nation, displayName: characterName.trim() }),
+      });
+      setStep("complete");
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Không thể tạo nhân vật.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   function confirmNation() {
@@ -59,8 +134,9 @@ export default function App() {
     setError("");
   }
 
-  function resetDemo() {
-    setStep("account"); setNation(null); setConfirmed(false); setCharacterName(""); setEmail(""); setPassword(""); setError("");
+  async function resetDemo() {
+    try { await apiRequest("/api/auth/logout", { method: "POST" }); } catch { /* local sign-out still proceeds */ }
+    setStep("account"); setNation(null); setCharacterName(""); setEmail(""); setPassword(""); setAccountEmail(""); setError("");
   }
 
   return (
@@ -97,19 +173,21 @@ export default function App() {
             <div className="tab-switch"><button className={accountMode === "register" ? "selected" : ""} onClick={() => setAccountMode("register")}>Tạo tài khoản</button><button className={accountMode === "login" ? "selected" : ""} onClick={() => setAccountMode("login")}>Đăng nhập</button></div>
             <label>Email tài khoản<input value={email} onChange={(event) => setEmail(event.target.value)} placeholder="minhchu@example.com" type="email" autoComplete="email" /></label>
             <label>Mật khẩu<input value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Tối thiểu 8 ký tự" type="password" autoComplete={accountMode === "register" ? "new-password" : "current-password"} /></label>
-            <p className="field-hint">Bản nghiệm thu giao diện: thông tin chưa được gửi hoặc lưu trữ.</p>
+            <p className="field-hint">Tài khoản được xác thực và lưu trên máy chủ. Mật khẩu được băm trước khi lưu trữ.</p>
             {error && <p className="inline-error">{error}</p>}
-            <button className="primary-button" onClick={continueAccount}>{accountMode === "register" ? "TẠO TÀI KHOẢN & TIẾP TỤC" : "ĐĂNG NHẬP & TIẾP TỤC"} <span>↗</span></button>
+            <button className="primary-button" disabled={busy} onClick={continueAccount}>{busy ? "ĐANG XỬ LÝ..." : accountMode === "register" ? "TẠO TÀI KHOẢN & TIẾP TỤC" : "ĐĂNG NHẬP & TIẾP TỤC"} <span>↗</span></button>
           </div>
         </div>}
 
         {step === "server" && <div className="step-content">
           <p className="content-lead">Mỗi máy chủ là một thế giới riêng. Mỗi tài khoản chỉ có một nhân vật trên một server, nhưng có thể tạo nhân vật độc lập ở các server khác.</p>
-          <div className="server-card selected-server" role="button" tabIndex={0} onClick={() => setServer("hoa-linh-01")} onKeyDown={(event) => event.key === "Enter" && setServer("hoa-linh-01")}>
-            <div className="server-icon">01</div><div className="server-info"><span className="server-tag">MÁY CHỦ KHAI MỞ</span><h3>Hoa Linh · Khởi Nguyên</h3><p>Thế giới đầu tiên · Dành cho tân minh chủ</p></div><div className="server-state"><i />Đang mở</div><span className="radio-mark">{server === "hoa-linh-01" ? "✓" : ""}</span>
-          </div>
-          <div className="server-note"><span>ⓘ</span><p>Hiện tại đang mở một máy chủ thử nghiệm. Các máy chủ mới sẽ xuất hiện tại đây khi hệ thống mở rộng.</p></div>
-          <div className="action-row"><button className="text-button" onClick={() => setStep("account")}>← Quay lại</button><button className="primary-button compact" onClick={() => setStep("nation")}>CHỌN MÁY CHỦ <span>↗</span></button></div>
+          {accountEmail && <p className="field-hint">Đang đăng nhập: {accountEmail}</p>}
+          {servers.map((item, index) => <div className={`server-card ${server === item.code ? "selected-server" : ""}`} role="button" tabIndex={item.status === "OPEN" ? 0 : -1} key={item.id} onClick={() => item.status === "OPEN" && setServer(item.code)} onKeyDown={(event) => event.key === "Enter" && item.status === "OPEN" && setServer(item.code)}>
+            <div className="server-icon">{String(index + 1).padStart(2, "0")}</div><div className="server-info"><span className="server-tag">{item.status === "OPEN" ? "MÁY CHỦ KHAI MỞ" : "MÁY CHỦ BẢO TRÌ"}</span><h3>{item.name}</h3><p>Thế giới độc lập · Nhân vật riêng theo máy chủ</p></div><div className="server-state"><i />{item.status === "OPEN" ? "Đang mở" : "Bảo trì"}</div><span className="radio-mark">{server === item.code ? "✓" : ""}</span>
+          </div>)}
+          {error && <p className="inline-error">{error}</p>}
+          <div className="server-note"><span>ⓘ</span><p>Danh sách máy chủ được tải trực tiếp từ hệ thống. Mỗi tài khoản chỉ có một nhân vật trên mỗi máy chủ.</p></div>
+          <div className="action-row"><button className="text-button" onClick={resetDemo}>Đăng xuất</button><button className="primary-button compact" disabled={busy || !servers.some((item) => item.code === server && item.status === "OPEN")} onClick={continueServer}>{busy ? "ĐANG KIỂM TRA..." : "CHỌN MÁY CHỦ"} <span>↗</span></button></div>
         </div>}
 
         {step === "nation" && <div className="step-content">
@@ -131,31 +209,22 @@ export default function App() {
         {step === "character" && <div className="step-content character-layout">
           <div className="portrait-preview"><div className="portrait-ring"><span>將</span></div><small>CHÂN DUNG MINH CHỦ</small><p>Hình đại diện có thể thay đổi trong trò chơi.</p></div>
           <div className="form-area character-form">
-            <span className="section-kicker">MÁY CHỦ · HOA LINH · QUỐC GIA ĐÃ CHỌN: {selectedNation?.name ?? "—"}</span><h3>Đặt danh xưng</h3><p className="content-lead">Tên này sẽ xuất hiện trong bảng xếp hạng, chiến trường và các hoạt động quốc gia. Mỗi tài khoản chỉ có một nhân vật trên server này.</p>
+            <span className="section-kicker">MÁY CHỦ · {serverName} · QUỐC GIA ĐÃ CHỌN: {selectedNation?.name ?? "—"}</span><h3>Đặt danh xưng</h3><p className="content-lead">Tên này sẽ xuất hiện trong bảng xếp hạng, chiến trường và các hoạt động quốc gia. Mỗi tài khoản chỉ có một nhân vật trên server này.</p>
             <label>Tên nhân vật<input value={characterName} onChange={(event) => setCharacterName(event.target.value)} maxLength={16} placeholder="Nhập danh xưng của bạn" /></label>
             <div className="name-counter">{characterName.length}/16 ký tự · Tối thiểu 3 ký tự</div>
             {error && <p className="inline-error">{error}</p>}
-            <div className="action-row"><button className="text-button" onClick={() => setStep("nation")}>← Quay lại</button><button className="primary-button compact" onClick={continueCharacter}>TẠO NHÂN VẬT <span>↗</span></button></div>
+            <div className="action-row"><button className="text-button" onClick={() => setStep("nation")}>← Quay lại</button><button className="primary-button compact" disabled={busy} onClick={continueCharacter}>{busy ? "ĐANG TẠO..." : "TẠO NHÂN VẬT"} <span>↗</span></button></div>
           </div>
         </div>}
 
-        {step === "character" && <div className="step-content character-layout">
-          <div className="portrait-preview"><div className="portrait-ring"><span>將</span></div><small>CHÂN DUNG MINH CHỦ</small><p>Hình đại diện có thể thay đổi trong trò chơi.</p></div>
-          <div className="form-area character-form">
-            <span className="section-kicker">MÁY CHỦ · HOA LINH · QUỐC GIA ĐÃ CHỌN: {selectedNation?.name ?? "—"}</span><h3>Đặt danh xưng</h3><p className="content-lead">Tên này sẽ xuất hiện trong bảng xếp hạng, chiến trường và các hoạt động quốc gia. Mỗi tài khoản chỉ có một nhân vật trên server này.</p>
-            <label>Tên nhân vật<input value={characterName} onChange={(event) => setCharacterName(event.target.value)} maxLength={16} placeholder="Nhập danh xưng của bạn" /></label>
-            <div className="name-counter">{characterName.length}/16 ký tự · Tối thiểu 3 ký tự</div>
-            {error && <p className="inline-error">{error}</p>}
-            <div className="action-row"><button className="text-button" onClick={() => setStep("nation")}>← Quay lại</button><button className="primary-button compact" onClick={continueCharacter}>TẠO NHÂN VẬT <span>↗</span></button></div>
-          </div>
-        </div>}
+
 
         {step === "complete" && <div className="step-content complete-state">
           <div className={`complete-seal ${selectedNation?.tone ?? ""}`}>{selectedNation?.emblem}</div>
           <span className="section-kicker">CHIẾU LỆNH ĐÃ BAN</span><h3>{characterName || "Minh Chủ"}</h3><p className="complete-subtitle">Đã gia nhập <strong>{selectedNation?.name}</strong> · {selectedNation?.title}</p>
-          <div className="summary-list"><div><span>Máy chủ</span><strong>Hoa Linh · Khởi Nguyên</strong></div><div><span>Nhân vật</span><strong>{characterName}</strong></div><div><span>Quốc gia</span><strong>{selectedNation?.name}</strong></div><div><span>Trạng thái</span><strong className="locked-state">Quốc gia đã khóa</strong></div></div>
+          <div className="summary-list"><div><span>Máy chủ</span><strong>{serverName}</strong></div><div><span>Nhân vật</span><strong>{characterName}</strong></div><div><span>Quốc gia</span><strong>{selectedNation?.name}</strong></div><div><span>Trạng thái</span><strong className="locked-state">Quốc gia đã khóa</strong></div></div>
           <p className="complete-note">Quốc gia đã được khóa cho nhân vật này. Mỗi tài khoản chỉ có một nhân vật trên mỗi server; người chơi vẫn có thể tạo nhân vật độc lập ở server khác. Đổi tên sẽ yêu cầu vật phẩm đổi tên. Cơ chế hỗ trợ phe yếu sẽ được thiết kế ở hệ thống quốc gia.</p>
-          <button className="primary-button" onClick={resetDemo}>TRẢI NGHIỆM LẠI LUỒNG THIẾT KẾ <span>↻</span></button>
+          <button className="primary-button" onClick={resetDemo}>ĐĂNG XUẤT <span>↻</span></button>
         </div>}
       </section>
       <footer className="site-footer"><span>HOA LINH · 三國傳奇</span><span>THIÊN HẠ CHƯA ĐỊNH · ANH HÙNG HỘI TỤ</span></footer>

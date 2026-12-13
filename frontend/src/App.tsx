@@ -182,7 +182,7 @@ export default function App() {
         {step === "server" && <div className="step-content">
           <p className="content-lead">Mỗi máy chủ là một thế giới riêng. Mỗi tài khoản chỉ có một nhân vật trên một server, nhưng có thể tạo nhân vật độc lập ở các server khác.</p>
           {accountEmail && <p className="field-hint">Đang đăng nhập: {accountEmail}</p>}
-          {servers.map((item, index) => <div className={`server-card ${server === item.code ? "selected-server" : ""}`} role="button" tabIndex={item.status === "OPEN" ? 0 : -1} key={item.id} onClick={() => item.status === "OPEN" && setServer(item.code)} onKeyDown={(event) => event.key === "Enter" && item.status === "OPEN" && setServer(item.code)}>
+          {servers.map((item, index) => <div className={`server-card ${server === item.code ? "selected-server" : ""}`} role="button" tabIndex={item.status === "OPEN" ? 0 : -1} key={item.id} onClick={() => { if (item.status === "OPEN") { setServer(item.code); setServerName(item.name); } }} onKeyDown={(event) => { if (event.key === "Enter" && item.status === "OPEN") { setServer(item.code); setServerName(item.name); } }}>
             <div className="server-icon">{String(index + 1).padStart(2, "0")}</div><div className="server-info"><span className="server-tag">{item.status === "OPEN" ? "MÁY CHỦ KHAI MỞ" : "MÁY CHỦ BẢO TRÌ"}</span><h3>{item.name}</h3><p>Thế giới độc lập · Nhân vật riêng theo máy chủ</p></div><div className="server-state"><i />{item.status === "OPEN" ? "Đang mở" : "Bảo trì"}</div><span className="radio-mark">{server === item.code ? "✓" : ""}</span>
           </div>)}
           {error && <p className="inline-error">{error}</p>}

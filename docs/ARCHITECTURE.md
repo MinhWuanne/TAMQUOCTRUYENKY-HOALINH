@@ -42,3 +42,11 @@ Dự án sử dụng monorepo với ba workspace:
 - Character profile exposes level, experience, creation timestamp and inventory from the server database.
 - Character renaming consumes one `RENAME_SCROLL` in the same transaction as the name update and audit event; the nation field remains immutable.
 - Item catalog and per-character inventory are introduced in migration `002_character_profile_inventory.sql`.
+
+
+## Hero collection foundation (Phase 3.1)
+- Hero definitions are stored in the server-independent `game_heroes` catalog.
+- Skill descriptions and unlock levels are stored in `hero_skills`; combat formulas/effects are intentionally not encoded yet.
+- Owned hero instances are stored in `character_heroes` and linked to a character, so ownership is isolated by game server through the character relationship.
+- Read APIs expose the active catalog and the authenticated character's roster: `GET /api/heroes/catalog` and `GET /api/heroes/roster?serverCode=...`.
+- No hero definitions are seeded in this foundation migration. Hero content, recruitment costs, duplicate handling, progression costs, formation rules and battle behavior remain separate design decisions.

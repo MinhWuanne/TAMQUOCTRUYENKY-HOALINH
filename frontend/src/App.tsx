@@ -109,7 +109,7 @@ export default function App() {
             <div className="server-icon">01</div><div className="server-info"><span className="server-tag">MÁY CHỦ KHAI MỞ</span><h3>Hoa Linh · Khởi Nguyên</h3><p>Thế giới đầu tiên · Dành cho tân minh chủ</p></div><div className="server-state"><i />Đang mở</div><span className="radio-mark">{server === "hoa-linh-01" ? "✓" : ""}</span>
           </div>
           <div className="server-note"><span>ⓘ</span><p>Hiện tại đang mở một máy chủ thử nghiệm. Các máy chủ mới sẽ xuất hiện tại đây khi hệ thống mở rộng.</p></div>
-          <div className="action-row"><button className="text-button" onClick={() => setStep("account")}>← Quay lại</button><button className="primary-button compact" onClick={() => setStep("character")}>CHỌN MÁY CHỦ <span>↗</span></button></div>
+          <div className="action-row"><button className="text-button" onClick={() => setStep("account")}>← Quay lại</button><button className="primary-button compact" onClick={() => setStep("nation")}>CHỌN MÁY CHỦ <span>↗</span></button></div>
         </div>}
 
         {step === "nation" && <div className="step-content">

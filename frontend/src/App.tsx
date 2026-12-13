@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ApiHealth, NationCode } from "@tamquoc/shared";
 
-type Step = "account" | "server" | "character" | "nation" | "complete";
+type Step = "account" | "server" | "nation" | "character" | "complete";
 type Nation = { code: NationCode; name: string; title: string; motto: string; description: string; emblem: string; tone: string };
 
 const nations: Nation[] = [
@@ -13,8 +13,8 @@ const nations: Nation[] = [
 const steps = [
   { id: "account", label: "Tài khoản" },
   { id: "server", label: "Máy chủ" },
-  { id: "character", label: "Nhân vật" },
   { id: "nation", label: "Quốc gia" },
+  { id: "character", label: "Nhân vật" },
 ];
 
 export default function App() {
@@ -104,23 +104,12 @@ export default function App() {
         </div>}
 
         {step === "server" && <div className="step-content">
-          <p className="content-lead">Mỗi máy chủ là một thế giới riêng. Nhân vật, quốc gia và lãnh thổ được quản lý độc lập trong thế giới bạn chọn.</p>
+          <p className="content-lead">Mỗi máy chủ là một thế giới riêng. Mỗi tài khoản chỉ có một nhân vật trên một server, nhưng có thể tạo nhân vật độc lập ở các server khác.</p>
           <div className="server-card selected-server" role="button" tabIndex={0} onClick={() => setServer("hoa-linh-01")} onKeyDown={(event) => event.key === "Enter" && setServer("hoa-linh-01")}>
             <div className="server-icon">01</div><div className="server-info"><span className="server-tag">MÁY CHỦ KHAI MỞ</span><h3>Hoa Linh · Khởi Nguyên</h3><p>Thế giới đầu tiên · Dành cho tân minh chủ</p></div><div className="server-state"><i />Đang mở</div><span className="radio-mark">{server === "hoa-linh-01" ? "✓" : ""}</span>
           </div>
           <div className="server-note"><span>ⓘ</span><p>Hiện tại đang mở một máy chủ thử nghiệm. Các máy chủ mới sẽ xuất hiện tại đây khi hệ thống mở rộng.</p></div>
           <div className="action-row"><button className="text-button" onClick={() => setStep("account")}>← Quay lại</button><button className="primary-button compact" onClick={() => setStep("character")}>CHỌN MÁY CHỦ <span>↗</span></button></div>
-        </div>}
-
-        {step === "character" && <div className="step-content character-layout">
-          <div className="portrait-preview"><div className="portrait-ring"><span>將</span></div><small>CHÂN DUNG MINH CHỦ</small><p>Hình đại diện có thể thay đổi trong trò chơi.</p></div>
-          <div className="form-area character-form">
-            <span className="section-kicker">MÁY CHỦ · HOA LINH</span><h3>Đặt danh xưng</h3><p className="content-lead">Tên này sẽ xuất hiện trong bảng xếp hạng, chiến trường và các hoạt động quốc gia.</p>
-            <label>Tên nhân vật<input value={characterName} onChange={(event) => setCharacterName(event.target.value)} maxLength={16} placeholder="Nhập danh xưng của bạn" /></label>
-            <div className="name-counter">{characterName.length}/16 ký tự · Tối thiểu 3 ký tự</div>
-            {error && <p className="inline-error">{error}</p>}
-            <div className="action-row"><button className="text-button" onClick={() => setStep("server")}>← Quay lại</button><button className="primary-button compact" onClick={continueCharacter}>TIẾP TỤC <span>↗</span></button></div>
-          </div>
         </div>}
 
         {step === "nation" && <div className="step-content">
@@ -130,16 +119,42 @@ export default function App() {
               <span className="nation-emblem">{item.emblem}</span><span className="nation-subtitle">{item.title}</span><strong>{item.name}</strong><span className="nation-motto">{item.motto}</span><span className="nation-description">{item.description}</span><span className="nation-select">{nation === item.code ? "ĐÃ CHỌN ✓" : "CHỌN QUỐC GIA"}</span>
             </button>)}
           </div>
-          <div className="nation-warning"><span>⚑</span><p><strong>Lựa chọn mang tính vĩnh viễn.</strong> Sau khi xác nhận, nhân vật không thể đổi quốc gia. Hãy cân nhắc trước khi quyết định.</p></div>
+          <div className="nation-warning"><span>⚑</span><p><strong>Quốc gia được khóa sau khi tạo nhân vật.</strong> Không thể đổi quốc gia về sau. Hệ thống sẽ theo dõi dân số từng phe và có thể áp dụng cơ chế hỗ trợ phe yếu, nhưng không đặt quota cứng ở giai đoạn đầu.</p></div>
           {error && <p className="inline-error">{error}</p>}
-          <div className="action-row"><button className="text-button" onClick={() => setStep("character")}>← Quay lại</button><button className="primary-button compact" disabled={!nation} onClick={confirmNation}>XÁC NHẬN QUỐC GIA <span>↗</span></button></div>
+          <div className="action-row"><button className="text-button" onClick={() => setStep("server")}>← Quay lại</button><button className="primary-button compact" disabled={!nation} onClick={confirmNation}>XÁC NHẬN QUỐC GIA <span>↗</span></button></div>
+        </div>}
+
+        
+
+        
+
+        {step === "character" && <div className="step-content character-layout">
+          <div className="portrait-preview"><div className="portrait-ring"><span>將</span></div><small>CHÂN DUNG MINH CHỦ</small><p>Hình đại diện có thể thay đổi trong trò chơi.</p></div>
+          <div className="form-area character-form">
+            <span className="section-kicker">MÁY CHỦ · HOA LINH · QUỐC GIA ĐÃ CHỌN: {selectedNation?.name ?? "—"}</span><h3>Đặt danh xưng</h3><p className="content-lead">Tên này sẽ xuất hiện trong bảng xếp hạng, chiến trường và các hoạt động quốc gia. Mỗi tài khoản chỉ có một nhân vật trên server này.</p>
+            <label>Tên nhân vật<input value={characterName} onChange={(event) => setCharacterName(event.target.value)} maxLength={16} placeholder="Nhập danh xưng của bạn" /></label>
+            <div className="name-counter">{characterName.length}/16 ký tự · Tối thiểu 3 ký tự</div>
+            {error && <p className="inline-error">{error}</p>}
+            <div className="action-row"><button className="text-button" onClick={() => setStep("nation")}>← Quay lại</button><button className="primary-button compact" onClick={continueCharacter}>TẠO NHÂN VẬT <span>↗</span></button></div>
+          </div>
+        </div>}
+
+        {step === "character" && <div className="step-content character-layout">
+          <div className="portrait-preview"><div className="portrait-ring"><span>將</span></div><small>CHÂN DUNG MINH CHỦ</small><p>Hình đại diện có thể thay đổi trong trò chơi.</p></div>
+          <div className="form-area character-form">
+            <span className="section-kicker">MÁY CHỦ · HOA LINH · QUỐC GIA ĐÃ CHỌN: {selectedNation?.name ?? "—"}</span><h3>Đặt danh xưng</h3><p className="content-lead">Tên này sẽ xuất hiện trong bảng xếp hạng, chiến trường và các hoạt động quốc gia. Mỗi tài khoản chỉ có một nhân vật trên server này.</p>
+            <label>Tên nhân vật<input value={characterName} onChange={(event) => setCharacterName(event.target.value)} maxLength={16} placeholder="Nhập danh xưng của bạn" /></label>
+            <div className="name-counter">{characterName.length}/16 ký tự · Tối thiểu 3 ký tự</div>
+            {error && <p className="inline-error">{error}</p>}
+            <div className="action-row"><button className="text-button" onClick={() => setStep("nation")}>← Quay lại</button><button className="primary-button compact" onClick={continueCharacter}>TẠO NHÂN VẬT <span>↗</span></button></div>
+          </div>
         </div>}
 
         {step === "complete" && <div className="step-content complete-state">
           <div className={`complete-seal ${selectedNation?.tone ?? ""}`}>{selectedNation?.emblem}</div>
           <span className="section-kicker">CHIẾU LỆNH ĐÃ BAN</span><h3>{characterName || "Minh Chủ"}</h3><p className="complete-subtitle">Đã gia nhập <strong>{selectedNation?.name}</strong> · {selectedNation?.title}</p>
-          <div className="summary-list"><div><span>Máy chủ</span><strong>Hoa Linh · Khởi Nguyên</strong></div><div><span>Nhân vật</span><strong>{characterName}</strong></div><div><span>Quốc gia</span><strong>{selectedNation?.name}</strong></div><div><span>Trạng thái</span><strong className="locked-state">Đã khóa lựa chọn</strong></div></div>
-          <p className="complete-note">Đây là bản xem trước luồng tạo nhân vật. Khi triển khai backend, lựa chọn quốc gia sẽ được lưu cố định theo nhân vật và máy chủ.</p>
+          <div className="summary-list"><div><span>Máy chủ</span><strong>Hoa Linh · Khởi Nguyên</strong></div><div><span>Nhân vật</span><strong>{characterName}</strong></div><div><span>Quốc gia</span><strong>{selectedNation?.name}</strong></div><div><span>Trạng thái</span><strong className="locked-state">Quốc gia đã khóa</strong></div></div>
+          <p className="complete-note">Quốc gia đã được khóa cho nhân vật này. Mỗi tài khoản chỉ có một nhân vật trên mỗi server; người chơi vẫn có thể tạo nhân vật độc lập ở server khác. Đổi tên sẽ yêu cầu vật phẩm đổi tên. Cơ chế hỗ trợ phe yếu sẽ được thiết kế ở hệ thống quốc gia.</p>
           <button className="primary-button" onClick={resetDemo}>TRẢI NGHIỆM LẠI LUỒNG THIẾT KẾ <span>↻</span></button>
         </div>}
       </section>

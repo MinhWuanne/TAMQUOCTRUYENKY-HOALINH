@@ -138,7 +138,7 @@ export default function App() {
 
   async function renameCharacter() {
     setError("");
-    if (!/^[\\p{L}\\p{N}_ ]{3,16}$/u.test(renameName.trim())) {
+    if (!/^[\p{L}\p{N}_ ]{3,16}$/u.test(renameName.trim())) {
       setError("Tên mới dài 3–16 ký tự, chỉ gồm chữ, số, khoảng trắng hoặc dấu gạch dưới.");
       return;
     }

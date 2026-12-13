@@ -280,3 +280,155 @@ apiRouter.post("/characters/rename", requireAuth, async (req, res) => {
     connection.release();
   }
 });
+
+
+type HeroCatalogRow = RowDataPacket & {
+  id: string;
+  code: string;
+  name: string;
+  title: string;
+  nation: "WEI" | "SHU" | "WU";
+  rarity_code: string;
+  role_code: string;
+  base_hp: number;
+  base_attack: number;
+  base_defense: number;
+  base_speed: number;
+};
+
+type HeroSkillRow = RowDataPacket & {
+  hero_id: string;
+  code: string;
+  name: string;
+  description: string;
+  skill_type: string;
+  unlock_level: number;
+  sort_order: number;
+};
+
+type OwnedHeroRow = RowDataPacket & {
+  instance_id: string;
+  hero_id: string;
+  code: string;
+  name: string;
+  title: string;
+  nation: "WEI" | "SHU" | "WU";
+  rarity_code: string;
+  role_code: string;
+  base_hp: number;
+  base_attack: number;
+  base_defense: number;
+  base_speed: number;
+  level: number;
+  experience: number;
+  stars: number;
+  acquired_source: string;
+  acquired_at: Date | string;
+};
+
+apiRouter.get("/heroes/catalog", requireAuth, async (req, res) => {
+  const nationCode = typeof req.query.nationCode === "string" ? req.query.nationCode : "";
+  if (nationCode && !["WEI", "SHU", "WU"].includes(nationCode)) {
+    res.status(400).json({ error: "INVALID_NATION", message: "Quốc gia không hợp lệ." });
+    return;
+  }
+
+  const sql = `SELECT id, code, name, title, nation, rarity_code, role_code,
+                      base_hp, base_attack, base_defense, base_speed
+               FROM game_heroes
+               WHERE is_active = 1 ${nationCode ? "AND nation = ?" : ""}
+               ORDER BY nation ASC, rarity_sort ASC, name ASC`;
+  const [heroes] = nationCode
+    ? await db.execute<HeroCatalogRow[]>(sql, [nationCode])
+    : await db.query<HeroCatalogRow[]>(sql);
+
+  if (!heroes.length) {
+    res.json({ heroes: [] });
+    return;
+  }
+
+  const placeholders = heroes.map(() => "?").join(", ");
+  const [skills] = await db.execute<HeroSkillRow[]>(
+    `SELECT hero_id, code, name, description, skill_type, unlock_level, sort_order
+     FROM hero_skills WHERE hero_id IN (${placeholders})
+     ORDER BY hero_id ASC, sort_order ASC`,
+    heroes.map((hero) => hero.id),
+  );
+  const skillsByHero = new Map<string, HeroSkillRow[]>();
+  for (const skill of skills) {
+    const currentSkills = skillsByHero.get(skill.hero_id) ?? [];
+    currentSkills.push(skill);
+    skillsByHero.set(skill.hero_id, currentSkills);
+  }
+
+  res.json({
+    heroes: heroes.map((hero) => ({
+      id: hero.id,
+      code: hero.code,
+      name: hero.name,
+      title: hero.title,
+      nation: hero.nation,
+      rarity: hero.rarity_code,
+      role: hero.role_code,
+      baseStats: {
+        hp: hero.base_hp,
+        attack: hero.base_attack,
+        defense: hero.base_defense,
+        speed: hero.base_speed,
+      },
+      skills: (skillsByHero.get(hero.id) ?? []).map((skill) => ({
+        code: skill.code,
+        name: skill.name,
+        description: skill.description,
+        type: skill.skill_type,
+        unlockLevel: skill.unlock_level,
+      })),
+    })),
+  });
+});
+
+apiRouter.get("/heroes/roster", requireAuth, async (req, res) => {
+  const serverCode = typeof req.query.serverCode === "string" ? req.query.serverCode : "";
+  if (!serverCode) {
+    res.status(400).json({ error: "SERVER_REQUIRED", message: "Vui lòng chọn máy chủ." });
+    return;
+  }
+
+  const [heroes] = await db.execute<OwnedHeroRow[]>(
+    `SELECT ch.id AS instance_id, h.id AS hero_id, h.code, h.name, h.title,
+            h.nation, h.rarity_code, h.role_code,
+            h.base_hp, h.base_attack, h.base_defense, h.base_speed,
+            ch.level, ch.experience, ch.stars, ch.acquired_source, ch.acquired_at
+     FROM character_heroes ch
+     INNER JOIN player_characters c ON c.id = ch.character_id
+     INNER JOIN game_servers s ON s.id = c.server_id
+     INNER JOIN game_heroes h ON h.id = ch.hero_id
+     WHERE c.account_id = ? AND s.code = ?
+     ORDER BY ch.level DESC, ch.stars DESC, h.name ASC`,
+    [req.account!.id, serverCode],
+  );
+
+  res.json({
+    heroes: heroes.map((hero) => ({
+      instanceId: hero.instance_id,
+      heroId: hero.hero_id,
+      code: hero.code,
+      name: hero.name,
+      title: hero.title,
+      nation: hero.nation,
+      rarity: hero.rarity_code,
+      role: hero.role_code,
+      level: hero.level,
+      experience: hero.experience,
+      stars: hero.stars,
+      acquiredSource: hero.acquired_source,
+      acquiredAt: new Date(hero.acquired_at).toISOString(),
+      baseStats: {
+        hp: hero.base_hp,
+        attack: hero.base_attack,
+        defense: hero.base_defense,
+        speed: hero.base_speed,
+      },
+    })),
+  });
+});

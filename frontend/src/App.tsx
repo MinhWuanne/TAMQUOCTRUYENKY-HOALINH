@@ -49,13 +49,13 @@ export default function App() {
   function continueCharacter() {
     setError("");
     if (!/^[\p{L}\p{N}_ ]{3,16}$/u.test(characterName.trim())) return setError("Tên nhân vật dài 3–16 ký tự, chỉ gồm chữ, số, khoảng trắng hoặc dấu gạch dưới.");
-    setStep("nation");
+    setConfirmed(true);
+    setStep("complete");
   }
 
   function confirmNation() {
     if (!nation) return setError("Hãy chọn một quốc gia trước khi tiếp tục.");
-    setConfirmed(true);
-    setStep("complete");
+    setStep("character");
     setError("");
   }
 

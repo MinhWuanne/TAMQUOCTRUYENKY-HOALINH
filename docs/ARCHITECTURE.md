@@ -39,4 +39,6 @@ Dự án sử dụng monorepo với ba workspace:
 - Server list is read from `game_servers`; the initial Hoa Linh server is seeded by the migration.
 - Character uniqueness is enforced by database constraints: one character per account per server and unique normalized character name per server.
 - Nation is stored as a non-null enum on character creation; no nation-change endpoint is exposed.
-- Character creation, item-backed renaming and population-balancing workflows are the next API slice; the rules are documented in `ACCOUNT-ONBOARDING-DESIGN.md`.
+- Character profile exposes level, experience, creation timestamp and inventory from the server database.
+- Character renaming consumes one `RENAME_SCROLL` in the same transaction as the name update and audit event; the nation field remains immutable.
+- Item catalog and per-character inventory are introduced in migration `002_character_profile_inventory.sql`.

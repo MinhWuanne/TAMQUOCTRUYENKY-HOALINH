@@ -237,15 +237,17 @@ apiRouter.post("/characters/rename", requireAuth, async (req, res) => {
       return;
     }
 
-    const [items] = await connection.execute<(RowDataPacket & { item_id: string; quantity: number })[]>(
-      `SELECT gi.id AS item_id, COALESCE(ci.quantity, 0) AS quantity
-       FROM game_items gi
-       LEFT JOIN character_inventory ci ON ci.item_id = gi.id AND ci.character_id = ?
-       WHERE gi.code = 'RENAME_SCROLL' LIMIT 1 FOR UPDATE`,
-      [character.id],
+    const [catalogRows] = await connection.execute<(RowDataPacket & { item_id: string })[]>(
+      "SELECT id AS item_id FROM game_items WHERE code = 'RENAME_SCROLL' LIMIT 1",
     );
-    const renameItem = items[0];
-    if (!renameItem || renameItem.quantity < 1) {
+    const renameItemId = catalogRows[0]?.item_id;
+    const [inventoryRows] = renameItemId
+      ? await connection.execute<(RowDataPacket & { quantity: number })[]>(
+          "SELECT quantity FROM character_inventory WHERE character_id = ? AND item_id = ? FOR UPDATE",
+          [character.id, renameItemId],
+        )
+      : [[] as (RowDataPacket & { quantity: number })[]];
+    if (!renameItemId || !inventoryRows[0] || inventoryRows[0].quantity < 1) {
       await connection.rollback();
       res.status(409).json({ error: "RENAME_ITEM_REQUIRED", message: "Bạn cần có Lệnh Đổi Tên để đổi tên nhân vật." });
       return;
@@ -253,7 +255,7 @@ apiRouter.post("/characters/rename", requireAuth, async (req, res) => {
 
     await connection.execute(
       "UPDATE character_inventory SET quantity = quantity - 1 WHERE character_id = ? AND item_id = ? AND quantity > 0",
-      [character.id, renameItem.item_id],
+      [character.id, renameItemId],
     );
     await connection.execute(
       "UPDATE player_characters SET display_name = ?, normalized_name = ? WHERE id = ?",

@@ -209,12 +209,12 @@ apiRouter.post("/characters/rename", requireAuth, async (req, res) => {
     res.status(400).json({ error: "SERVER_REQUIRED", message: "Vui lòng chọn máy chủ." });
     return;
   }
-  if (!/^[\\p{L}\\p{N}_ ]{3,16}$/u.test(displayName)) {
+  if (!/^[\p{L}\p{N}_ ]{3,16}$/u.test(displayName)) {
     res.status(400).json({ error: "INVALID_CHARACTER_NAME", message: "Tên nhân vật dài 3–16 ký tự, chỉ gồm chữ, số, khoảng trắng hoặc dấu gạch dưới." });
     return;
   }
 
-  const normalizedName = displayName.toLocaleLowerCase("vi-VN").replace(/\\s+/g, " ");
+  const normalizedName = displayName.toLocaleLowerCase("vi-VN").replace(/\s+/g, " ");
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();

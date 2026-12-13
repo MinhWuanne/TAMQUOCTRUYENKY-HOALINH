@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { randomUUID } from "node:crypto";
 import { login, logout, me, register, requireAuth } from "./auth.js";
 import { db } from "./db.js";
 import type { RowDataPacket } from "mysql2";
@@ -99,7 +100,7 @@ apiRouter.post("/characters", requireAuth, async (req, res) => {
       return;
     }
 
-    const characterId = crypto.randomUUID();
+    const characterId = randomUUID();
     await connection.execute(
       "INSERT INTO player_characters (id, account_id, server_id, display_name, normalized_name, nation) VALUES (?, ?, ?, ?, ?, ?)",
       [characterId, req.account!.id, server.id, displayName, normalizedName, nation],

@@ -5,6 +5,7 @@ type Step = "account" | "server" | "nation" | "character" | "complete";
 type Nation = { code: NationCode; name: string; title: string; motto: string; description: string; emblem: string; tone: string };
 type GameServer = { id: string; code: string; name: string; status: "OPEN" | "MAINTENANCE" | "CLOSED" };
 type CharacterProfile = { id: string; serverId: string; displayName: string; nation: NationCode };
+type CharacterDetail = CharacterProfile & { serverCode: string; serverName: string; level: number; experience: number; createdAt: string; inventory: { code: string; name: string; quantity: number }[] };
 
 async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
@@ -42,6 +43,8 @@ export default function App() {
   const [characterName, setCharacterName] = useState("");
   const [nation, setNation] = useState<NationCode | null>(null);
   const [accountEmail, setAccountEmail] = useState("");
+  const [profile, setProfile] = useState<CharacterDetail | null>(null);
+  const [renameName, setRenameName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -97,8 +100,11 @@ export default function App() {
     try {
       const data = await apiRequest<{ character: CharacterProfile | null }>(`/api/characters?serverCode=${encodeURIComponent(server)}`);
       if (data.character) {
-        setCharacterName(data.character.displayName);
-        setNation(data.character.nation);
+        const detail = await apiRequest<{ character: CharacterDetail }>(`/api/characters/profile?serverCode=${encodeURIComponent(server)}`);
+        setProfile(detail.character);
+        setCharacterName(detail.character.displayName);
+        setNation(detail.character.nation);
+        setServerName(detail.character.serverName);
         setStep("complete");
       } else {
         setStep("nation");
@@ -120,9 +126,34 @@ export default function App() {
         method: "POST",
         body: JSON.stringify({ serverCode: server, nation, displayName: characterName.trim() }),
       });
+      const detail = await apiRequest<{ character: CharacterDetail }>(`/api/characters/profile?serverCode=${encodeURIComponent(server)}`);
+      setProfile(detail.character);
       setStep("complete");
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Không thể tạo nhân vật.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function renameCharacter() {
+    setError("");
+    if (!/^[\\p{L}\\p{N}_ ]{3,16}$/u.test(renameName.trim())) {
+      setError("Tên mới dài 3–16 ký tự, chỉ gồm chữ, số, khoảng trắng hoặc dấu gạch dưới.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await apiRequest("/api/characters/rename", {
+        method: "POST",
+        body: JSON.stringify({ serverCode: server, displayName: renameName.trim() }),
+      });
+      const detail = await apiRequest<{ character: CharacterDetail }>(`/api/characters/profile?serverCode=${encodeURIComponent(server)}`);
+      setProfile(detail.character);
+      setCharacterName(detail.character.displayName);
+      setRenameName("");
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Không thể đổi tên nhân vật.");
     } finally {
       setBusy(false);
     }
@@ -136,7 +167,7 @@ export default function App() {
 
   async function resetDemo() {
     try { await apiRequest("/api/auth/logout", { method: "POST" }); } catch { /* local sign-out still proceeds */ }
-    setStep("account"); setNation(null); setCharacterName(""); setEmail(""); setPassword(""); setAccountEmail(""); setError("");
+    setStep("account"); setNation(null); setCharacterName(""); setEmail(""); setPassword(""); setAccountEmail(""); setProfile(null); setRenameName(""); setError("");
   }
 
   return (
@@ -221,9 +252,23 @@ export default function App() {
 
         {step === "complete" && <div className="step-content complete-state">
           <div className={`complete-seal ${selectedNation?.tone ?? ""}`}>{selectedNation?.emblem}</div>
-          <span className="section-kicker">CHIẾU LỆNH ĐÃ BAN</span><h3>{characterName || "Minh Chủ"}</h3><p className="complete-subtitle">Đã gia nhập <strong>{selectedNation?.name}</strong> · {selectedNation?.title}</p>
-          <div className="summary-list"><div><span>Máy chủ</span><strong>{serverName}</strong></div><div><span>Nhân vật</span><strong>{characterName}</strong></div><div><span>Quốc gia</span><strong>{selectedNation?.name}</strong></div><div><span>Trạng thái</span><strong className="locked-state">Quốc gia đã khóa</strong></div></div>
-          <p className="complete-note">Quốc gia đã được khóa cho nhân vật này. Mỗi tài khoản chỉ có một nhân vật trên mỗi server; người chơi vẫn có thể tạo nhân vật độc lập ở server khác. Đổi tên sẽ yêu cầu vật phẩm đổi tên. Cơ chế hỗ trợ phe yếu sẽ được thiết kế ở hệ thống quốc gia.</p>
+          <span className="section-kicker">HỒ SƠ MINH CHỦ</span><h3>{profile?.displayName ?? characterName ?? "Minh Chủ"}</h3><p className="complete-subtitle">Đã gia nhập <strong>{selectedNation?.name ?? "—"}</strong> · {selectedNation?.title ?? "Quốc gia đã chọn"}</p>
+          <div className="summary-list">
+            <div><span>Máy chủ</span><strong>{profile?.serverName ?? serverName}</strong></div>
+            <div><span>Cấp độ</span><strong>{profile?.level ?? 1}</strong></div>
+            <div><span>Kinh nghiệm</span><strong>{profile?.experience ?? 0} EXP</strong></div>
+            <div><span>Quốc gia</span><strong>{selectedNation?.name ?? "—"}</strong></div>
+            <div><span>Ngày tạo</span><strong>{profile?.createdAt ? new Date(profile.createdAt).toLocaleDateString("vi-VN") : "Vừa khởi tạo"}</strong></div>
+            <div><span>Lệnh Đổi Tên</span><strong>{profile?.inventory.find((item) => item.code === "RENAME_SCROLL")?.quantity ?? 0}</strong></div>
+          </div>
+          <div className="rename-panel">
+            <span className="section-kicker">ĐỔI DANH XƯNG</span>
+            <p className="complete-note">Đổi tên tiêu hao 1 Lệnh Đổi Tên. Vật phẩm sẽ được cấp qua các hoạt động trong game ở những giai đoạn sau.</p>
+            <input value={renameName} onChange={(event) => setRenameName(event.target.value)} maxLength={16} placeholder="Nhập tên nhân vật mới" />
+            <button className="primary-button" disabled={busy || (profile?.inventory.find((item) => item.code === "RENAME_SCROLL")?.quantity ?? 0) < 1} onClick={renameCharacter}>{busy ? "ĐANG XỬ LÝ..." : "ĐỔI TÊN · 1 LỆNH ĐỔI TÊN"} <span>↗</span></button>
+            {error && <p className="inline-error">{error}</p>}
+          </div>
+          <p className="complete-note">Quốc gia đã được khóa và không thể thay đổi. Mỗi tài khoản chỉ có một nhân vật trên mỗi server; người chơi vẫn có thể tạo nhân vật độc lập ở server khác.</p>
           <button className="primary-button" onClick={resetDemo}>ĐĂNG XUẤT <span>↻</span></button>
         </div>}
       </section>

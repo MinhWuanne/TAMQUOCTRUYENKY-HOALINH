@@ -10,7 +10,7 @@ export const db = mysql.createPool({
   port: Number(databaseUrl.port || 3306),
   user: decodeURIComponent(databaseUrl.username),
   password: decodeURIComponent(databaseUrl.password),
-  database: databaseUrl.pathname.replace(/^\\//, ""),
+  database: databaseUrl.pathname.replace(/^\//, ""),
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0,

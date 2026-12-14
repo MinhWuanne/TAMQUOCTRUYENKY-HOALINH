@@ -25,7 +25,7 @@ async function findCharacter(executor: PoolConnection, accountId: string, server
   return rows[0] ?? null;
 }
 
-async function loadArmy(executor: { execute: typeof db.execute }, characterId: string, teamNo: number) {
+async function loadArmy(executor: PoolConnection, characterId: string, teamNo: number) {
   const [armyRows] = await executor.execute<(RowDataPacket & { id: string; formation_type: "ODD" | "EVEN" })[]>(
     "SELECT id,formation_type FROM character_armies WHERE character_id=? AND team_no=? LIMIT 1",
     [characterId, teamNo],
@@ -179,6 +179,23 @@ armyBattleRouter.post("/start", requireAuth, async (req, res) => {
         res.status(409).json({ error: "TERRITORY_NOT_ATTACKABLE", message: "Thành trì không tồn tại hoặc đã thuộc quốc gia của bạn." });
         return;
       }
+      const [cooldowns] = await connection.execute<(RowDataPacket & { remaining_seconds: number })[]>(
+        "SELECT GREATEST(0,TIMESTAMPDIFF(SECOND,CURRENT_TIMESTAMP(3),next_attack_at)) AS remaining_seconds FROM character_territory_cooldowns WHERE character_id=? AND territory_code=? AND next_attack_at>CURRENT_TIMESTAMP(3) LIMIT 1 FOR UPDATE",
+        [character.id,territoryCode],
+      );
+      if (Number(cooldowns[0]?.remaining_seconds ?? 0) > 0) {
+        await connection.rollback();
+        res.status(429).json({ error: "TERRITORY_COOLDOWN", message: `Hãy chờ ${cooldowns[0].remaining_seconds} giây trước khi công thành tiếp.` });
+        return;
+      }
+      const [activeBattles] = await connection.execute<(RowDataPacket & { id: string })[]>(
+        "SELECT id FROM army_battle_sessions WHERE attacker_character_id=? AND territory_code=? AND status IN ('VICTORY','DEFEAT','DRAW') AND created_at>DATE_SUB(CURRENT_TIMESTAMP(3),INTERVAL 1 SECOND) LIMIT 1",
+        [character.id,territoryCode],
+      );
+      await connection.execute(
+        "INSERT INTO character_territory_cooldowns (character_id,territory_code,next_attack_at) VALUES (?,?,DATE_ADD(CURRENT_TIMESTAMP(3),INTERVAL 1 SECOND)) ON DUPLICATE KEY UPDATE next_attack_at=DATE_ADD(CURRENT_TIMESTAMP(3),INTERVAL 1 SECOND)",
+        [character.id,territoryCode],
+      );
       enemy = emptyEnemy(`Quân Thủ Thành · ${territory.name}`, territory.garrison_hp, territory.garrison_attack, territory.garrison_defense, `GARRISON_${territoryCode}`);
       battleName = territory.name;
     } else {
@@ -319,6 +336,10 @@ armyBattleRouter.post("/start", requireAuth, async (req, res) => {
         if (influence >= territory.capture_threshold) {
           await connection.execute("UPDATE server_territories SET owner_nation=?,captured_at=CURRENT_TIMESTAMP(3) WHERE server_id=? AND territory_code=?", [character.nation,character.server_id,territoryCode]);
           await connection.execute("DELETE FROM territory_nation_influence WHERE server_id=? AND territory_code=?", [character.server_id,territoryCode]);
+          await connection.execute(
+            "INSERT INTO audit_events (id,account_id,event_type,payload) VALUES (UUID(),?,'TERRITORY_CAPTURED',JSON_OBJECT('serverId',?,'territoryCode',?,'nation',?))",
+            [req.account!.id,character.server_id,territoryCode,character.nation],
+          );
         }
       }
     }

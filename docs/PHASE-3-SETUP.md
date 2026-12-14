@@ -61,3 +61,39 @@ Before adding hero content or gameplay mutations, confirm:
 - Level, star and breakthrough caps/costs.
 - Whether hero stats are flat values or use derived formulas.
 - Formation slots and battle turn/mana/targeting rules.
+
+
+# Phase 3.2 – Hero Gallery interface
+
+This phase adds a read-only in-game Hero Gallery connected to the Phase 3.1 APIs. It does not add hero definitions or grant heroes.
+
+## Interface
+
+From the character profile, select **KHÁM PHÁ DANH TƯỚNG**. The gallery provides:
+- Catalog cards with hero name, title, nation, rarity and role.
+- Text search across hero name and title.
+- Nation and rarity filters.
+- A detail panel with base HP, attack, defense, speed and skill descriptions.
+- An ownership marker based on the current character's roster.
+- A clear empty state when the catalog has not yet been populated.
+
+The UI loads `GET /api/heroes/catalog` and `GET /api/heroes/roster?serverCode=...` together. Returning to the character profile does not mutate game data.
+
+## Verification
+
+```powershell
+git pull origin main
+npm install
+npm run typecheck
+npm run build
+npm run dev
+```
+
+Sign in and open the character profile, then:
+1. Select **KHÁM PHÁ DANH TƯỚNG**.
+2. Confirm the gallery opens and shows the empty-state message while no hero definitions exist.
+3. Confirm the profile navigation returns to the character profile.
+4. After approved hero records are seeded in a future content phase, verify search, nation/rarity filters, detail stats/skills and ownership markers.
+5. Confirm the browser console has no React or API errors.
+
+No database migration is required for Phase 3.2. Do not rerun earlier migrations.

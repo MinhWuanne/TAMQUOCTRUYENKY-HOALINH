@@ -115,3 +115,10 @@ The authenticated character profile links to a read-only Hero Gallery. The front
 - `server_territories` stores current ownership per server; new servers receive the initial capital/neutral setup.
 - Territory map reads are scoped by authenticated account and server code. Ownership is persistent, not daily-reset.
 - Live siege and capture mechanics are intentionally separated into Phase 6.2.
+
+
+## Territory siege and capture (Phase 6.2)
+- `territory_nation_influence` tracks competing nation influence independently per server and territory.
+- `character_territory_cooldowns` enforces a per-character/per-city cooldown; active siege sessions prevent duplicate concurrent battles.
+- Siege battles reuse `pve_battle_sessions` with a territory code. Victory adds configured influence; reaching the capture threshold changes `server_territories.owner_nation` and clears all competing influence atomically.
+- Territory ownership is persistent/continuous and server-scoped. Capture thresholds, influence rewards and cooldowns are configurable catalog values.

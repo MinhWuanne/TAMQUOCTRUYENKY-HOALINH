@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { login, logout, me, register, requireAuth } from "./auth.js";
 import { db } from "./db.js";
 import { armyBattleRouter } from "./army-battles.js";
-import type { RowDataPacket } from "mysql2";
+import type { ResultSetHeader, RowDataPacket } from "mysql2";
 
 type ServerRow = RowDataPacket & {
   id: string;
@@ -1180,7 +1180,7 @@ apiRouter.post("/notifications/:notificationId/read", requireAuth, async (req,re
   );
   const characterId=characters[0]?.id;
   if(!characterId){res.status(404).json({error:"CHARACTER_NOT_FOUND",message:"Không tìm thấy nhân vật."});return;}
-  const [result]=await db.execute(
+  const [result]=await db.execute<ResultSetHeader>(
     "UPDATE character_notifications SET read_at=CURRENT_TIMESTAMP(3) WHERE id=? AND character_id=? AND read_at IS NULL",
     [notificationId,characterId],
   );
@@ -1196,7 +1196,7 @@ apiRouter.post("/notifications/read-all", requireAuth, async (req,res) => {
   );
   const characterId=characters[0]?.id;
   if(!characterId){res.status(404).json({error:"CHARACTER_NOT_FOUND",message:"Không tìm thấy nhân vật."});return;}
-  const [result]=await db.execute(
+  const [result]=await db.execute<ResultSetHeader>(
     "UPDATE character_notifications SET read_at=CURRENT_TIMESTAMP(3) WHERE character_id=? AND read_at IS NULL",
     [characterId],
   );

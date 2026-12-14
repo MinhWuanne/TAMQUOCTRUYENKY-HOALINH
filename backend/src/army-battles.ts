@@ -167,8 +167,8 @@ armyBattleRouter.post("/start", requireAuth, async (req, res) => {
         res.status(400).json({ error: "TERRITORY_REQUIRED", message: "Thiếu mã thành trì." });
         return;
       }
-      const [territories] = await connection.execute<(RowDataPacket & { name: string; owner_nation: string | null; garrison_hp: number; garrison_attack: number; garrison_defense: number })[]>(
-        `SELECT t.name,st.owner_nation,t.garrison_hp,t.garrison_attack,t.garrison_defense
+      const [territories] = await connection.execute<(RowDataPacket & { name: string; owner_nation: string | null; garrison_hp: number; garrison_attack: number; garrison_defense: number; attack_cooldown_seconds: number })[]>(
+        `SELECT t.name,st.owner_nation,t.garrison_hp,t.garrison_attack,t.garrison_defense,t.attack_cooldown_seconds
          FROM game_territories t INNER JOIN server_territories st ON st.territory_code=t.code
          WHERE st.server_id=? AND t.code=? AND t.is_active=1 LIMIT 1 FOR UPDATE`,
         [character.server_id, territoryCode],
@@ -188,13 +188,9 @@ armyBattleRouter.post("/start", requireAuth, async (req, res) => {
         res.status(429).json({ error: "TERRITORY_COOLDOWN", message: `Hãy chờ ${cooldowns[0].remaining_seconds} giây trước khi công thành tiếp.` });
         return;
       }
-      const [activeBattles] = await connection.execute<(RowDataPacket & { id: string })[]>(
-        "SELECT id FROM army_battle_sessions WHERE attacker_character_id=? AND territory_code=? AND status IN ('VICTORY','DEFEAT','DRAW') AND created_at>DATE_SUB(CURRENT_TIMESTAMP(3),INTERVAL 1 SECOND) LIMIT 1",
-        [character.id,territoryCode],
-      );
       await connection.execute(
-        "INSERT INTO character_territory_cooldowns (character_id,territory_code,next_attack_at) VALUES (?,?,DATE_ADD(CURRENT_TIMESTAMP(3),INTERVAL 1 SECOND)) ON DUPLICATE KEY UPDATE next_attack_at=DATE_ADD(CURRENT_TIMESTAMP(3),INTERVAL 1 SECOND)",
-        [character.id,territoryCode],
+        "INSERT INTO character_territory_cooldowns (character_id,territory_code,next_attack_at) VALUES (?,?,DATE_ADD(CURRENT_TIMESTAMP(3),INTERVAL ? SECOND)) ON DUPLICATE KEY UPDATE next_attack_at=DATE_ADD(CURRENT_TIMESTAMP(3),INTERVAL ? SECOND)",
+        [character.id,territoryCode,territory.attack_cooldown_seconds,territory.attack_cooldown_seconds],
       );
       enemy = emptyEnemy(`Quân Thủ Thành · ${territory.name}`, territory.garrison_hp, territory.garrison_attack, territory.garrison_defense, `GARRISON_${territoryCode}`);
       battleName = territory.name;

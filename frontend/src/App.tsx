@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ApiHealth, HeroCatalogEntry, NationCode, OwnedHero } from "@tamquoc/shared";
 import GameScene from "./components/GameScene";
 import BattlefieldScene from "./components/BattlefieldScene";
@@ -148,6 +148,9 @@ export default function App() {
   const [worldControlCounts, setWorldControlCounts] = useState({WEI:0,SHU:0,WU:0,QUN:0,NEUTRAL:0});
   const [selectedTerritoryCode, setSelectedTerritoryCode] = useState("");
   const [worldMapZoom, setWorldMapZoom] = useState(1);
+  const [worldMapPan, setWorldMapPan] = useState({ x: 0, y: 0 });
+  const [worldMapDragging, setWorldMapDragging] = useState(false);
+  const worldMapDragRef = useRef<{ pointerId: number; startX: number; startY: number; originX: number; originY: number } | null>(null);
   const [nationRanking, setNationRanking] = useState<NationRankingData | null>(null);
   const [nationEvents, setNationEvents] = useState<NationEventData | null>(null);
   const [nationOffices, setNationOffices] = useState<NationOfficeData | null>(null);
@@ -174,6 +177,34 @@ export default function App() {
       })
       .catch(() => undefined);
   }, []);
+
+  function beginWorldMapPan(event: React.PointerEvent<HTMLDivElement>) {
+    if (event.button !== 0 || (event.target as HTMLElement).closest("button")) return;
+    worldMapDragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: worldMapPan.x,
+      originY: worldMapPan.y,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setWorldMapDragging(true);
+  }
+
+  function moveWorldMapPan(event: React.PointerEvent<HTMLDivElement>) {
+    const drag = worldMapDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const nextX = Math.max(-220, Math.min(220, drag.originX + event.clientX - drag.startX));
+    const nextY = Math.max(-160, Math.min(160, drag.originY + event.clientY - drag.startY));
+    setWorldMapPan({ x: nextX, y: nextY });
+  }
+
+  function endWorldMapPan(event: React.PointerEvent<HTMLDivElement>) {
+    if (worldMapDragRef.current?.pointerId !== event.pointerId) return;
+    worldMapDragRef.current = null;
+    setWorldMapDragging(false);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+  }
 
   const selectedNation = nations.find((item) => item.code === nation);
   const stepIndex = steps.findIndex((item) => item.id === step);
@@ -338,6 +369,7 @@ export default function App() {
       await refreshBattleArmies();
       setSelectedTerritoryCode(data.territories[0]?.code ?? "");
       setWorldMapZoom(1);
+      setWorldMapPan({ x: 0, y: 0 });
       setCompleteView("world");
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Không thể tải bản đồ thiên hạ.");
@@ -842,11 +874,11 @@ export default function App() {
             <div className="qun"><span>QUẦN</span><strong>{worldControlCounts.QUN}</strong><small>THÀNH TRÌ</small></div>
             <div className="neutral"><span>TRUNG LẬP</span><strong>{worldControlCounts.NEUTRAL}</strong><small>THÀNH TRÌ</small></div>
           </div>
-          <div className="world-map-board world-map-board-phaser" onWheel={(event) => {
+          <div className={`world-map-board world-map-board-phaser ${worldMapDragging ? "is-dragging" : ""}`} onPointerDown={beginWorldMapPan} onPointerMove={moveWorldMapPan} onPointerUp={endWorldMapPan} onPointerCancel={endWorldMapPan} onWheel={(event) => {
             event.preventDefault();
             setWorldMapZoom((zoom) => Math.max(1, Math.min(1.5, Number((zoom + (event.deltaY < 0 ? 0.05 : -0.05)).toFixed(2)))));
           }}>
-            <div className="world-map-zoom-layer" style={{ transform: "scale(" + worldMapZoom + ")" }}>
+            <div className="world-map-zoom-layer" style={{ transform: "translate(" + worldMapPan.x + "px, " + worldMapPan.y + "px) scale(" + worldMapZoom + ")" }}>
               <PhaserWorldMap territories={worldTerritories} selectedCode={selectedTerritoryCode} />
               <span className="world-map-label north">BẮC CẢNH</span><span className="world-map-label center">TRUNG NGUYÊN</span><span className="world-map-label south">GIANG NAM</span>
               {worldTerritories.map((territory) => <button key={territory.code} type="button" aria-pressed={selectedTerritoryCode===territory.code} title={territory.name + " · " + (territory.ownerNation ?? "Trung lập")} className={`territory-node ${territory.ownerNation?.toLowerCase() ?? "neutral"} ${selectedTerritoryCode===territory.code?"selected":""}`} style={{left:territory.mapX+"%",top:territory.mapY+"%"}} onClick={()=>setSelectedTerritoryCode(territory.code)}>
@@ -857,7 +889,7 @@ export default function App() {
               <button type="button" aria-label="Phóng to bản đồ" title="Phóng to" disabled={worldMapZoom >= 1.5} onClick={() => setWorldMapZoom((zoom) => Math.min(1.5, Number((zoom + 0.1).toFixed(2))))}>+</button>
               <span aria-live="polite">{Math.round(worldMapZoom * 100)}%</span>
               <button type="button" aria-label="Thu nhỏ bản đồ" title="Thu nhỏ" disabled={worldMapZoom <= 1} onClick={() => setWorldMapZoom((zoom) => Math.max(1, Number((zoom - 0.1).toFixed(2))))}>−</button>
-              <button type="button" aria-label="Đặt lại tỷ lệ bản đồ" title="Đặt lại" disabled={worldMapZoom === 1} onClick={() => setWorldMapZoom(1)}>↺</button>
+              <button type="button" aria-label="Đặt lại tỷ lệ bản đồ" title="Đặt lại" disabled={worldMapZoom === 1} onClick={() => { setWorldMapZoom(1); setWorldMapPan({ x: 0, y: 0 }); }}>↺</button>
             </div>
           </div>
           <div className="battle-team-selector"><label>ĐỘI XUẤT TRẬN<select value={selectedArmyNo} onChange={(event) => setSelectedArmyNo(Number(event.target.value))}>{armies.map((army) => <option key={army.teamNo} value={army.teamNo}>{army.teamName} · {army.slots.filter((slot) => slot.hero).length}/3 tướng</option>)}</select></label></div>

@@ -23,6 +23,9 @@ const NATION_COLORS: Record<string, number> = {
 
 export default function PhaserWorldMap({ territories, selectedCode }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const gameRef = useRef<Phaser.Game | null>(null);
+  const selectedCodeRef = useRef(selectedCode);
+  selectedCodeRef.current = selectedCode;
 
   useEffect(() => {
     const host = hostRef.current;
@@ -142,15 +145,8 @@ export default function PhaserWorldMap({ territories, selectedCode }: Props) {
           const x = Phaser.Math.Clamp(territory.mapX, 0, 100) / 100 * w;
           const y = Phaser.Math.Clamp(territory.mapY, 0, 100) / 100 * h;
           const color = NATION_COLORS[territory.ownerNation ?? "NEUTRAL"];
-          const selected = territory.code === selectedCode;
-          const scale = selected ? 1.16 : 0.92;
+          const scale = 0.92;
           g.fillStyle(0x07100d, 0.42); g.fillEllipse(x, y + 17 * scale, 70 * scale, 22 * scale);
-          if (selected) {
-            g.lineStyle(2, color, 0.72); g.strokeCircle(x, y, 34);
-            g.lineStyle(1, 0xe8d4a6, 0.35); g.strokeCircle(x, y, 43);
-            const pulse = this.add.circle(x, y, 27, color, 0.12).setDepth(2);
-            this.tweens.add({ targets: pulse, alpha: 0, scale: 1.65, duration: 1800, repeat: -1, ease: "Sine.out" });
-          }
           // Outer wall and the four-dimensional diamond footprint.
           this.polygon(g, [x-28*scale,y-3*scale,x,y-20*scale,x+29*scale,y-3*scale,x,y+15*scale], 0x17231d, 0.96);
           this.polygon(g, [x-24*scale,y-4*scale,x,y-18*scale,x+24*scale,y-4*scale,x,y+10*scale], 0x8b8267, 0.96);
@@ -170,9 +166,30 @@ export default function PhaserWorldMap({ territories, selectedCode }: Props) {
           this.polygon(g, [x+1,y-48*scale,x+14*scale,y-44*scale,x+1,y-39*scale], color, 0.98);
           g.lineStyle(1, 0xe7d6ae, 0.55); g.beginPath(); g.moveTo(x+2,y-47*scale); g.lineTo(x+11,y-44*scale); g.strokePath();
           // Selected beacon remains bright enough to find among terrain details.
-          g.fillStyle(color, selected ? 0.42 : 0.18); g.fillCircle(x, y-5*scale, selected ? 31 : 22);
-          g.fillStyle(0xf0d8a4, selected ? 0.95 : 0.55); g.fillCircle(x, y-5*scale, selected ? 3.5 : 2);
+          g.fillStyle(color, 0.18); g.fillCircle(x, y-5*scale, 22);
+          g.fillStyle(0xf0d8a4, 0.55); g.fillCircle(x, y-5*scale, 2);
         }
+
+        // Selection is rendered on a separate overlay so changing territory never rebuilds the map.
+        const selectionOverlay = this.add.graphics().setDepth(5);
+        const selectionPulse = this.add.circle(0, 0, 27, 0xffffff, 0.12).setDepth(4).setVisible(false);
+        const drawSelection = (code: string) => {
+          selectionOverlay.clear();
+          this.tweens.killTweensOf(selectionPulse);
+          const territory = territories.find((item) => item.code === code);
+          if (!territory) { selectionPulse.setVisible(false); return; }
+          const x = Phaser.Math.Clamp(territory.mapX, 0, 100) / 100 * w;
+          const y = Phaser.Math.Clamp(territory.mapY, 0, 100) / 100 * h;
+          const color = NATION_COLORS[territory.ownerNation ?? "NEUTRAL"];
+          selectionOverlay.lineStyle(2, color, 0.82); selectionOverlay.strokeCircle(x, y, 35);
+          selectionOverlay.lineStyle(1, 0xe8d4a6, 0.48); selectionOverlay.strokeCircle(x, y, 44);
+          selectionOverlay.fillStyle(color, 0.14); selectionOverlay.fillCircle(x, y-5, 29);
+          selectionPulse.setPosition(x, y).setFillStyle(color, 0.16).setScale(1).setAlpha(0.16).setVisible(true);
+          this.tweens.add({ targets: selectionPulse, alpha: 0, scale: 1.7, duration: 1800, repeat: -1, ease: "Sine.out" });
+        };
+        drawSelection(selectedCodeRef.current);
+        this.game.events.on("territory-select", drawSelection);
+        this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.game.events.off("territory-select", drawSelection));
 
         // Small moving supply caravans animate along the ancient trade roads.
         const caravan = this.add.container(0, 0).setDepth(4);
@@ -213,8 +230,16 @@ export default function PhaserWorldMap({ territories, selectedCode }: Props) {
       banner: false,
     });
 
-    return () => game.destroy(true);
-  }, [territories, selectedCode]);
+    gameRef.current = game;
+    return () => {
+      gameRef.current = null;
+      game.destroy(true);
+    };
+  }, [territories]);
+
+  useEffect(() => {
+    gameRef.current?.events.emit("territory-select", selectedCode);
+  }, [selectedCode]);
 
   return <div ref={hostRef} className="phaser-world-map-canvas" aria-hidden="true" />;
 }

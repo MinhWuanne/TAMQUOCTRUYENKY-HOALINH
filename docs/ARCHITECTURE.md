@@ -122,3 +122,10 @@ The authenticated character profile links to a read-only Hero Gallery. The front
 - `character_territory_cooldowns` enforces a per-character/per-city cooldown; active siege sessions prevent duplicate concurrent battles.
 - Siege battles reuse `pve_battle_sessions` with a territory code. Victory adds configured influence; reaching the capture threshold changes `server_territories.owner_nation` and clears all competing influence atomically.
 - Territory ownership is persistent/continuous and server-scoped. Capture thresholds, influence rewards and cooldowns are configurable catalog values.
+
+
+## National war contribution ranking (Phase 6.3)
+- `character_nation_contributions` stores server- and nation-scoped character contribution totals.
+- Successful siege victories against non-friendly territory increase contribution and siege victory count within the same battle transaction.
+- The ranking API exposes the top 20 contributors and the authenticated character's position, filtered to their own nation/server.
+- This leaderboard does not appoint Emperor/official offices; political titles and tenure rules remain a separate design decision.

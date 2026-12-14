@@ -198,8 +198,8 @@ button{cursor:pointer}
 .world-control-summary strong{font:600 22px Cinzel,serif;color:#e5d6b8}
 .world-control-summary small{font-size:7px;letter-spacing:.12em;color:#7f8997}
 .world-control-summary .wei{border-top:2px solid #8d9db8}.world-control-summary .shu{border-top:2px solid #b96e61}.world-control-summary .wu{border-top:2px solid #b8955f}.world-control-summary .qun{border-top:2px solid #a47cba}.world-control-summary .neutral{border-top:2px solid #777f89}
-.world-map-board{position:relative;isolation:isolate;overflow:hidden;min-height:470px;margin:16px 0;background:radial-gradient(ellipse at 50% 48%,#52624a 0%,#344538 45%,#1b2a2a 100%);border:1px solid #b9945d55;box-shadow:inset 0 0 80px #08120d99}
-.world-map-zoom-layer{position:absolute;inset:0;transform-origin:50% 50%;transition:transform .22s cubic-bezier(.2,.7,.2,1)}
+.world-map-board{position:relative;isolation:isolate;overflow:hidden;min-height:470px;cursor:grab;touch-action:none;margin:16px 0;background:radial-gradient(ellipse at 50% 48%,#52624a 0%,#344538 45%,#1b2a2a 100%);border:1px solid #b9945d55;box-shadow:inset 0 0 80px #08120d99}
+.world-map-board.is-dragging{cursor:grabbing}.world-map-board.is-dragging .world-map-zoom-layer{transition:none}.world-map-zoom-layer{position:absolute;inset:0;transform-origin:50% 50%;transition:transform .22s cubic-bezier(.2,.7,.2,1)}
 .world-map-zoom-controls{position:absolute;z-index:8;right:12px;bottom:12px;display:flex;align-items:center;gap:5px;padding:5px;background:#101923e8;border:1px solid #c4a56d66;box-shadow:0 4px 16px #0008;backdrop-filter:blur(8px)}
 .world-map-zoom-controls button{display:grid;place-items:center;width:29px;height:29px;border:1px solid #b99a6666;background:#26332d;color:#e5d4b2;font:600 18px Cinzel,serif;cursor:pointer}
 .world-map-zoom-controls button:hover:not(:disabled){background:#49513d;border-color:#e2c58d}

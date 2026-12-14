@@ -658,6 +658,10 @@ apiRouter.post("/battles/:battleId/attack", requireAuth, async (req, res) => {
         const territory=territoryRows[0];
         if (territory && territory.owner_nation !== character.nation) {
           await connection.execute(
+            "INSERT INTO character_nation_contributions (server_id,character_id,nation,contribution_points,territory_victories,last_contributed_at) VALUES (?,?,?, ?,1,CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE contribution_points=contribution_points+VALUES(contribution_points),territory_victories=territory_victories+1,last_contributed_at=CURRENT_TIMESTAMP(3)",
+            [character.server_id,battle.character_id,character.nation,territory.influence_reward],
+          );
+          await connection.execute(
             "INSERT INTO territory_nation_influence (server_id,territory_code,nation,influence) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE influence=influence+VALUES(influence)",
             [character.server_id,battle.territory_code,character.nation,territory.influence_reward],
           );
@@ -1129,4 +1133,45 @@ apiRouter.post("/territories/:territoryCode/start", requireAuth, async (req,res)
     }});
   }catch(error){await connection.rollback();throw error;}
   finally{connection.release();}
+});
+
+
+apiRouter.get("/world/nation-ranking", requireAuth, async (req,res) => {
+  const serverCode=typeof req.query.serverCode==="string"?req.query.serverCode:"";
+  if(!serverCode){res.status(400).json({error:"SERVER_REQUIRED",message:"Vui lòng chọn máy chủ."});return;}
+  const [characters]=await db.execute<(RowDataPacket & {id:string;server_id:string;nation:"WEI"|"SHU"|"WU"})[]>(
+    "SELECT c.id,c.server_id,c.nation FROM player_characters c INNER JOIN game_servers s ON s.id=c.server_id WHERE c.account_id=? AND s.code=? LIMIT 1",
+    [req.account!.id,serverCode],
+  );
+  const character=characters[0];
+  if(!character){res.status(404).json({error:"CHARACTER_NOT_FOUND",message:"Không tìm thấy nhân vật."});return;}
+  const [ranking]=await db.execute<(RowDataPacket & {character_id:string;display_name:string;contribution_points:number;territory_victories:number})[]>(
+    `SELECT c.id AS character_id,c.display_name,nc.contribution_points,nc.territory_victories
+     FROM character_nation_contributions nc
+     INNER JOIN player_characters c ON c.id=nc.character_id
+     WHERE nc.server_id=? AND nc.nation=?
+     ORDER BY nc.contribution_points DESC,nc.territory_victories DESC,c.created_at ASC
+     LIMIT 20`,
+    [character.server_id,character.nation],
+  );
+  const [myRankRows]=await db.execute<(RowDataPacket & {rank_no:number})[]>(
+    `SELECT COUNT(*)+1 AS rank_no
+     FROM character_nation_contributions mine
+     WHERE mine.server_id=? AND mine.nation=? AND (
+       mine.contribution_points > COALESCE((SELECT contribution_points FROM character_nation_contributions WHERE server_id=? AND character_id=? LIMIT 1),0)
+       OR (mine.contribution_points = COALESCE((SELECT contribution_points FROM character_nation_contributions WHERE server_id=? AND character_id=? LIMIT 1),0)
+           AND mine.territory_victories > COALESCE((SELECT territory_victories FROM character_nation_contributions WHERE server_id=? AND character_id=? LIMIT 1),0))
+     )`,
+    [character.server_id,character.nation,character.server_id,character.id,character.server_id,character.id,character.server_id,character.id],
+  );
+  const [myContribution]=await db.execute<(RowDataPacket & {contribution_points:number;territory_victories:number})[]>(
+    "SELECT contribution_points,territory_victories FROM character_nation_contributions WHERE server_id=? AND character_id=? LIMIT 1",
+    [character.server_id,character.id],
+  );
+  res.json({
+    nation:character.nation,
+    myRank:myContribution[0]?myRankRows[0]?.rank_no:null,
+    myContribution:myContribution[0]??{contribution_points:0,territory_victories:0},
+    ranking:ranking.map((row,index)=>({rank:index+1,characterId:row.character_id,displayName:row.display_name,contributionPoints:row.contribution_points,territoryVictories:row.territory_victories})),
+  });
 });

@@ -11,6 +11,12 @@ export interface BattleSkill {
   target?: "SELF" | "ALLY_LOWEST_HP" | "ENEMY_FRONT" | "ENEMY_ALL";
 }
 
+export interface BattlePassive {
+  trigger: "START" | "ON_ATTACK" | "ON_HIT";
+  effect: "ATTACK_UP" | "DEFENSE_UP" | "HP_UP" | "START_RAGE" | "RAGE_GAIN_UP" | "DAMAGE_REDUCTION";
+  value: number;
+}
+
 export interface BattleUnit {
   instanceId: string;
   name: string;
@@ -88,9 +94,40 @@ function nextTarget(units: Array<BattleUnit | null>, priority: number[]): Battle
 
 function applyDamage(attacker: BattleUnit, target: BattleUnit, multiplier = 100): number {
   const raw = Math.floor(attacker.attack * multiplier / 100);
-  const damage = Math.max(1, raw - Math.floor(target.defense * 0.35));
+  const baseDamage = Math.max(1, raw - Math.floor(target.defense * 0.35));
+  const reduction = Math.min(90, (target.passives ?? [])
+    .filter((passive) => passive.trigger === "ON_HIT" && passive.effect === "DAMAGE_REDUCTION")
+    .reduce((sum, passive) => sum + passive.value, 0));
+  const damage = Math.max(1, Math.floor(baseDamage * (1 - reduction / 100)));
   target.hp = Math.max(0, target.hp - damage);
   return damage;
+}
+
+function applyStartPassives(units: Array<BattleUnit | null>): number {
+  let powerDelta = 0;
+  for (const unit of units) {
+    if (!unit) continue;
+    for (const passive of unit.passives ?? []) {
+      if (passive.trigger !== "START") continue;
+      if (passive.effect === "ATTACK_UP") {
+        const bonus = Math.floor(unit.attack * passive.value / 100);
+        unit.attack += bonus;
+        powerDelta += bonus;
+      } else if (passive.effect === "DEFENSE_UP") {
+        const bonus = Math.floor(unit.defense * passive.value / 100);
+        unit.defense += bonus;
+        powerDelta += bonus;
+      } else if (passive.effect === "HP_UP") {
+        const bonus = Math.floor(unit.maxHp * passive.value / 100);
+        unit.maxHp += bonus;
+        unit.hp += bonus;
+        powerDelta += bonus;
+      } else if (passive.effect === "START_RAGE") {
+        unit.rage = Math.min(MAX_RAGE, Math.max(unit.rage, Math.floor(passive.value)));
+      }
+    }
+  }
+  return powerDelta;
 }
 
 function activeControl(unit: BattleUnit): ControlEffect | null {
@@ -109,7 +146,11 @@ export function simulateBattle(input: BattleSimulationInput): BattleSimulationRe
   }
   const sideA = input.sideA.map((unit) => unit ? structuredClone(unit) : null);
   const sideB = input.sideB.map((unit) => unit ? structuredClone(unit) : null);
-  const firstSide: BattleSide = input.teamPowerA >= input.teamPowerB ? "A" : "B";
+  const passivePowerA = applyStartPassives(sideA);
+  const passivePowerB = applyStartPassives(sideB);
+  const effectivePowerA = input.teamPowerA + passivePowerA;
+  const effectivePowerB = input.teamPowerB + passivePowerB;
+  const firstSide: BattleSide = effectivePowerA >= effectivePowerB ? "A" : "B";
   const order: BattleSide[] = firstSide === "A" ? ["A", "B"] : ["B", "A"];
   const priority = input.targetPriority ?? defaultTargetPriority;
   const log: BattleLogEntry[] = [];
@@ -184,7 +225,10 @@ export function simulateBattle(input: BattleSimulationInput): BattleSimulationRe
           const target = nextTarget(enemies, priority(side, slot));
           if (!target) continue;
           const damage = applyDamage(actor, target);
-          actor.rage = Math.min(MAX_RAGE, actor.rage + NORMAL_RAGE_GAIN);
+          const rageBonus = (actor.passives ?? [])
+            .filter((passive) => passive.trigger === "ON_ATTACK" && passive.effect === "RAGE_GAIN_UP")
+            .reduce((sum, passive) => sum + passive.value, 0);
+          actor.rage = Math.min(MAX_RAGE, actor.rage + NORMAL_RAGE_GAIN + rageBonus);
           log.push({ sequence, cycle, side, slot, actor: actor.name, action: "NORMAL", target: target.name, damage, rageAfter: actor.rage, message: `${actor.name} tấn công ${target.name}, gây ${damage} sát thương.` });
           if (target.hp === 0) {
             log.push({ sequence: ++sequence, cycle, side: side === "A" ? "B" : "A", slot: target.slot, actor: target.name, action: "DEFEAT", message: `${target.name} bị đánh bại.` });

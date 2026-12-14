@@ -349,7 +349,8 @@ armyBattleRouter.post("/start", requireAuth, async (req, res) => {
       }
       const deployedIds = attacker.deployed.map((unit) => unit.instanceId);
       const share = deployedIds.length ? Math.floor(rewardExp / deployedIds.length) : 0;
-      for (const heroId of deployedIds) {
+      const remainder = deployedIds.length ? rewardExp - share * deployedIds.length : 0;
+      for (const [heroIndex, heroId] of deployedIds.entries()) {
         const [heroRows] = await connection.execute<(RowDataPacket & { level: number; experience: number })[]>(
           "SELECT level,experience FROM character_heroes WHERE id=? AND character_id=? FOR UPDATE",
           [heroId,character.id],
@@ -357,7 +358,7 @@ armyBattleRouter.post("/start", requireAuth, async (req, res) => {
         const hero = heroRows[0];
         if (!hero) continue;
         let level = Number(hero.level);
-        let experience = Number(hero.experience) + share;
+        let experience = Number(hero.experience) + share + (heroIndex < remainder ? 1 : 0);
         while (level < 60 && experience >= level * 100) { experience -= level * 100; level += 1; }
         await connection.execute("UPDATE character_heroes SET level=?,experience=? WHERE id=?", [level,experience,heroId]);
       }

@@ -302,6 +302,15 @@ armyBattleRouter.post("/start", requireAuth, async (req, res) => {
       );
     }
 
+    const outcomeLabel = status === "VICTORY" ? "chiến thắng" : status === "DEFEAT" ? "thất bại" : "hòa";
+    const notificationType = mode === "CAMPAIGN" ? "CAMPAIGN_REWARD" : mode === "SIEGE" ? "SIEGE_RESULT" : "PVP_RESULT";
+    const notificationTitle = mode === "CAMPAIGN" ? "Kết quả chiến dịch" : mode === "SIEGE" ? "Kết quả công thành" : "Kết quả đối chiến";
+    const rewardNote = status === "VICTORY" && mode === "CAMPAIGN" ? ` · Nhận ${rewardExp.toLocaleString("vi-VN")} EXP.` : "";
+    await connection.execute(
+      "INSERT INTO character_notifications (id,character_id,notification_type,title,message,payload) VALUES (?,?,?,?,?,?)",
+      [randomUUID(),character.id,notificationType,notificationTitle,`${battleName}: ${outcomeLabel}.${rewardNote}`,JSON.stringify({battleId,mode,status,stageCode,territoryCode,rewardExp:status === "VICTORY" && mode === "CAMPAIGN" ? rewardExp : 0})],
+    );
+
     if (status === "VICTORY" && mode === "CAMPAIGN" && stageCode) {
       await connection.execute("UPDATE player_characters SET experience=experience+? WHERE id=?", [rewardExp, character.id]);
       if (stageCode) {

@@ -6,6 +6,8 @@ type Nation = { code: NationCode; name: string; title: string; motto: string; de
 type GameServer = { id: string; code: string; name: string; status: "OPEN" | "MAINTENANCE" | "CLOSED" };
 type CharacterProfile = { id: string; serverId: string; displayName: string; nation: NationCode };
 type CharacterDetail = CharacterProfile & { serverCode: string; serverName: string; level: number; experience: number; createdAt: string; inventory: { code: string; name: string; quantity: number }[] };
+type FormationHero = { instanceId: string; name: string; title: string; level: number; stars: number };
+type FormationSlot = { slot: number; hero: FormationHero | null };
 type CampaignStage = { code: string; name: string; chapterName: string; description: string; enemyName: string; rewardExp: number; cleared: boolean; unlocked: boolean };
 type BattleState = {
   battleId: string;
@@ -55,7 +57,7 @@ export default function App() {
   const [accountEmail, setAccountEmail] = useState("");
   const [profile, setProfile] = useState<CharacterDetail | null>(null);
   const [renameName, setRenameName] = useState("");
-  const [completeView, setCompleteView] = useState<"profile" | "heroes" | "battle" | "campaign">("profile");
+  const [completeView, setCompleteView] = useState<"profile" | "heroes" | "battle" | "campaign" | "formation">("profile");
   const [heroCatalog, setHeroCatalog] = useState<HeroCatalogEntry[]>([]);
   const [ownedHeroes, setOwnedHeroes] = useState<OwnedHero[]>([]);
   const [heroNationFilter, setHeroNationFilter] = useState<"ALL" | NationCode>("ALL");
@@ -65,6 +67,8 @@ export default function App() {
   const [heroesLoading, setHeroesLoading] = useState(false);
   const [battle, setBattle] = useState<BattleState | null>(null);
   const [campaignStages, setCampaignStages] = useState<CampaignStage[]>([]);
+  const [formationSlots, setFormationSlots] = useState<FormationSlot[]>([]);
+  const [formationRoster, setFormationRoster] = useState<FormationHero[]>([]);
   const [selectedStageCode, setSelectedStageCode] = useState("CHAPTER_1_STAGE_1");
   const [battleBusy, setBattleBusy] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -203,6 +207,39 @@ export default function App() {
       setError(requestError instanceof Error ? requestError.message : "Không thể tải danh tướng.");
     } finally {
       setHeroesLoading(false);
+    }
+  }
+
+  async function openFormation() {
+    setError("");
+    setBattleBusy(true);
+    try {
+      const data = await apiRequest<{ slots: FormationSlot[]; roster: FormationHero[] }>(`/api/formation?serverCode=${encodeURIComponent(server)}`);
+      setFormationSlots(data.slots);
+      setFormationRoster(data.roster);
+      setCompleteView("formation");
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Không thể tải đội hình.");
+    } finally {
+      setBattleBusy(false);
+    }
+  }
+
+  async function assignFormation(slot: number, heroInstanceId: string) {
+    setError("");
+    setBattleBusy(true);
+    try {
+      await apiRequest("/api/formation/assign", {
+        method: "POST",
+        body: JSON.stringify({ serverCode: server, slot, heroInstanceId: heroInstanceId || null }),
+      });
+      const data = await apiRequest<{ slots: FormationSlot[]; roster: FormationHero[] }>(`/api/formation?serverCode=${encodeURIComponent(server)}`);
+      setFormationSlots(data.slots);
+      setFormationRoster(data.roster);
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Không thể cập nhật đội hình.");
+    } finally {
+      setBattleBusy(false);
     }
   }
 
@@ -362,6 +399,7 @@ export default function App() {
           </div>
           <p className="complete-note">Quốc gia đã được khóa và không thể thay đổi. Mỗi tài khoản chỉ có một nhân vật trên mỗi server; người chơi vẫn có thể tạo nhân vật độc lập ở server khác.</p>
           <button className="primary-button battle-entry-button" onClick={openCampaign} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "CHIẾN DỊCH · PvE"} <span>⚔</span></button>
+          <button className="primary-button" onClick={openFormation} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "THIẾT LẬP ĐỘI HÌNH"} <span>⚑</span></button>
           <button className="primary-button" onClick={openHeroGallery} disabled={heroesLoading}>{heroesLoading ? "ĐANG TẢI DANH TƯỚNG..." : "KHÁM PHÁ DANH TƯỚNG"} <span>↗</span></button>
           <button className="text-button" onClick={resetDemo}>ĐĂNG XUẤT <span>↻</span></button>
         </div>}
@@ -399,6 +437,27 @@ export default function App() {
           {error && <p className="inline-error">{error}</p>}
         </div>}
 
+
+
+        {step === "complete" && completeView === "formation" && <div className="step-content formation-screen">
+          <div className="hero-gallery-heading">
+            <div><span className="section-kicker">BINH PHÁP · BỐ TRẬN</span><h3>Đội Hình Xuất Chiến</h3><p>Sắp xếp tối đa 5 danh tướng đang sở hữu vào các vị trí. Quy tắc hàng trước/sau và tác động chiến thuật sẽ được hoàn thiện ở giai đoạn chiến đấu tiếp theo.</p></div>
+            <button className="text-button" onClick={() => setCompleteView("profile")}>← Hồ sơ nhân vật</button>
+          </div>
+          <div className="formation-board">
+            {formationSlots.map((slot) => <div className={`formation-slot ${slot.hero ? "occupied" : ""}`} key={slot.slot}>
+              <span className="formation-slot-number">VỊ TRÍ {slot.slot}</span>
+              {slot.hero ? <><strong>{slot.hero.name}</strong><small>{slot.hero.title} · Cấp {slot.hero.level} · {slot.hero.stars} sao</small></> : <strong className="formation-empty">Chưa bố trí</strong>}
+              <select aria-label={`Chọn tướng vị trí ${slot.slot}`} value={slot.hero?.instanceId ?? ""} disabled={battleBusy} onChange={(event) => assignFormation(slot.slot, event.target.value)}>
+                <option value="">-- Trống --</option>
+                {formationRoster.map((hero) => <option key={hero.instanceId} value={hero.instanceId}>{hero.name} · Cấp {hero.level}</option>)}
+              </select>
+            </div>)}
+          </div>
+          <p className="field-hint">Đã bố trí {formationSlots.filter((slot) => slot.hero).length}/5 vị trí · Một danh tướng chỉ được xuất hiện ở một vị trí.</p>
+          {formationRoster.length === 0 && <p className="hero-no-results">Bạn chưa sở hữu danh tướng nào để bố trí.</p>}
+          {error && <p className="inline-error">{error}</p>}
+        </div>}
 
         {step === "complete" && completeView === "campaign" && <div className="step-content campaign-screen">
           <div className="hero-gallery-heading">

@@ -328,3 +328,10 @@ button{cursor:pointer}
 .battle-team-selector label{display:flex;align-items:center;gap:12px;font-size:8px;letter-spacing:.14em;color:#c4a36a}
 .battle-team-selector select{min-width:210px;height:38px;padding:0 12px;border:1px solid #b9945d66;background:#0d131e;color:#e8dfd0;font-size:10px}
 @media(max-width:520px){.battle-team-selector label{width:100%;align-items:stretch;flex-direction:column}.battle-team-selector select{width:100%}}
+
+.battle-history-list{display:flex;flex-direction:column;gap:10px}
+.battle-history-card{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:17px;border:1px solid #ffffff18;background:#0d131d}
+.battle-history-card h4{font:600 15px "Noto Serif SC",serif;margin:6px 0;color:#e2d5c0}
+.battle-history-card p{font-size:9px;color:#8994a2;margin:0}
+.battle-history-card .primary-button{min-width:145px}
+@media(max-width:520px){.battle-history-card{align-items:stretch;flex-direction:column}.battle-history-card .primary-button{width:100%}}

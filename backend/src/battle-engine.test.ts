@@ -102,3 +102,30 @@ test("empty positions are ignored and battle ends when one side has no living un
   assert.equal(result.status, "VICTORY");
   assert.equal(result.winner, "A");
 });
+
+
+test("battle replay snapshots preserve HP and rage after every action", () => {
+  const a = [unit("A1", 1, 40), null, null, null, null, null];
+  const b = [unit("B1", 1, 20), null, null, null, null, null];
+  const result = simulateBattle({ sideA: a, sideB: b, teamPowerA: 200, teamPowerB: 100, maxCycles: 1 });
+  assert.equal(result.initialState.sideA[0]?.hp, 100);
+  assert.equal(result.initialState.sideB[0]?.hp, 100);
+  const first = result.log[0];
+  assert.equal(first?.actor, "A1");
+  assert.equal(first?.state.sideB[0]?.hp, 60);
+  assert.equal(first?.state.sideA[0]?.rage, 25);
+  const second = result.log[1];
+  assert.equal(second?.actor, "B1");
+  assert.equal(second?.state.sideA[0]?.hp, 80);
+  assert.equal(second?.state.sideB[0]?.rage, 25);
+});
+
+test("defeat replay event identifies the fallen unit on its own side", () => {
+  const a = [unit("A1", 1, 1000), null, null, null, null, null];
+  const b = [unit("B1", 1, 1), null, null, null, null, null];
+  const result = simulateBattle({ sideA: a, sideB: b, teamPowerA: 200, teamPowerB: 100 });
+  const defeated = result.log.find((entry) => entry.action === "DEFEAT");
+  assert.equal(defeated?.side, "B");
+  assert.equal(defeated?.slot, 1);
+  assert.equal(defeated?.state.sideB[0]?.hp, 0);
+});

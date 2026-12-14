@@ -4,7 +4,7 @@ import type { RowDataPacket } from "mysql2";
 import type { PoolConnection } from "mysql2/promise";
 import { requireAuth } from "./auth.js";
 import { db } from "./db.js";
-import { simulateBattle, type BattleSkill, type BattleUnit } from "./battle-engine.js";
+import { simulateBattle, type BattlePassive, type BattleSkill, type BattleUnit } from "./battle-engine.js";
 
 type CharacterRecord = RowDataPacket & { id: string; server_id: string; nation: string; level: number };
 type HeroRecord = RowDataPacket & {
@@ -48,27 +48,50 @@ async function loadArmy(executor: PoolConnection, characterId: string, teamNo: n
   for (const hero of heroes) {
     if (!activeSlots.includes(hero.slot_no)) continue;
     const level = Math.max(1, Number(hero.level));
-    const [skillRows] = await executor.execute<(RowDataPacket & { id: string; name: string; power_percent: number })[]>(
-      "SELECT id,name,power_percent FROM hero_skills WHERE hero_id=? AND skill_type='ACTIVE' AND unlock_level<=? ORDER BY sort_order ASC LIMIT 1",
+    const [skillRows] = await executor.execute<(RowDataPacket & { id: string; name: string; power_percent: number; skill_type: string })[]>(
+      "SELECT id,name,power_percent,skill_type FROM hero_skills WHERE hero_id=? AND unlock_level<=? ORDER BY sort_order ASC",
       [hero.hero_id, level],
     );
-    const skill = skillRows[0];
     let skillDefinition: BattleSkill | null = null;
-    if (skill) {
-      const [effectRows] = await executor.execute<(RowDataPacket & { effect_code: BattleSkill["effect"]; target_code: BattleSkill["target"]; effect_value: number; duration_actions: number })[]>(
-        "SELECT effect_code,target_code,effect_value,duration_actions FROM hero_skill_effects WHERE skill_id=? LIMIT 1",
+    const passiveDefinitions: BattlePassive[] = [];
+    for (const skill of skillRows) {
+      const [effectRows] = await executor.execute<(RowDataPacket & { effect_code: string; trigger_code: string; target_code: BattleSkill["target"]; effect_value: number; duration_actions: number })[]>(
+        "SELECT effect_code,trigger_code,target_code,effect_value,duration_actions FROM hero_skill_effects WHERE skill_id=? LIMIT 1",
         [skill.id],
       );
       const configured = effectRows[0];
-      skillDefinition = {
-        name: skill.name,
-        powerPercent: Number(skill.power_percent),
-        rageCost: 100,
-        effect: configured?.effect_code ?? "DAMAGE",
-        target: configured?.target_code ?? "ENEMY_FRONT",
-        effectValue: configured ? Number(configured.effect_value) : undefined,
-        durationActions: configured ? Number(configured.duration_actions) : undefined,
-      };
+      if (!configured) {
+        if (skill.skill_type === "ACTIVE" && !skillDefinition) {
+          skillDefinition = { name: skill.name, powerPercent: Number(skill.power_percent), rageCost: 100, effect: "DAMAGE", target: "ENEMY_FRONT" };
+        }
+        continue;
+      }
+      if (skill.skill_type === "ACTIVE" && configured.trigger_code === "ACTIVE" && !skillDefinition) {
+        const activeEffects = ["DAMAGE","HEAL","REVIVE","STUN","SEAL","SILENCE","RAGE_DRAIN"];
+        skillDefinition = {
+          name: skill.name,
+          powerPercent: Number(skill.power_percent),
+          rageCost: 100,
+          effect: activeEffects.includes(configured.effect_code) ? configured.effect_code as BattleSkill["effect"] : "DAMAGE",
+          target: configured.target_code ?? "ENEMY_FRONT",
+          effectValue: Number(configured.effect_value),
+          durationActions: Number(configured.duration_actions),
+        };
+      } else if (skill.skill_type === "PASSIVE") {
+        const passiveEffects = ["ATTACK_UP","DEFENSE_UP","HP_UP","START_RAGE","RAGE_GAIN_UP","DAMAGE_REDUCTION"];
+        const triggers: Record<string, BattlePassive["trigger"]> = {
+          PASSIVE_START: "START",
+          PASSIVE_ON_ATTACK: "ON_ATTACK",
+          PASSIVE_ON_HIT: "ON_HIT",
+        };
+        if (passiveEffects.includes(configured.effect_code) && triggers[configured.trigger_code]) {
+          passiveDefinitions.push({
+            trigger: triggers[configured.trigger_code],
+            effect: configured.effect_code as BattlePassive["effect"],
+            value: Number(configured.effect_value),
+          });
+        }
+      }
     }
     const maxHp = Math.max(1, Number(hero.base_hp) + (level - 1) * 35);
     units[hero.slot_no - 1] = {

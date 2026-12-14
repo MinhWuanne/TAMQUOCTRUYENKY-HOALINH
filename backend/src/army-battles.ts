@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
 import type { RowDataPacket } from "mysql2";
+import type { PoolConnection } from "mysql2/promise";
 import { requireAuth } from "./auth.js";
 import { db } from "./db.js";
 import { simulateBattle, type BattleUnit } from "./battle-engine.js";
@@ -10,11 +11,11 @@ type HeroRecord = RowDataPacket & {
   slot_no: number; instance_id: string; hero_id: string; name: string; title: string;
   level: number; stars: number; base_hp: number; base_attack: number; base_defense: number; base_speed: number;
 };
-type EnemyRecord = RowDataPacket & { code: string; name: string; hp: number; attack: number; defense: number; reward_exp?: number; sort_order?: number };
+type EnemyRecord = RowDataPacket & { stage_code: string; enemy_code: string; name: string; hp: number; attack: number; defense: number; reward_exp?: number; reward_equipment_code?: string | null; sort_order?: number };
 
 export const armyBattleRouter = Router();
 
-async function findCharacter(executor: { execute: typeof db.execute }, accountId: string, serverCode: string) {
+async function findCharacter(executor: PoolConnection, accountId: string, serverCode: string) {
   const [rows] = await executor.execute<CharacterRecord[]>(
     `SELECT c.id,c.server_id,c.nation,c.level
      FROM player_characters c INNER JOIN game_servers s ON s.id=c.server_id
@@ -132,7 +133,7 @@ armyBattleRouter.post("/start", requireAuth, async (req, res) => {
     if (mode === "CAMPAIGN") {
       stageCode = typeof req.body?.stageCode === "string" ? req.body.stageCode : "CHAPTER_1_STAGE_1";
       const [stages] = await connection.execute<EnemyRecord[]>(
-        "SELECT code,enemy_code AS code,enemy_name AS name,enemy_hp AS hp,enemy_attack AS attack,enemy_defense AS defense,reward_exp,sort_order FROM pve_campaign_stages WHERE code=? AND is_active=1 LIMIT 1",
+        "SELECT code AS stage_code,enemy_code,enemy_name AS name,enemy_hp AS hp,enemy_attack AS attack,enemy_defense AS defense,reward_exp,reward_equipment_code,sort_order FROM pve_campaign_stages WHERE code=? AND is_active=1 LIMIT 1",
         [stageCode],
       );
       const stage = stages[0];
@@ -156,7 +157,7 @@ armyBattleRouter.post("/start", requireAuth, async (req, res) => {
           return;
         }
       }
-      enemy = emptyEnemy(stage.name, Number(stage.hp), Number(stage.attack), Number(stage.defense), stage.code);
+      enemy = emptyEnemy(stage.name, Number(stage.hp), Number(stage.attack), Number(stage.defense), stage.enemy_code);
       rewardExp = Number(stage.reward_exp ?? 0);
       battleName = stage.name;
     } else if (mode === "SIEGE") {
@@ -248,6 +249,26 @@ armyBattleRouter.post("/start", requireAuth, async (req, res) => {
 
     if (status === "VICTORY" && mode === "CAMPAIGN" && stageCode) {
       await connection.execute("UPDATE player_characters SET experience=experience+? WHERE id=?", [rewardExp, character.id]);
+      if (stageCode) {
+        const [rewardRows] = await connection.execute<(RowDataPacket & { reward_equipment_code: string | null })[]>(
+          "SELECT reward_equipment_code FROM pve_campaign_stages WHERE code=? LIMIT 1", [stageCode],
+        );
+        const equipmentCode = rewardRows[0]?.reward_equipment_code;
+        if (equipmentCode) {
+          await connection.execute(
+            "INSERT IGNORE INTO character_equipment (id,character_id,equipment_code) VALUES (UUID(),?,?)",
+            [character.id,equipmentCode],
+          );
+        }
+        await connection.execute(
+          "INSERT IGNORE INTO character_quest_progress (character_id,quest_code,progress) SELECT ?,code,0 FROM game_quests WHERE event_code='WIN_PVE' AND is_active=1",
+          [character.id],
+        );
+        await connection.execute(
+          "UPDATE character_quest_progress p INNER JOIN game_quests q ON q.code=p.quest_code SET p.progress=LEAST(q.target_count,p.progress+1) WHERE p.character_id=? AND q.event_code='WIN_PVE' AND p.claimed_at IS NULL",
+          [character.id],
+        );
+      }
       await connection.execute(
         `INSERT INTO character_campaign_progress (character_id,stage_code,best_turn,clear_count)
          VALUES (?,?,?,1)

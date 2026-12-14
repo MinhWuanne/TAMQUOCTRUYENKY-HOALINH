@@ -7,7 +7,7 @@ type BattleUnitView = {
 type BattleLogView = {
   sequence:number; cycle:number; side:"A"|"B"; slot:number; actor:string;
   action:"NORMAL"|"SKILL"|"SKIP"|"DEFEAT"|"REVIVE";
-  target?:string; damage?:number; healing?:number; rageAfter?:number; message:string;
+  target?:string | null; damage?:number; healing?:number; rageAfter?:number | null; message:string;
 };
 type BattleResultView = {
   firstSide:"A"|"B"; sideA:BattleUnitView[]; sideB:BattleUnitView[]; log:BattleLogView[];

@@ -8,11 +8,12 @@ type BattleLogView = {
   sequence:number; cycle:number; side:"A"|"B"; slot:number; actor:string;
   action:"NORMAL"|"SKILL"|"SKIP"|"DEFEAT"|"REVIVE";
   target?:string | null; damage?:number; healing?:number; rageAfter?:number | null; message:string;
+  state:{sideA:({instanceId:string;hp:number;rage:number;effects:{type:string;remainingActions:number}[];revived:boolean}|null)[];sideB:({instanceId:string;hp:number;rage:number;effects:{type:string;remainingActions:number}[];revived:boolean}|null)[]};
 };
 type BattleResultView = {
   firstSide:"A"|"B"; sideA:BattleUnitView[]; sideB:BattleUnitView[]; log:BattleLogView[];
 };
-type Props = { result:BattleResultView };
+type Props = { result:BattleResultView & { initialState?:BattleLogView["state"] } };
 
 const actionLabels:Record<BattleLogView["action"],string> = {
   NORMAL:"ĐÁNH THƯỜNG", SKILL:"KỸ NĂNG", SKIP:"BỊ KHỐNG CHẾ", DEFEAT:"BỊ ĐÁNH BẠI", REVIVE:"HỒI SINH",
@@ -24,10 +25,18 @@ export default function BattlefieldScene({result}:Props) {
   const [playbackMs,setPlaybackMs] = useState(1450);
   const events = result.log;
   const current = events[index] ?? null;
-  const teams = useMemo(() => ([
-    { side:"A" as const, title:"QUÂN TA", units:result.sideA },
-    { side:"B" as const, title:"ĐỊCH QUÂN", units:result.sideB },
-  ]),[result.sideA,result.sideB]);
+  const teams = useMemo(() => {
+    const snapshot = current?.state ?? result.initialState;
+    const applySnapshot = (units: BattleUnitView[], states?: BattleLogView["state"]["sideA"]) => units.map((unit) => {
+      if (!unit) return null;
+      const state = states?.find((entry) => entry?.instanceId === unit.instanceId);
+      return state ? { ...unit, hp: state.hp, rage: state.rage, effects: state.effects, revived: state.revived } : unit;
+    });
+    return [
+      { side:"A" as const, title:"QUÂN TA", units:applySnapshot(result.sideA, snapshot?.sideA) },
+      { side:"B" as const, title:"ĐỊCH QUÂN", units:applySnapshot(result.sideB, snapshot?.sideB) },
+    ];
+  },[result.sideA,result.sideB,result.initialState,current]);
 
   useEffect(() => {
     setIndex(0);
@@ -62,7 +71,7 @@ export default function BattlefieldScene({result}:Props) {
     const opposingSide = current.side === "A" ? "B" : "A";
     const actor = current.action !== "DEFEAT" && current.side === teamSide && current.slot === unit.slot;
     const target = current.action !== "DEFEAT" && opposingSide === teamSide && current.target?.split(", ").includes(unit.name);
-    const fallen = current.action === "DEFEAT" && opposingSide === teamSide && current.slot === unit.slot;
+    const fallen = current.action === "DEFEAT" && current.side === teamSide && current.slot === unit.slot;
     return {actor,target,fallen};
   }
 
@@ -145,7 +154,7 @@ export default function BattlefieldScene({result}:Props) {
         <p>{current?.message ?? "Không có diễn biến chiến đấu."}</p>
         <small>{current?.damage ? `SÁT THƯƠNG ${current.damage.toLocaleString("vi-VN")}` : ""}{current?.healing ? ` · HỒI PHỤC ${current.healing.toLocaleString("vi-VN")}` : ""}{current?.rageAfter !== null && current?.rageAfter !== undefined ? ` · NỘ ${current.rageAfter}/200` : ""}</small>
       </div>
-      <p className="battlefield-replay-note">Chỉ số HP trong đội hình là kết quả cuối trận; hoạt ảnh đang phát lại đúng thứ tự nhật ký, không thay đổi mô phỏng chiến đấu của máy chủ.</p>
+      <p className="battlefield-replay-note">HP, nộ khí, trạng thái khống chế và hồi sinh được tái hiện theo ảnh chụp trạng thái máy chủ sau từng hành động.</p>
     </section>
   );
 }

@@ -105,6 +105,7 @@ async function loadArmy(executor: PoolConnection, characterId: string, teamNo: n
       speed: Number(hero.base_speed),
       rage: 0,
       skill: skillDefinition,
+      passives: passiveDefinitions,
       effects: [],
       revived: false,
     };

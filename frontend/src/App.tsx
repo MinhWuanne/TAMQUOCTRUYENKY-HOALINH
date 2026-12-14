@@ -6,6 +6,7 @@ type Nation = { code: NationCode; name: string; title: string; motto: string; de
 type GameServer = { id: string; code: string; name: string; status: "OPEN" | "MAINTENANCE" | "CLOSED" };
 type CharacterProfile = { id: string; serverId: string; displayName: string; nation: NationCode };
 type CharacterDetail = CharacterProfile & { serverCode: string; serverName: string; level: number; experience: number; createdAt: string; inventory: { code: string; name: string; quantity: number }[] };
+type EquipmentEntry = { code: string; name: string; slot_code: "WEAPON" | "ARMOR" | "ACCESSORY"; description: string; hp_bonus: number; attack_bonus: number; defense_bonus: number; instance_id: string | null; enhancement_level: number | null; equipped_slot: string | null };
 type FormationHero = { instanceId: string; name: string; title: string; level: number; stars: number };
 type FormationSlot = { slot: number; hero: FormationHero | null };
 type CampaignStage = { code: string; name: string; chapterName: string; description: string; enemyName: string; rewardExp: number; cleared: boolean; unlocked: boolean };
@@ -59,7 +60,7 @@ export default function App() {
   const [accountEmail, setAccountEmail] = useState("");
   const [profile, setProfile] = useState<CharacterDetail | null>(null);
   const [renameName, setRenameName] = useState("");
-  const [completeView, setCompleteView] = useState<"profile" | "heroes" | "battle" | "campaign" | "formation">("profile");
+  const [completeView, setCompleteView] = useState<"profile" | "heroes" | "battle" | "campaign" | "formation" | "equipment">("profile");
   const [heroCatalog, setHeroCatalog] = useState<HeroCatalogEntry[]>([]);
   const [ownedHeroes, setOwnedHeroes] = useState<OwnedHero[]>([]);
   const [heroNationFilter, setHeroNationFilter] = useState<"ALL" | NationCode>("ALL");
@@ -71,6 +72,8 @@ export default function App() {
   const [campaignStages, setCampaignStages] = useState<CampaignStage[]>([]);
   const [formationSlots, setFormationSlots] = useState<FormationSlot[]>([]);
   const [formationRoster, setFormationRoster] = useState<FormationHero[]>([]);
+  const [equipmentEntries, setEquipmentEntries] = useState<EquipmentEntry[]>([]);
+  const [smithingStones, setSmithingStones] = useState(0);
   const [selectedStageCode, setSelectedStageCode] = useState("CHAPTER_1_STAGE_1");
   const [battleBusy, setBattleBusy] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -209,6 +212,57 @@ export default function App() {
       setError(requestError instanceof Error ? requestError.message : "Không thể tải danh tướng.");
     } finally {
       setHeroesLoading(false);
+    }
+  }
+
+  async function refreshEquipment() {
+    const data = await apiRequest<{ equipment: EquipmentEntry[]; smithingStones: number }>(`/api/equipment?serverCode=${encodeURIComponent(server)}`);
+    setEquipmentEntries(data.equipment);
+    setSmithingStones(data.smithingStones);
+  }
+
+  async function openEquipment() {
+    setError("");
+    setBattleBusy(true);
+    try {
+      await refreshEquipment();
+      setCompleteView("equipment");
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Không thể tải trang bị.");
+    } finally {
+      setBattleBusy(false);
+    }
+  }
+
+  async function changeEquipment(equipmentId: string, equipped: boolean) {
+    setError("");
+    setBattleBusy(true);
+    try {
+      await apiRequest("/api/equipment/equip", {
+        method: "POST",
+        body: JSON.stringify({ serverCode: server, equipmentId, equipped }),
+      });
+      await refreshEquipment();
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Không thể thay đổi trang bị.");
+    } finally {
+      setBattleBusy(false);
+    }
+  }
+
+  async function enhanceEquipment(equipmentId: string) {
+    setError("");
+    setBattleBusy(true);
+    try {
+      await apiRequest("/api/equipment/enhance", {
+        method: "POST",
+        body: JSON.stringify({ serverCode: server, equipmentId }),
+      });
+      await refreshEquipment();
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Không thể cường hóa trang bị.");
+    } finally {
+      setBattleBusy(false);
     }
   }
 
@@ -403,6 +457,7 @@ export default function App() {
           <p className="complete-note">Quốc gia đã được khóa và không thể thay đổi. Mỗi tài khoản chỉ có một nhân vật trên mỗi server; người chơi vẫn có thể tạo nhân vật độc lập ở server khác.</p>
           <button className="primary-button battle-entry-button" onClick={openCampaign} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "CHIẾN DỊCH · PvE"} <span>⚔</span></button>
           <button className="primary-button" onClick={openFormation} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "THIẾT LẬP ĐỘI HÌNH"} <span>⚑</span></button>
+          <button className="primary-button" onClick={openEquipment} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "TRANG BỊ & CƯỜNG HÓA"} <span>✦</span></button>
           <button className="primary-button" onClick={openHeroGallery} disabled={heroesLoading}>{heroesLoading ? "ĐANG TẢI DANH TƯỚNG..." : "KHÁM PHÁ DANH TƯỚNG"} <span>↗</span></button>
           <button className="text-button" onClick={resetDemo}>ĐĂNG XUẤT <span>↻</span></button>
         </div>}
@@ -441,6 +496,28 @@ export default function App() {
         </div>}
 
 
+
+        {step === "complete" && completeView === "equipment" && <div className="step-content equipment-screen">
+          <div className="hero-gallery-heading">
+            <div><span className="section-kicker">BẢO KHÍ · RÈN LUYỆN</span><h3>Trang Bị Danh Tướng</h3><p>Trang bị nhận từ lần đầu vượt các ải chiến dịch. Cường hóa tăng thêm chỉ số cơ bản của món đồ.</p></div>
+            <button className="text-button" onClick={() => setCompleteView("profile")}>← Hồ sơ nhân vật</button>
+          </div>
+          <div className="equipment-materials"><span>ĐÁ RÈN</span><strong>{smithingStones}</strong><small>Mỗi lần cường hóa tiêu hao 1 viên · Tối đa +10</small></div>
+          <div className="equipment-list">
+            {equipmentEntries.map((item) => <article className={`equipment-card ${item.instance_id ? "owned" : "unowned"}`} key={item.code}>
+              <div className="equipment-card-heading"><span>{item.slot_code === "WEAPON" ? "VŨ KHÍ" : item.slot_code === "ARMOR" ? "GIÁP TRỤ" : "PHỤ KIỆN"}</span><strong>{item.name}</strong><small>{item.description}</small></div>
+              <div className="equipment-stats"><span>HP +{item.hp_bonus}</span><span>Công +{item.attack_bonus}</span><span>Thủ +{item.defense_bonus}</span></div>
+              {item.instance_id ? <>
+                <div className="equipment-owned-status">{item.equipped_slot ? "ĐANG TRANG BỊ" : "ĐANG CẤT GIỮ"} · CƯỜNG HÓA +{item.enhancement_level ?? 0}</div>
+                <div className="equipment-actions">
+                  <button className="text-button" disabled={battleBusy} onClick={() => changeEquipment(item.instance_id!, !item.equipped_slot)}>{item.equipped_slot ? "THÁO TRANG BỊ" : "TRANG BỊ"}</button>
+                  <button className="text-button" disabled={battleBusy || smithingStones < 1 || (item.enhancement_level ?? 0) >= 10} onClick={() => enhanceEquipment(item.instance_id!)}>CƯỜNG HÓA · 1 ĐÁ RÈN</button>
+                </div>
+              </> : <div className="equipment-owned-status unavailable">CHƯA SỞ HỮU · VƯỢT ẢI ĐỂ NHẬN</div>}
+            </article>)}
+          </div>
+          {error && <p className="inline-error">{error}</p>}
+        </div>}
 
         {step === "complete" && completeView === "formation" && <div className="step-content formation-screen">
           <div className="hero-gallery-heading">

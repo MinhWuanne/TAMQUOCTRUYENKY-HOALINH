@@ -113,6 +113,7 @@ test("battle replay snapshots preserve HP and rage after every action", () => {
   const first = result.log[0];
   assert.equal(first?.actor, "A1");
   assert.equal(first?.state.sideB[0]?.hp, 60);
+  assert.deepEqual(first?.targetSlots, [1]);
   assert.equal(first?.state.sideA[0]?.rage, 25);
   const second = result.log[1];
   assert.equal(second?.actor, "B1");

@@ -228,3 +228,24 @@ button{cursor:pointer}
 .territory-influence-list i{display:block;height:100%;background:linear-gradient(90deg,#8b7048,#d3b477)}
 .territory-influence-list strong{font:500 8px Cinzel,serif;text-align:right;color:#d7c59f}
 .territory-attack-button{margin-top:12px;width:100%;height:40px;font-size:8px}
+
+
+/* Phase 6.3 – National contribution ranking */
+.nation-ranking-panel{margin-top:22px;padding:18px;background:linear-gradient(145deg,#1a2432,#101722);border:1px solid #b9945d55}
+.nation-ranking-heading{display:flex;justify-content:space-between;align-items:center;gap:15px}
+.nation-ranking-heading h4{font:600 18px "Noto Serif SC",serif;margin:6px 0 0;color:#e4d7bd}
+.nation-my-rank{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.nation-my-rank small{font-size:7px;letter-spacing:.13em;color:#c5a36c}
+.nation-my-rank strong{font:600 22px Cinzel,serif;color:#e5d6b8}
+.nation-ranking-summary{display:flex;align-items:center;gap:12px;padding:12px 0;margin-top:12px;border-top:1px solid #ffffff13;border-bottom:1px solid #ffffff13}
+.nation-ranking-summary span{font-size:9px;color:#c5a36c}
+.nation-ranking-summary strong{font-size:10px;color:#e3d4b7}
+.nation-ranking-summary small{font-size:8px;color:#8f9baa;margin-left:auto}
+.nation-ranking-list{display:flex;flex-direction:column}
+.nation-ranking-list>div{display:grid;grid-template-columns:38px minmax(0,1fr) 70px 100px;gap:10px;align-items:center;padding:10px 5px;border-bottom:1px solid #ffffff0d}
+.nation-ranking-list>div.self{background:#c5a36c12}
+.nation-ranking-list>div>strong{font:600 10px Cinzel,serif;color:#c5a36c}
+.nation-ranking-list>div>span{font-size:10px;color:#d9d1c2}
+.nation-ranking-list>div>small{font-size:8px;color:#8994a2}
+.nation-ranking-list>div>b{font-size:9px;text-align:right;color:#b9c7d8}
+@media(max-width:560px){.nation-ranking-summary{flex-wrap:wrap}.nation-ranking-summary small{margin-left:0;width:100%}.nation-ranking-list>div{grid-template-columns:30px minmax(0,1fr) 55px 78px;gap:6px}.nation-ranking-list>div>span{font-size:9px}.nation-ranking-list>div>b{font-size:8px}}

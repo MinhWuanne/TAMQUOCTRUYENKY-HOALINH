@@ -105,6 +105,19 @@ apiRouter.post("/characters", requireAuth, async (req, res) => {
       "INSERT INTO player_characters (id, account_id, server_id, display_name, normalized_name, nation) VALUES (?, ?, ?, ?, ?, ?)",
       [characterId, req.account!.id, server.id, displayName, normalizedName, nation],
     );
+
+    // Phase 4.1: grant one nation-aligned starter general to new characters.
+    const [starterHeroes] = await connection.execute<(RowDataPacket & { id: string })[]>(
+      "SELECT id FROM game_heroes WHERE code = ? AND is_active = 1 LIMIT 1",
+      [nation === "WEI" ? "STARTER_XIAHOU_DUN" : nation === "SHU" ? "STARTER_ZHAO_YUN" : "STARTER_ZHOU_YU"],
+    );
+    if (starterHeroes[0]) {
+      await connection.execute(
+        "INSERT INTO character_heroes (id, character_id, hero_id, level, experience, stars, acquired_source) VALUES (?, ?, ?, 1, 0, 1, 'STARTER')",
+        [randomUUID(), characterId, starterHeroes[0].id],
+      );
+    }
+
     await connection.execute(
       "INSERT INTO audit_events (id, account_id, event_type, payload) VALUES (UUID(), ?, 'CHARACTER_CREATED', JSON_OBJECT('characterId', ?, 'serverCode', ?, 'nation', ?, 'displayName', ?))",
       [req.account!.id, characterId, serverCode, nation, displayName],

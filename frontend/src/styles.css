@@ -168,3 +168,24 @@ button{cursor:pointer}
 .equipment-actions{display:flex;justify-content:space-between;gap:8px;margin-top:8px}
 .equipment-actions .text-button{font-size:8px}
 @media(max-width:600px){.equipment-list{grid-template-columns:1fr}.equipment-materials{flex-wrap:wrap}.equipment-materials small{width:100%;margin-left:0}}
+
+
+/* Phase 5.3 – Personal milestone quests */
+.quest-list{display:flex;flex-direction:column;gap:12px;margin-top:20px}
+.quest-card{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(130px,.8fr) minmax(150px,.8fr) auto;gap:16px;align-items:center;padding:16px;background:linear-gradient(145deg,#1b2533,#101722);border:1px solid #ffffff1b}
+.quest-card.completed{border-color:#b9945d88}
+.quest-card.claimed{opacity:.62;border-color:#82916c66}
+.quest-card-copy{min-width:0}
+.quest-card-copy>span,.quest-progress>div:first-child span,.quest-reward>span{font-size:8px;letter-spacing:.13em;color:#c5a36c}
+.quest-card-copy strong{display:block;margin:6px 0;font:600 15px "Noto Serif SC",serif;color:#e4d7bd}
+.quest-card-copy p{font-size:9px;line-height:1.6;color:#929baa;margin:0}
+.quest-progress>div:first-child{display:flex;justify-content:space-between;gap:8px}
+.quest-progress>div:first-child strong{font:600 10px Cinzel,serif;color:#d7c59f}
+.quest-progress-track{height:6px;background:#252d3a;margin-top:10px}
+.quest-progress-track i{display:block;height:100%;background:linear-gradient(90deg,#8b7048,#d3b477)}
+.quest-reward{display:flex;flex-direction:column;gap:8px}
+.quest-reward strong{font-size:9px;color:#b7c5d6}
+.quest-claim{min-width:125px;height:38px;padding:0 10px;font-size:8px}
+.quest-claim:disabled{filter:grayscale(.6)}
+@media(max-width:850px){.quest-card{grid-template-columns:1fr 1fr}.quest-card-copy{grid-column:1/-1}}
+@media(max-width:560px){.quest-card{grid-template-columns:1fr}.quest-card-copy{grid-column:auto}.quest-claim{width:100%}}

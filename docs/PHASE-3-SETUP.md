@@ -101,3 +101,13 @@ No database migration is required for Phase 3.2. Do not rerun earlier migrations
 ## Phase 4.1 – Starter generals
 
 Run `backend/migrations/004_starter_heroes.sql` once after migrations 001–003. It seeds one faction-aligned starter general (Hạ Hầu Đôn for Ngụy, Triệu Vân for Thục, Chu Du for Ngô), adds a basic active skill, and grants the matching general to existing characters that do not already own that general. New characters receive their faction starter in the same character-creation transaction. The migration does not reset or delete player data. Verify by signing in and opening Danh Tướng; the roster should contain one owned general. This is initial prototype content; balance and final starter selection can be revised before launch.
+
+## Phase 4.2 – PvE battle core
+
+Run `backend/migrations/005_pve_battle_core.sql` once after migrations 001–004. It creates persistent PvE battle sessions and does not reset existing data. Authenticated endpoints:
+- `POST /api/battles/start` with `{ "serverCode": "hoa-linh-01" }` starts a battle using the character's strongest owned active general.
+- `POST /api/battles/:battleId/attack` resolves one attack and the enemy counterattack on the server.
+
+Prototype rules: one owned general versus one NPC scout; damage is derived from server-stored attack/defense; the server owns HP, turn count and outcome. Victory grants 50 character EXP exactly once. Defeat grants no EXP. These are initial test values, not final combat balance or final team rules. Frontend profile includes the PvE entry point and battle arena.
+
+Verification after pulling: run `npm run typecheck`, `npm run build`; start API and Vite; log in with a character that owns its starter general; enter PvE, attack until victory/defeat, and confirm character EXP refreshes after victory. Apply migration 005 only once.

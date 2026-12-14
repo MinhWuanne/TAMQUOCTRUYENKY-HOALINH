@@ -43,7 +43,7 @@ Visual direction: **2.5D side view, realistic historical Three Kingdoms setting*
 - Layout adapts to desktop, tablet and narrow mobile screens.
 - Navigation and hotspots remain keyboard-focusable.
 - Inventory and map panels use responsive grids.
-- Audio and notification-center assets/services are not claimed as complete; no approved audio pack or notification API is present yet.
+- The in-game notification inbox stores battle outcomes on the server and supports unread counts, read-one and read-all actions. Global announcements, scheduled push delivery and audio still require separate services/assets.
 
 ## Phase 10 — Integration and validation
 - Shared visual tokens and screen styling are applied across existing screens.
@@ -52,4 +52,11 @@ Visual direction: **2.5D side view, realistic historical Three Kingdoms setting*
 - No database migration is added for this UI batch.
 
 ## Acceptance boundaries
-The UI roadmap is implemented as a coherent presentation/integration pass through Phase 10. Phase 10 does not mean every future gameplay system is complete. A shop, guild system, notification service, audio asset pack, full Phaser city renderer and animated combat timeline require separate product/backend decisions and are deliberately not faked in this UI work.
+The UI roadmap is implemented as a coherent presentation/integration pass through Phase 10. Phase 10 does not mean every future gameplay system is complete. A transactional shop and guild system require separate product/backend decisions. The battle-result inbox is implemented, but global announcement/push delivery and an approved audio asset pack remain future work. The capital uses Phaser; the battlefield currently replays authoritative per-action snapshots through the React/CSS presentation rather than a full Phaser combat simulation.
+
+
+## Follow-up implementation — Notification inbox and replay state
+- Migration 018 adds persistent character notifications.
+- Campaign, siege and PvP outcomes create inbox entries in the same database transaction as the battle record.
+- Players can view the last 50 entries, see unread count, mark one or all as read, and reopen the matching battle replay from the inbox.
+- Battle replay payloads now include an opening snapshot and a state snapshot after every action, including HP, rage, control durations and revive state. Older saved battles without snapshots remain readable using their final unit state.

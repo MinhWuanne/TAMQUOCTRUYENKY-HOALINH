@@ -233,7 +233,7 @@ armyBattleRouter.post("/start", requireAuth, async (req, res) => {
     const battleId = randomUUID();
     const status = result.winner === "A" ? "VICTORY" : result.winner === "B" ? "DEFEAT" : "DRAW";
     const payload = {
-      battleId, mode, name: battleName, status, winner: result.winner,
+      battleId, mode, name: battleName, territoryCode, stageCode, status, winner: result.winner,
       firstSide: result.firstSide, cycles: result.cycles,
       attackerPower: attacker.power, defenderPower,
       sideA: result.sideA, sideB: result.sideB,
@@ -348,6 +348,37 @@ armyBattleRouter.post("/start", requireAuth, async (req, res) => {
   } finally {
     connection.release();
   }
+});
+
+armyBattleRouter.get("/opponents", requireAuth, async (req, res) => {
+  const serverCode = typeof req.query.serverCode === "string" ? req.query.serverCode : "";
+  if (!serverCode) {
+    res.status(400).json({ error: "SERVER_REQUIRED", message: "Vui lòng chọn máy chủ." });
+    return;
+  }
+  const character = await findCharacter(db as unknown as PoolConnection, req.account!.id, serverCode);
+  if (!character) {
+    res.status(404).json({ error: "CHARACTER_NOT_FOUND", message: "Không tìm thấy nhân vật." });
+    return;
+  }
+  const [rows] = await db.execute<(RowDataPacket & { character_id: string; display_name: string; nation: string; team_no: number; team_name: string; formation_type: string; hero_count: number })[]>(
+    `SELECT c.id AS character_id,c.display_name,c.nation,a.team_no,a.team_name,a.formation_type,
+            COUNT(s.hero_instance_id) AS hero_count
+     FROM player_characters c
+     INNER JOIN game_servers g ON g.id=c.server_id
+     INNER JOIN character_armies a ON a.character_id=c.id
+     LEFT JOIN character_army_slots s ON s.army_id=a.id
+     WHERE g.code=? AND c.id<>? AND c.nation<>?
+     GROUP BY c.id,c.display_name,c.nation,a.team_no,a.team_name,a.formation_type
+     HAVING COUNT(s.hero_instance_id)>0
+     ORDER BY c.display_name,a.team_no`,
+    [serverCode,character.id,character.nation],
+  );
+  res.json({ opponents: rows.map((row) => ({
+    characterId: row.character_id, displayName: row.display_name, nation: row.nation,
+    teamNo: row.team_no, teamName: row.team_name, formationType: row.formation_type,
+    heroCount: Number(row.hero_count),
+  })) });
 });
 
 armyBattleRouter.get("/history", requireAuth, async (req, res) => {

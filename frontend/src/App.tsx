@@ -34,7 +34,7 @@ type AutoBattleUnit = {
 };
 type AutoBattleLog = {
   sequence: number; cycle: number; side: "A" | "B"; slot: number; actor: string;
-  action: string; target: string | null; damage: number; healing: number;
+  action: "NORMAL" | "SKILL" | "SKIP" | "DEFEAT" | "REVIVE"; target: string | null; damage: number; healing: number;
   rageAfter: number | null; message: string;
 };
 type AutoBattleResult = {

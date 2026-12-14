@@ -47,3 +47,18 @@ CREATE TABLE IF NOT EXISTS army_battle_logs (
   CONSTRAINT fk_army_battle_log_session FOREIGN KEY (battle_id) REFERENCES army_battle_sessions(id) ON DELETE CASCADE,
   CONSTRAINT chk_army_battle_log_slot CHECK (slot_no BETWEEN 1 AND 6)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Optional, data-driven active-skill effects. No hero skill is assigned an effect
+-- until its behavior is explicitly configured in game data.
+CREATE TABLE IF NOT EXISTS hero_skill_effects (
+  id CHAR(36) NOT NULL,
+  skill_id CHAR(36) NOT NULL,
+  effect_code ENUM('DAMAGE','HEAL','REVIVE','STUN','SEAL','SILENCE','RAGE_DRAIN') NOT NULL,
+  target_code ENUM('SELF','ALLY_LOWEST_HP','ENEMY_FRONT','ENEMY_ALL') NOT NULL DEFAULT 'ENEMY_FRONT',
+  effect_value DECIMAL(8,2) NOT NULL DEFAULT 0,
+  duration_actions TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_hero_skill_effect (skill_id),
+  CONSTRAINT fk_hero_skill_effect_skill FOREIGN KEY (skill_id) REFERENCES hero_skills(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -74,3 +74,9 @@ The authenticated character profile links to a read-only Hero Gallery. The front
 - Battle sessions store their stage code. Enemy stats and EXP rewards are loaded from the stage catalog rather than trusted from the browser.
 - A victory updates character EXP and campaign progress in the same locked battle transaction.
 - The initial three-stage chapter is prototype content; encounter balance is not final.
+
+
+## Hero formation (Phase 4.4)
+- `character_formations` stores up to five unique owned hero instances per character.
+- Assignment APIs scope the character by authenticated account and server, then verify the hero belongs to that character.
+- The formation manager is a roster-management feature only. It does not yet define row targeting, speed order, turn resolution, or multi-hero battle math.

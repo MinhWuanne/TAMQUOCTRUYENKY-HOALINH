@@ -455,7 +455,7 @@ type BattleSessionRow = RowDataPacket & {
   id: string; character_id: string; hero_instance_id: string; hero_name: string; hero_title: string; enemy_name: string;
   player_hp: number; player_max_hp: number; enemy_hp: number; enemy_max_hp: number;
   enemy_attack: number; enemy_defense: number; player_attack: number; player_defense: number;
-  turn_no: number; status: "ACTIVE" | "VICTORY" | "DEFEAT"; last_log: string; reward_exp: number; stage_code: string;
+  turn_no: number; status: "ACTIVE" | "VICTORY" | "DEFEAT"; last_log: string; reward_exp: number; stage_code: string | null;
 };
 
 apiRouter.post("/battles/start", requireAuth, async (req, res) => {
@@ -545,17 +545,21 @@ apiRouter.post("/battles/:battleId/attack", requireAuth, async (req, res) => {
 
     if (enemyHp === 0) {
       status = "VICTORY";
-      const [stageReward] = await connection.execute<(RowDataPacket & { reward_exp: number })[]>(
-        "SELECT reward_exp FROM pve_campaign_stages WHERE code = ? LIMIT 1",
-        [battle.stage_code],
-      );
+      const [stageReward] = battle.stage_code
+        ? await connection.execute<(RowDataPacket & { reward_exp: number })[]>(
+            "SELECT reward_exp FROM pve_campaign_stages WHERE code = ? LIMIT 1",
+            [battle.stage_code],
+          )
+        : [[] as (RowDataPacket & { reward_exp: number })[]];
       rewardExp = stageReward[0]?.reward_exp ?? 50;
       log += " Địch đã bị đánh bại! Chiến thắng.";
       await connection.execute("UPDATE player_characters SET experience = experience + ? WHERE id = ?", [rewardExp, battle.character_id]);
-      await connection.execute(
-        "INSERT INTO character_campaign_progress (character_id, stage_code, best_turn, clear_count) VALUES (?, ?, ?, 1) ON DUPLICATE KEY UPDATE best_turn = LEAST(best_turn, VALUES(best_turn)), clear_count = clear_count + 1, last_cleared_at = CURRENT_TIMESTAMP(3)",
-        [battle.character_id, battle.stage_code, battle.turn_no + 1],
-      );
+      if (battle.stage_code) {
+        await connection.execute(
+          "INSERT INTO character_campaign_progress (character_id, stage_code, best_turn, clear_count) VALUES (?, ?, ?, 1) ON DUPLICATE KEY UPDATE best_turn = LEAST(best_turn, VALUES(best_turn)), clear_count = clear_count + 1, last_cleared_at = CURRENT_TIMESTAMP(3)",
+          [battle.character_id, battle.stage_code, battle.turn_no + 1],
+        );
+      }
     } else {
       const enemyDamage = Math.max(1, battle.enemy_attack - Math.floor(battle.player_defense * 0.35));
       playerHp = Math.max(0, playerHp - enemyDamage);

@@ -129,3 +129,8 @@ The authenticated character profile links to a read-only Hero Gallery. The front
 - Successful siege victories against non-friendly territory increase contribution and siege victory count within the same battle transaction.
 - The ranking API exposes the top 20 contributors and the authenticated character's position, filtered to their own nation/server.
 - This leaderboard does not appoint Emperor/official offices; political titles and tenure rules remain a separate design decision.
+
+
+## National event schedule
+
+Migration 014 adds a shared national-event catalog and per-server/per-nation opening windows. The first catalog entry is `NATION_WAR`; actual hours remain unconfigured until product timing is approved. The `GET /api/world/nation-events` endpoint evaluates configured windows using their IANA timezone and reports whether the event is currently open. No event schedule is assumed or seeded.

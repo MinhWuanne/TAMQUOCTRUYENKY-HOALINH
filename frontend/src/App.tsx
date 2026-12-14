@@ -6,6 +6,7 @@ type Nation = { code: NationCode; name: string; title: string; motto: string; de
 type GameServer = { id: string; code: string; name: string; status: "OPEN" | "MAINTENANCE" | "CLOSED" };
 type CharacterProfile = { id: string; serverId: string; displayName: string; nation: NationCode };
 type CharacterDetail = CharacterProfile & { serverCode: string; serverName: string; level: number; experience: number; createdAt: string; inventory: { code: string; name: string; quantity: number }[] };
+type CampaignStage = { code: string; name: string; chapterName: string; description: string; enemyName: string; rewardExp: number; cleared: boolean; unlocked: boolean };
 type BattleState = {
   battleId: string;
   status: "ACTIVE" | "VICTORY" | "DEFEAT";
@@ -54,7 +55,7 @@ export default function App() {
   const [accountEmail, setAccountEmail] = useState("");
   const [profile, setProfile] = useState<CharacterDetail | null>(null);
   const [renameName, setRenameName] = useState("");
-  const [completeView, setCompleteView] = useState<"profile" | "heroes" | "battle">("profile");
+  const [completeView, setCompleteView] = useState<"profile" | "heroes" | "battle" | "campaign">("profile");
   const [heroCatalog, setHeroCatalog] = useState<HeroCatalogEntry[]>([]);
   const [ownedHeroes, setOwnedHeroes] = useState<OwnedHero[]>([]);
   const [heroNationFilter, setHeroNationFilter] = useState<"ALL" | NationCode>("ALL");
@@ -63,6 +64,8 @@ export default function App() {
   const [selectedHeroId, setSelectedHeroId] = useState<string | null>(null);
   const [heroesLoading, setHeroesLoading] = useState(false);
   const [battle, setBattle] = useState<BattleState | null>(null);
+  const [campaignStages, setCampaignStages] = useState<CampaignStage[]>([]);
+  const [selectedStageCode, setSelectedStageCode] = useState("CHAPTER_1_STAGE_1");
   const [battleBusy, setBattleBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -203,13 +206,29 @@ export default function App() {
     }
   }
 
+  async function openCampaign() {
+    setError("");
+    setBattleBusy(true);
+    try {
+      const data = await apiRequest<{ stages: CampaignStage[] }>(`/api/campaign/stages?serverCode=${encodeURIComponent(server)}`);
+      setCampaignStages(data.stages);
+      const firstAvailable = data.stages.find((stage) => stage.unlocked && !stage.cleared) ?? data.stages.find((stage) => stage.unlocked);
+      if (firstAvailable) setSelectedStageCode(firstAvailable.code);
+      setCompleteView("campaign");
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Không thể tải chiến dịch.");
+    } finally {
+      setBattleBusy(false);
+    }
+  }
+
   async function startBattle() {
     setError("");
     setBattleBusy(true);
     try {
       const data = await apiRequest<{ battle: BattleState }>("/api/battles/start", {
         method: "POST",
-        body: JSON.stringify({ serverCode: server }),
+        body: JSON.stringify({ serverCode: server, stageCode: selectedStageCode }),
       });
       setBattle(data.battle);
       setCompleteView("battle");
@@ -342,7 +361,7 @@ export default function App() {
             {error && <p className="inline-error">{error}</p>}
           </div>
           <p className="complete-note">Quốc gia đã được khóa và không thể thay đổi. Mỗi tài khoản chỉ có một nhân vật trên mỗi server; người chơi vẫn có thể tạo nhân vật độc lập ở server khác.</p>
-          <button className="primary-button battle-entry-button" onClick={startBattle} disabled={battleBusy}>{battleBusy ? "ĐANG CHUẨN BỊ..." : "VÀO CHIẾN TRƯỜNG · PvE"} <span>⚔</span></button>
+          <button className="primary-button battle-entry-button" onClick={openCampaign} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "CHIẾN DỊCH · PvE"} <span>⚔</span></button>
           <button className="primary-button" onClick={openHeroGallery} disabled={heroesLoading}>{heroesLoading ? "ĐANG TẢI DANH TƯỚNG..." : "KHÁM PHÁ DANH TƯỚNG"} <span>↗</span></button>
           <button className="text-button" onClick={resetDemo}>ĐĂNG XUẤT <span>↻</span></button>
         </div>}
@@ -380,10 +399,27 @@ export default function App() {
           {error && <p className="inline-error">{error}</p>}
         </div>}
 
+
+        {step === "complete" && completeView === "campaign" && <div className="step-content campaign-screen">
+          <div className="hero-gallery-heading">
+            <div><span className="section-kicker">CHƯƠNG I · NGOẠI Ô HOA LINH</span><h3>Chiến Dịch</h3><p>Hoàn thành từng ải để mở khóa chặng kế tiếp và nhận EXP.</p></div>
+            <button className="text-button" onClick={() => setCompleteView("profile")}>← Hồ sơ nhân vật</button>
+          </div>
+          <div className="campaign-stage-list">
+            {campaignStages.map((stage, index) => <button key={stage.code} className={`campaign-stage ${stage.unlocked ? "unlocked" : "locked"} ${stage.cleared ? "cleared" : ""} ${selectedStageCode === stage.code ? "selected" : ""}`} disabled={!stage.unlocked || battleBusy} onClick={() => setSelectedStageCode(stage.code)}>
+              <span className="campaign-stage-number">{String(index + 1).padStart(2, "0")}</span>
+              <span className="campaign-stage-copy"><small>{stage.chapterName}</small><strong>{stage.name}</strong><span>{stage.description}</span><em>Địch: {stage.enemyName} · Thưởng: {stage.rewardExp} EXP</em></span>
+              <span className="campaign-stage-status">{stage.cleared ? "ĐÃ VƯỢT" : stage.unlocked ? "CÓ THỂ VÀO" : "ĐÃ KHÓA"}</span>
+            </button>)}
+          </div>
+          {campaignStages.some((stage) => stage.unlocked) && <button className="primary-button battle-action" disabled={battleBusy || !campaignStages.find((stage) => stage.code === selectedStageCode)?.unlocked} onClick={startBattle}>{battleBusy ? "ĐANG CHUẨN BỊ..." : "KHIÊU CHIẾN ẢI ĐÃ CHỌN"} <span>⚔</span></button>}
+          {error && <p className="inline-error">{error}</p>}
+        </div>}
+
         {step === "complete" && completeView === "battle" && battle && <div className="step-content battle-screen">
           <div className="hero-gallery-heading">
             <div><span className="section-kicker">ẢI ĐẦU · NGOẠI Ô HOA LINH</span><h3>Chiến Trường PvE</h3><p>Trận đánh theo lượt thử nghiệm · Kết quả được máy chủ xử lý.</p></div>
-            <button className="text-button" onClick={() => setCompleteView("profile")}>← Trở về hồ sơ</button>
+            <button className="text-button" onClick={openCampaign}>← Danh sách chiến dịch</button>
           </div>
           <div className="battle-arena">
             <div className="battle-unit player-unit">
@@ -407,7 +443,7 @@ export default function App() {
           {battle.status === "ACTIVE" ? <button className="primary-button battle-action" disabled={battleBusy} onClick={attackBattle}>{battleBusy ? "ĐANG TÍNH TOÁN..." : "TẤN CÔNG"} <span>⚔</span></button> : <div className="battle-result">
             <h4>{battle.status === "VICTORY" ? "Đại thắng!" : "Tướng quân tạm lui binh"}</h4>
             <p>{battle.status === "VICTORY" ? `Nhận ${battle.rewardExp} EXP cho nhân vật.` : "Hãy chuẩn bị đội hình và thử lại khi sẵn sàng."}</p>
-            <button className="primary-button" onClick={startBattle} disabled={battleBusy}>KHIÊU CHIẾN LẠI <span>↻</span></button>
+            <button className="primary-button" onClick={openCampaign} disabled={battleBusy}>TRỞ LẠI CHIẾN DỊCH <span>↻</span></button>
           </div>}
           {error && <p className="inline-error">{error}</p>}
         </div>}

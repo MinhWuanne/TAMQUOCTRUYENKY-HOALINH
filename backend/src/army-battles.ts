@@ -127,10 +127,10 @@ function emptyEnemy(name: string, hp: number, attack: number, defense: number, c
   };
 }
 
-function mapLog(entry: { sequence: number; cycle: number; side: "A" | "B"; slot: number; actor: string; action: string; target?: string; damage?: number; healing?: number; rageAfter?: number; message: string; state: BattleStateSnapshot }) {
+function mapLog(entry: { sequence: number; cycle: number; side: "A" | "B"; slot: number; actor: string; action: string; target?: string; targetSlots?: number[]; damage?: number; healing?: number; rageAfter?: number; message: string; state: BattleStateSnapshot }) {
   return {
     sequence: entry.sequence, cycle: entry.cycle, side: entry.side, slot: entry.slot,
-    actor: entry.actor, action: entry.action, target: entry.target ?? null,
+    actor: entry.actor, action: entry.action, target: entry.target ?? null, targetSlots: entry.targetSlots ?? [],
     damage: entry.damage ?? 0, healing: entry.healing ?? 0,
     rageAfter: entry.rageAfter ?? null, message: entry.message, state: entry.state,
   };

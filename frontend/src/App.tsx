@@ -493,6 +493,10 @@ export default function App() {
       });
       setBattle(toBattleState(data.battle));
       setCompleteView("battle");
+      if (data.battle.mode === "CAMPAIGN" && data.battle.status === "VICTORY") {
+        const detail = await apiRequest<{ character: CharacterDetail }>(`/api/characters/profile?serverCode=${encodeURIComponent(server)}`);
+        setProfile(detail.character);
+      }
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Không thể bắt đầu trận chiến.");
     } finally {

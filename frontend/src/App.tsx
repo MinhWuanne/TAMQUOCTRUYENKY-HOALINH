@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { ApiHealth, NationCode } from "@tamquoc/shared";
+import type { ApiHealth, HeroCatalogEntry, NationCode, OwnedHero } from "@tamquoc/shared";
 
 type Step = "account" | "server" | "nation" | "character" | "complete";
 type Nation = { code: NationCode; name: string; title: string; motto: string; description: string; emblem: string; tone: string };
@@ -45,6 +45,14 @@ export default function App() {
   const [accountEmail, setAccountEmail] = useState("");
   const [profile, setProfile] = useState<CharacterDetail | null>(null);
   const [renameName, setRenameName] = useState("");
+  const [completeView, setCompleteView] = useState<"profile" | "heroes">("profile");
+  const [heroCatalog, setHeroCatalog] = useState<HeroCatalogEntry[]>([]);
+  const [ownedHeroes, setOwnedHeroes] = useState<OwnedHero[]>([]);
+  const [heroNationFilter, setHeroNationFilter] = useState<"ALL" | NationCode>("ALL");
+  const [heroRarityFilter, setHeroRarityFilter] = useState("ALL");
+  const [heroSearch, setHeroSearch] = useState("");
+  const [selectedHeroId, setSelectedHeroId] = useState<string | null>(null);
+  const [heroesLoading, setHeroesLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -165,9 +173,28 @@ export default function App() {
     setError("");
   }
 
+  async function openHeroGallery() {
+    setError("");
+    setHeroesLoading(true);
+    try {
+      const [catalog, roster] = await Promise.all([
+        apiRequest<{ heroes: HeroCatalogEntry[] }>("/api/heroes/catalog"),
+        apiRequest<{ heroes: OwnedHero[] }>(`/api/heroes/roster?serverCode=${encodeURIComponent(server)}`),
+      ]);
+      setHeroCatalog(catalog.heroes);
+      setOwnedHeroes(roster.heroes);
+      setSelectedHeroId(null);
+      setCompleteView("heroes");
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Không thể tải danh tướng.");
+    } finally {
+      setHeroesLoading(false);
+    }
+  }
+
   async function resetDemo() {
     try { await apiRequest("/api/auth/logout", { method: "POST" }); } catch { /* local sign-out still proceeds */ }
-    setStep("account"); setNation(null); setCharacterName(""); setEmail(""); setPassword(""); setAccountEmail(""); setProfile(null); setRenameName(""); setError("");
+    setStep("account"); setNation(null); setCharacterName(""); setEmail(""); setPassword(""); setAccountEmail(""); setProfile(null); setRenameName(""); setCompleteView("profile"); setHeroCatalog([]); setOwnedHeroes([]); setHeroNationFilter("ALL"); setHeroRarityFilter("ALL"); setHeroSearch(""); setSelectedHeroId(null); setError("");
   }
 
   return (
@@ -250,7 +277,7 @@ export default function App() {
 
 
 
-        {step === "complete" && <div className="step-content complete-state">
+        {step === "complete" && completeView === "profile" && <div className="step-content complete-state">
           <div className={`complete-seal ${selectedNation?.tone ?? ""}`}>{selectedNation?.emblem}</div>
           <span className="section-kicker">HỒ SƠ MINH CHỦ</span><h3>{profile?.displayName ?? characterName ?? "Minh Chủ"}</h3><p className="complete-subtitle">Đã gia nhập <strong>{selectedNation?.name ?? "—"}</strong> · {selectedNation?.title ?? "Quốc gia đã chọn"}</p>
           <div className="summary-list">
@@ -269,7 +296,41 @@ export default function App() {
             {error && <p className="inline-error">{error}</p>}
           </div>
           <p className="complete-note">Quốc gia đã được khóa và không thể thay đổi. Mỗi tài khoản chỉ có một nhân vật trên mỗi server; người chơi vẫn có thể tạo nhân vật độc lập ở server khác.</p>
-          <button className="primary-button" onClick={resetDemo}>ĐĂNG XUẤT <span>↻</span></button>
+          <button className="primary-button" onClick={openHeroGallery} disabled={heroesLoading}>{heroesLoading ? "ĐANG TẢI DANH TƯỚNG..." : "KHÁM PHÁ DANH TƯỚNG"} <span>↗</span></button>
+          <button className="text-button" onClick={resetDemo}>ĐĂNG XUẤT <span>↻</span></button>
+        </div>}
+
+        {step === "complete" && completeView === "heroes" && <div className="step-content hero-gallery">
+          <div className="hero-gallery-heading">
+            <div><span className="section-kicker">TÀNG KINH CÁC · ANH HÙNG HỘI TỤ</span><h3>Danh Tướng</h3><p>Tra cứu danh mục tướng và bộ sưu tập của nhân vật tại {profile?.serverName ?? serverName}.</p></div>
+            <button className="text-button" onClick={() => setCompleteView("profile")}>← Hồ sơ nhân vật</button>
+          </div>
+          <div className="hero-filter-bar">
+            <input value={heroSearch} onChange={(event) => setHeroSearch(event.target.value)} placeholder="Tìm tên hoặc danh hiệu tướng..." aria-label="Tìm tướng" />
+            <select value={heroNationFilter} onChange={(event) => setHeroNationFilter(event.target.value as "ALL" | NationCode)} aria-label="Lọc quốc gia">
+              <option value="ALL">Tất cả quốc gia</option><option value="WEI">Ngụy</option><option value="SHU">Thục</option><option value="WU">Ngô</option>
+            </select>
+            <select value={heroRarityFilter} onChange={(event) => setHeroRarityFilter(event.target.value)} aria-label="Lọc phẩm chất">
+              <option value="ALL">Tất cả phẩm chất</option>
+              {[...new Set(heroCatalog.map((hero) => hero.rarity))].sort().map((rarity) => <option key={rarity} value={rarity}>{rarity}</option>)}
+            </select>
+          </div>
+          <div className="hero-gallery-meta"><span>{heroCatalog.length} danh tướng trong danh mục</span><span>{ownedHeroes.length} tướng đang sở hữu</span></div>
+          {heroCatalog.length === 0 ? <div className="hero-empty-state"><span className="hero-empty-seal">將</span><h4>Danh sách tướng đang được chuẩn bị</h4><p>Khung Danh Tướng đã kết nối với máy chủ. Nội dung tướng sẽ xuất hiện sau khi danh mục nhân vật, phẩm chất, chỉ số và kỹ năng được duyệt và đưa vào dữ liệu game.</p><small>BỘ SƯU TẬP HIỆN TẠI · {ownedHeroes.length} TƯỚNG</small></div> : <div className="hero-gallery-layout">
+            <div className="hero-card-grid">
+              {heroCatalog.filter((hero) => (heroNationFilter === "ALL" || hero.nation === heroNationFilter) && (heroRarityFilter === "ALL" || hero.rarity === heroRarityFilter) && `${hero.name} ${hero.title}`.toLocaleLowerCase().includes(heroSearch.trim().toLocaleLowerCase())).map((hero) => <button key={hero.id} className={`hero-card ${selectedHeroId === hero.id ? "selected" : ""}`} onClick={() => setSelectedHeroId(hero.id)}>
+                <span className={`hero-card-seal ${hero.nation.toLowerCase()}`}>{hero.name.slice(0, 1)}</span><span className="hero-card-rarity">{hero.rarity}</span><strong>{hero.name}</strong><small>{hero.title || "Danh tướng"}</small><span className="hero-card-tags">{nations.find((item) => item.code === hero.nation)?.name ?? hero.nation} · {hero.role}</span><span className="hero-card-owned">{ownedHeroes.some((owned) => owned.heroId === hero.id) ? "ĐÃ SỞ HỮU" : "DANH MỤC"}</span>
+              </button>)}
+            </div>
+            {selectedHeroId && (() => { const hero = heroCatalog.find((item) => item.id === selectedHeroId); if (!hero) return null; const owned = ownedHeroes.find((item) => item.heroId === hero.id); return <aside className="hero-detail-panel">
+              <div className={`hero-detail-seal ${hero.nation.toLowerCase()}`}>{hero.name.slice(0, 1)}</div><span className="section-kicker">HỒ SƠ DANH TƯỚNG</span><h4>{hero.name}</h4><p className="hero-detail-title">{hero.title}</p><div className="hero-detail-tags">{nations.find((item) => item.code === hero.nation)?.name ?? hero.nation} · {hero.rarity} · {hero.role}</div>
+              <div className="hero-stat-grid"><div><span>Sinh lực</span><strong>{hero.baseStats.hp.toLocaleString("vi-VN")}</strong></div><div><span>Công kích</span><strong>{hero.baseStats.attack.toLocaleString("vi-VN")}</strong></div><div><span>Phòng ngự</span><strong>{hero.baseStats.defense.toLocaleString("vi-VN")}</strong></div><div><span>Tốc độ</span><strong>{hero.baseStats.speed.toLocaleString("vi-VN")}</strong></div></div>
+              <h5>Kỹ năng</h5>{hero.skills.length ? <div className="hero-skill-list">{hero.skills.map((skill) => <div key={skill.code}><strong>{skill.name}</strong><small>{skill.type} · Mở khóa cấp {skill.unlockLevel}</small><p>{skill.description}</p></div>)}</div> : <p className="hero-no-skills">Chưa có dữ liệu kỹ năng.</p>}
+              <div className="hero-ownership">{owned ? `ĐANG SỞ HỮU · CẤP ${owned.level} · ${owned.stars} SAO` : "CHƯA SỞ HỮU"}</div>
+            </aside>; })()}
+          </div>}
+          {heroCatalog.length > 0 && heroCatalog.filter((hero) => (heroNationFilter === "ALL" || hero.nation === heroNationFilter) && (heroRarityFilter === "ALL" || hero.rarity === heroRarityFilter) && `${hero.name} ${hero.title}`.toLocaleLowerCase().includes(heroSearch.trim().toLocaleLowerCase())).length === 0 && <p className="hero-no-results">Không tìm thấy danh tướng phù hợp với bộ lọc.</p>}
+          {error && <p className="inline-error">{error}</p>}
         </div>}
       </section>
       <footer className="site-footer"><span>HOA LINH · 三國傳奇</span><span>THIÊN HẠ CHƯA ĐỊNH · ANH HÙNG HỘI TỤ</span></footer>

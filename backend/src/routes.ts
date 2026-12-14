@@ -994,6 +994,10 @@ apiRouter.get("/world/territories", requireAuth, async (req,res) => {
   );
   const character=characters[0];
   if(!character){res.status(404).json({error:"CHARACTER_NOT_FOUND",message:"Không tìm thấy nhân vật."});return;}
+  await db.execute(
+    "INSERT IGNORE INTO server_territories (server_id,territory_code,owner_nation) SELECT ?,code,initial_owner_nation FROM game_territories WHERE is_active=1",
+    [character.server_id],
+  );
   const [territories]=await db.execute<(RowDataPacket & {code:string;name:string;region_name:string;description:string;map_x:number;map_y:number;owner_nation:string|null;garrison_hp:number;garrison_attack:number;garrison_defense:number;capture_threshold:number;influence_reward:number;attack_cooldown_seconds:number})[]>(
     `SELECT t.code,t.name,t.region_name,t.description,t.map_x,t.map_y,
             st.owner_nation,t.garrison_hp,t.garrison_attack,t.garrison_defense,t.capture_threshold,t.influence_reward,t.attack_cooldown_seconds

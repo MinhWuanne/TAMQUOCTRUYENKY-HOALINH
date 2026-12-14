@@ -121,7 +121,8 @@ export default function App() {
   const [selectedHeroId, setSelectedHeroId] = useState<string | null>(null);
   const [heroesLoading, setHeroesLoading] = useState(false);
   const [battle, setBattle] = useState<BattleState | null>(null);
-  const [campaignStages, setCampaignStages] = useState<CampaignStage[]>([]);\n  const [pvpOpponents, setPvpOpponents] = useState<PvPOpponent[]>([]);
+  const [campaignStages, setCampaignStages] = useState<CampaignStage[]>([]);
+  const [pvpOpponents, setPvpOpponents] = useState<PvPOpponent[]>([]);
   const [formationSlots, setFormationSlots] = useState<FormationSlot[]>([]);
   const [formationRoster, setFormationRoster] = useState<FormationHero[]>([]);
   const [armies, setArmies] = useState<ArmyView[]>([]);
@@ -660,7 +661,8 @@ export default function App() {
           <button className="primary-button" onClick={openFormation} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "THIẾT LẬP ĐỘI HÌNH"} <span>⚑</span></button>
           <button className="primary-button" onClick={openEquipment} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "TRANG BỊ & CƯỜNG HÓA"} <span>✦</span></button>
           <button className="primary-button" onClick={openQuests} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "NHIỆM VỤ & THƯỞNG"} <span>📜</span></button>
-          <button className="primary-button" onClick={openWorldMap} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "BẢN ĐỒ THIÊN HẠ"} <span>🗺</span></button>\n          <button className="primary-button" onClick={openPvp} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "ĐỐI CHIẾN NGƯỜI CHƠI · PvP"} <span>⚔</span></button>
+          <button className="primary-button" onClick={openWorldMap} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "BẢN ĐỒ THIÊN HẠ"} <span>🗺</span></button>
+          <button className="primary-button" onClick={openPvp} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "ĐỐI CHIẾN NGƯỜI CHƠI · PvP"} <span>⚔</span></button>
           <button className="primary-button" onClick={openHeroGallery} disabled={heroesLoading}>{heroesLoading ? "ĐANG TẢI DANH TƯỚNG..." : "KHÁM PHÁ DANH TƯỚNG"} <span>↗</span></button>
           <button className="text-button" onClick={resetDemo}>ĐĂNG XUẤT <span>↻</span></button>
         </div>}
@@ -718,7 +720,8 @@ export default function App() {
               <span>{territory.ownerNation==="WEI"?"魏":territory.ownerNation==="SHU"?"蜀":territory.ownerNation==="WU"?"吳":territory.ownerNation==="QUN"?"群":"城"}</span><strong>{territory.name}</strong>
             </button>)}
           </div>
-          <div className="battle-team-selector"><label>ĐỘI XUẤT TRẬN<select value={selectedArmyNo} onChange={(event) => setSelectedArmyNo(Number(event.target.value))}>{armies.map((army) => <option key={army.teamNo} value={army.teamNo}>{army.teamName} · {army.slots.filter((slot) => slot.hero).length}/3 tướng</option>)}</select></label></div>\n          {(() => { const selected=worldTerritories.find((item)=>item.code===selectedTerritoryCode); if(!selected)return null; const owner=nations.find((item)=>item.code===selected.ownerNation); return <div className="territory-detail">
+          <div className="battle-team-selector"><label>ĐỘI XUẤT TRẬN<select value={selectedArmyNo} onChange={(event) => setSelectedArmyNo(Number(event.target.value))}>{armies.map((army) => <option key={army.teamNo} value={army.teamNo}>{army.teamName} · {army.slots.filter((slot) => slot.hero).length}/3 tướng</option>)}</select></label></div>
+          {(() => { const selected=worldTerritories.find((item)=>item.code===selectedTerritoryCode); if(!selected)return null; const owner=nations.find((item)=>item.code===selected.ownerNation); return <div className="territory-detail">
             <div><span className="section-kicker">{selected.regionName}</span><h4>{selected.name}</h4><p>{selected.description}</p>
               <div className="territory-influence-list">
                 {(["WEI","SHU","WU","QUN"] as const).map((nationCode)=> <div key={nationCode}><span>{nations.find((item)=>item.code===nationCode)?.name??nationCode}</span><div><i style={{width:`${Math.min(100,selected.influenceByNation[nationCode]/selected.captureThreshold*100)}%`}} /></div><strong>{selected.influenceByNation[nationCode]} / {selected.captureThreshold}</strong></div>)}
@@ -835,7 +838,8 @@ export default function App() {
             <div><span className="section-kicker">CHIẾN TRƯỜNG · LIÊN QUỐC</span><h3>Đối Chiến Người Chơi</h3><p>Chọn một đội hình đang được bố trí bởi nhân vật thuộc quốc gia khác trên cùng máy chủ.</p></div>
             <button className="text-button" onClick={() => setCompleteView("profile")}>← Hồ sơ nhân vật</button>
           </div>
-          <div className="battle-team-selector"><label>ĐỘI XUẤT TRẬN<select value={selectedArmyNo} onChange={(event) => setSelectedArmyNo(Number(event.target.value))}>{armies.map((army) => <option key={army.teamNo} value={army.teamNo}>{army.teamName} · {army.slots.filter((slot) => slot.hero).length}/3 tướng</option>)}</select></label></div>\n          {pvpOpponents.length ? <div className="pvp-opponent-list">{pvpOpponents.map((opponent) => <article className="pvp-opponent-card" key={`${opponent.characterId}-${opponent.teamNo}`}>
+          <div className="battle-team-selector"><label>ĐỘI XUẤT TRẬN<select value={selectedArmyNo} onChange={(event) => setSelectedArmyNo(Number(event.target.value))}>{armies.map((army) => <option key={army.teamNo} value={army.teamNo}>{army.teamName} · {army.slots.filter((slot) => slot.hero).length}/3 tướng</option>)}</select></label></div>
+          {pvpOpponents.length ? <div className="pvp-opponent-list">{pvpOpponents.map((opponent) => <article className="pvp-opponent-card" key={`${opponent.characterId}-${opponent.teamNo}`}>
             <div><span className="section-kicker">{nations.find((item) => item.code === opponent.nation)?.name ?? opponent.nation} · ĐỘI {opponent.teamNo}</span><h4>{opponent.displayName}</h4><p>{opponent.teamName} · {opponent.formationType === "ODD" ? "Trận hình lẻ" : "Trận hình chẵn"} · {opponent.heroCount}/3 tướng</p></div>
             <button className="primary-button" disabled={battleBusy} onClick={() => startPvpBattle(opponent)}>{battleBusy ? "ĐANG XỬ LÝ..." : "KHIÊU CHIẾN"} <span>⚔</span></button>
           </article>)}</div> : <div className="hero-empty-state"><span className="hero-empty-seal">戰</span><h4>Chưa có đội hình đối thủ khả dụng</h4><p>Đối thủ cần có nhân vật ở quốc gia khác và đã bố trí ít nhất một tướng vào đội hình.</p></div>}
@@ -848,7 +852,8 @@ export default function App() {
             <button className="text-button" onClick={() => setCompleteView("profile")}>← Hồ sơ nhân vật</button>
           </div>
           <div className="campaign-stage-list">
-            <div className="battle-team-selector"><label>ĐỘI XUẤT TRẬN<select value={selectedArmyNo} onChange={(event) => setSelectedArmyNo(Number(event.target.value))}>{armies.map((army) => <option key={army.teamNo} value={army.teamNo}>{army.teamName} · {army.slots.filter((slot) => slot.hero).length}/3 tướng</option>)}</select></label></div>\n          {campaignStages.map((stage, index) => <button key={stage.code} className={`campaign-stage ${stage.unlocked ? "unlocked" : "locked"} ${stage.cleared ? "cleared" : ""} ${selectedStageCode === stage.code ? "selected" : ""}`} disabled={!stage.unlocked || battleBusy} onClick={() => setSelectedStageCode(stage.code)}>
+            <div className="battle-team-selector"><label>ĐỘI XUẤT TRẬN<select value={selectedArmyNo} onChange={(event) => setSelectedArmyNo(Number(event.target.value))}>{armies.map((army) => <option key={army.teamNo} value={army.teamNo}>{army.teamName} · {army.slots.filter((slot) => slot.hero).length}/3 tướng</option>)}</select></label></div>
+          {campaignStages.map((stage, index) => <button key={stage.code} className={`campaign-stage ${stage.unlocked ? "unlocked" : "locked"} ${stage.cleared ? "cleared" : ""} ${selectedStageCode === stage.code ? "selected" : ""}`} disabled={!stage.unlocked || battleBusy} onClick={() => setSelectedStageCode(stage.code)}>
               <span className="campaign-stage-number">{String(index + 1).padStart(2, "0")}</span>
               <span className="campaign-stage-copy"><small>{stage.chapterName}</small><strong>{stage.name}</strong><span>{stage.description}</span><em>Địch: {stage.enemyName} · Thưởng: {stage.rewardExp} EXP</em></span>
               <span className="campaign-stage-status">{stage.cleared ? "ĐÃ VƯỢT" : stage.unlocked ? "CÓ THỂ VÀO" : "ĐÃ KHÓA"}</span>

@@ -70,7 +70,9 @@ export default function BattlefieldScene({result}:Props) {
     if (!current) return {actor:false,target:false,fallen:false};
     const opposingSide = current.side === "A" ? "B" : "A";
     const actor = current.action !== "DEFEAT" && current.side === teamSide && current.slot === unit.slot;
-    const target = current.action !== "DEFEAT" && opposingSide === teamSide && current.target?.split(", ").includes(unit.name);
+    const targetsAlly = current.action === "REVIVE" || (current.healing ?? 0) > 0;
+    const targetSide = targetsAlly ? current.side : opposingSide;
+    const target = current.action !== "DEFEAT" && targetSide === teamSide && current.target?.split(", ").includes(unit.name);
     const fallen = current.action === "DEFEAT" && current.side === teamSide && current.slot === unit.slot;
     return {actor,target,fallen};
   }

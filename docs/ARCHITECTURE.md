@@ -55,3 +55,8 @@ Dự án sử dụng monorepo với ba workspace:
 ## Hero Gallery (Phase 3.2)
 
 The authenticated character profile links to a read-only Hero Gallery. The frontend loads the shared hero catalog and the current character's server-scoped roster, then provides name/title search, nation and rarity filters, base-stat and skill details, and an ownership indicator. The gallery intentionally displays an empty state until approved hero definitions are seeded. It does not grant, upgrade, summon, or otherwise mutate hero ownership.
+
+## Starter roster (Phase 4.1)
+- Migration `004_starter_heroes.sql` seeds one faction-aligned starter general and a basic skill for each nation.
+- Existing characters are backfilled only when they do not already own their matching starter; new characters receive the matching starter during the character-creation transaction.
+- Starter content and stats are prototype values, not final combat balance.

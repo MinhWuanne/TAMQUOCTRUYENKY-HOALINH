@@ -13,7 +13,7 @@ type NationEvent = { code:string; name:string; description:string; configuredWin
 type NationEventData = { nation:NationCode; events:NationEvent[] };
 type NationOffice = { code:string; name:string; description:string; rankOrder:number; maxSeats:number; holders:{characterId:string;displayName:string;seatNo:number;appointedAt:string;termEndsAt:string|null}[] };
 type NationOfficeData = { nation:NationCode; offices:NationOffice[] };
-type WorldTerritory = { code:string; name:string; regionName:string; description:string; mapX:number; mapY:number; ownerNation:NationCode|null; garrisonHp:number; garrisonAttack:number; garrisonDefense:number; captureThreshold:number; influenceReward:number; attackCooldownSeconds:number; playerCooldownSeconds:number; influenceByNation:{WEI:number;SHU:number;WU:number} };
+type WorldTerritory = { code:string; name:string; regionName:string; description:string; mapX:number; mapY:number; ownerNation:NationCode|null; garrisonHp:number; garrisonAttack:number; garrisonDefense:number; captureThreshold:number; influenceReward:number; attackCooldownSeconds:number; playerCooldownSeconds:number; influenceByNation:{WEI:number;SHU:number;WU:number;QUN:number} };
 type QuestEntry = { code: string; title: string; description: string; target: number; progress: number; rewardExp: number; rewardStones: number; claimed: boolean; completed: boolean };
 type EquipmentEntry = { code: string; name: string; slot_code: "WEAPON" | "ARMOR" | "ACCESSORY"; description: string; hp_bonus: number; attack_bonus: number; defense_bonus: number; instance_id: string | null; enhancement_level: number | null; equipped_slot: string | null };
 type FormationHero = { instanceId: string; name: string; title: string; level: number; stars: number };
@@ -49,6 +49,7 @@ const nations: Nation[] = [
   { code: "WEI", name: "Ngụy", title: "Hùng cứ phương Bắc", motto: "Kỷ cương · Mưu lược · Thiết huyết", description: "Lấy phép tắc và tài trị quốc làm trọng. Quy tụ những mưu sĩ và danh tướng kiệt xuất.", emblem: "魏", tone: "wei" },
   { code: "SHU", name: "Thục", title: "Chính thống Tây Xuyên", motto: "Nhân nghĩa · Trung dũng · Đồng tâm", description: "Trọng nghĩa khí và lòng trung thành. Xây dựng cơ nghiệp bằng niềm tin và tình huynh đệ.", emblem: "蜀", tone: "shu" },
   { code: "WU", name: "Ngô", title: "Bá chủ vùng Giang Đông", motto: "Thủy chiến · Kiên định · Tự cường", description: "Dựa vào địa thế sông nước và ý chí tự cường để giữ vững giang sơn.", emblem: "吳", tone: "wu" },
+  { code: "QUN", name: "Quần", title: "Hào kiệt thiên hạ", motto: "Tự do · Dị sĩ · Hùng tâm", description: "Quy tụ những anh hùng không thuộc ba thế lực Ngụy, Thục, Ngô.", emblem: "群", tone: "qun" },
 ];
 
 const steps = [
@@ -91,7 +92,7 @@ export default function App() {
   const [smithingStones, setSmithingStones] = useState(0);
   const [questEntries, setQuestEntries] = useState<QuestEntry[]>([]);
   const [worldTerritories, setWorldTerritories] = useState<WorldTerritory[]>([]);
-  const [worldControlCounts, setWorldControlCounts] = useState({WEI:0,SHU:0,WU:0,NEUTRAL:0});
+  const [worldControlCounts, setWorldControlCounts] = useState({WEI:0,SHU:0,WU:0,QUN:0,NEUTRAL:0});
   const [selectedTerritoryCode, setSelectedTerritoryCode] = useState("");
   const [nationRanking, setNationRanking] = useState<NationRankingData | null>(null);
   const [nationEvents, setNationEvents] = useState<NationEventData | null>(null);
@@ -250,7 +251,7 @@ export default function App() {
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Không thể bắt đầu công thành.");
       try {
-        const world = await apiRequest<{ territories: WorldTerritory[]; controlCounts: {WEI:number;SHU:number;WU:number;NEUTRAL:number} }>(`/api/world/territories?serverCode=${encodeURIComponent(server)}`);
+        const world = await apiRequest<{ territories: WorldTerritory[]; controlCounts: {WEI:number;SHU:number;WU:number;QUN:number;NEUTRAL:number} }>(`/api/world/territories?serverCode=${encodeURIComponent(server)}`);
         setWorldTerritories(world.territories);
         setWorldControlCounts(world.controlCounts);
       } catch { /* retain the current map if refresh fails */ }
@@ -601,7 +602,7 @@ export default function App() {
           <div className="hero-filter-bar">
             <input value={heroSearch} onChange={(event) => setHeroSearch(event.target.value)} placeholder="Tìm tên hoặc danh hiệu tướng..." aria-label="Tìm tướng" />
             <select value={heroNationFilter} onChange={(event) => setHeroNationFilter(event.target.value as "ALL" | NationCode)} aria-label="Lọc quốc gia">
-              <option value="ALL">Tất cả quốc gia</option><option value="WEI">Ngụy</option><option value="SHU">Thục</option><option value="WU">Ngô</option>
+              <option value="ALL">Tất cả quốc gia</option><option value="WEI">Ngụy</option><option value="SHU">Thục</option><option value="WU">Ngô</option><option value="QUN">Quần</option>
             </select>
             <select value={heroRarityFilter} onChange={(event) => setHeroRarityFilter(event.target.value)} aria-label="Lọc phẩm chất">
               <option value="ALL">Tất cả phẩm chất</option>
@@ -643,13 +644,13 @@ export default function App() {
             <div className="world-map-river river-one" /><div className="world-map-river river-two" />
             <span className="world-map-label north">BẮC CẢNH</span><span className="world-map-label center">TRUNG NGUYÊN</span><span className="world-map-label south">GIANG NAM</span>
             {worldTerritories.map((territory) => <button key={territory.code} className={`territory-node ${territory.ownerNation?.toLowerCase() ?? "neutral"} ${selectedTerritoryCode===territory.code?"selected":""}`} style={{left:`${territory.mapX}%`,top:`${territory.mapY}%`}} onClick={()=>setSelectedTerritoryCode(territory.code)}>
-              <span>{territory.ownerNation==="WEI"?"魏":territory.ownerNation==="SHU"?"蜀":territory.ownerNation==="WU"?"吳":"城"}</span><strong>{territory.name}</strong>
+              <span>{territory.ownerNation==="WEI"?"魏":territory.ownerNation==="SHU"?"蜀":territory.ownerNation==="WU"?"吳":territory.ownerNation==="QUN"?"群":"城"}</span><strong>{territory.name}</strong>
             </button>)}
           </div>
           {(() => { const selected=worldTerritories.find((item)=>item.code===selectedTerritoryCode); if(!selected)return null; const owner=nations.find((item)=>item.code===selected.ownerNation); return <div className="territory-detail">
             <div><span className="section-kicker">{selected.regionName}</span><h4>{selected.name}</h4><p>{selected.description}</p>
               <div className="territory-influence-list">
-                {(["WEI","SHU","WU"] as const).map((nationCode)=> <div key={nationCode}><span>{nations.find((item)=>item.code===nationCode)?.name??nationCode}</span><div><i style={{width:`${Math.min(100,selected.influenceByNation[nationCode]/selected.captureThreshold*100)}%`}} /></div><strong>{selected.influenceByNation[nationCode]} / {selected.captureThreshold}</strong></div>)}
+                {(["WEI","SHU","WU","QUN"] as const).map((nationCode)=> <div key={nationCode}><span>{nations.find((item)=>item.code===nationCode)?.name??nationCode}</span><div><i style={{width:`${Math.min(100,selected.influenceByNation[nationCode]/selected.captureThreshold*100)}%`}} /></div><strong>{selected.influenceByNation[nationCode]} / {selected.captureThreshold}</strong></div>)}
               </div>
             </div>
             <div className="territory-detail-owner"><span>CHỦ THÀNH</span><strong className={selected.ownerNation?.toLowerCase()??"neutral"}>{owner?.name??"Trung lập"}</strong><small>{selected.ownerNation===profile?.nation?"Lãnh thổ thuộc quốc gia của bạn":selected.ownerNation?"Lãnh thổ do quốc gia khác kiểm soát":"Chưa thuộc quyền kiểm soát của quốc gia nào"}</small>

@@ -21,6 +21,7 @@ const actionLabels:Record<BattleLogView["action"],string> = {
 export default function BattlefieldScene({result}:Props) {
   const [index,setIndex] = useState(0);
   const [playing,setPlaying] = useState(true);
+  const [playbackMs,setPlaybackMs] = useState(1450);
   const events = result.log;
   const current = events[index] ?? null;
   const teams = useMemo(() => ([
@@ -43,9 +44,9 @@ export default function BattlefieldScene({result}:Props) {
         }
         return value + 1;
       });
-    }, 1450);
+    }, playbackMs);
     return () => window.clearInterval(timer);
-  },[playing,events.length]);
+  },[playing,events.length,playbackMs]);
 
   function togglePlayback() {
     if (index >= events.length - 1) {
@@ -115,7 +116,16 @@ export default function BattlefieldScene({result}:Props) {
       </div>
       <div className="battlefield-replay-toolbar">
         <div><span className="section-kicker">TÁI HIỆN TRẬN ĐÁNH</span><strong>{events.length ? index+1 : 0} / {events.length}</strong></div>
-        <button type="button" onClick={togglePlayback} disabled={!events.length}>{playing ? "Ⅱ TẠM DỪNG" : index >= events.length-1 ? "↻ PHÁT LẠI" : "▶ TIẾP TỤC"}</button>
+        <div className="battlefield-replay-controls">
+          <button type="button" aria-label="Lùi một hành động" onClick={()=>{setIndex((value)=>Math.max(0,value-1));setPlaying(false);}} disabled={!events.length || index===0}>‹</button>
+          <button type="button" onClick={togglePlayback} disabled={!events.length}>{playing ? "Ⅱ TẠM DỪNG" : index >= events.length-1 ? "↻ PHÁT LẠI" : "▶ TIẾP TỤC"}</button>
+          <button type="button" aria-label="Tiến một hành động" onClick={()=>{setIndex((value)=>Math.min(events.length-1,value+1));setPlaying(false);}} disabled={!events.length || index>=events.length-1}>›</button>
+          <label> TỐC ĐỘ
+            <select aria-label="Tốc độ phát lại" value={playbackMs} onChange={(event)=>setPlaybackMs(Number(event.target.value))}>
+              <option value={2200}>0.5×</option><option value={1450}>1×</option><option value={850}>1.5×</option><option value={500}>2×</option>
+            </select>
+          </label>
+        </div>
         <input aria-label="Tiến trình phát lại trận đánh" type="range" min={0} max={Math.max(0,events.length-1)} value={index} disabled={!events.length} onChange={(event)=>{setIndex(Number(event.target.value));setPlaying(false);}}/>
       </div>
       <div className="battlefield-unit-rosters">

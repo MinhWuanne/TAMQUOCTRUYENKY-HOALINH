@@ -323,6 +323,7 @@ export default function App() {
       setNationRanking(ranking);
       setNationEvents(events);
       setNationOffices(offices);
+      await refreshBattleArmies();
       setSelectedTerritoryCode(data.territories[0]?.code ?? "");
       setCompleteView("world");
     } catch (requestError) {
@@ -482,7 +483,8 @@ export default function App() {
     setBattleBusy(true);
     try {
       const data = await apiRequest<{ stages: CampaignStage[] }>(`/api/campaign/stages?serverCode=${encodeURIComponent(server)}`);
-      await refreshBattleArmies();\n      setCampaignStages(data.stages);
+      await refreshBattleArmies();
+      setCampaignStages(data.stages);
       const firstAvailable = data.stages.find((stage) => stage.unlocked && !stage.cleared) ?? data.stages.find((stage) => stage.unlocked);
       if (firstAvailable) setSelectedStageCode(firstAvailable.code);
       setCompleteView("campaign");
@@ -538,7 +540,8 @@ export default function App() {
     setBattleBusy(true);
     try {
       const data = await apiRequest<{ opponents: PvPOpponent[] }>(`/api/army-battles/opponents?serverCode=${encodeURIComponent(server)}`);
-      await refreshBattleArmies();\n      setPvpOpponents(data.opponents);
+      await refreshBattleArmies();
+      setPvpOpponents(data.opponents);
       setCompleteView("pvp");
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Không thể tải danh sách đối thủ.");

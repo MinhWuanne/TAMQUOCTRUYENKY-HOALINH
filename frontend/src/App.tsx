@@ -139,6 +139,7 @@ export default function App() {
   const [worldTerritories, setWorldTerritories] = useState<WorldTerritory[]>([]);
   const [worldControlCounts, setWorldControlCounts] = useState({WEI:0,SHU:0,WU:0,QUN:0,NEUTRAL:0});
   const [selectedTerritoryCode, setSelectedTerritoryCode] = useState("");
+  const [worldMapZoom, setWorldMapZoom] = useState(1);
   const [nationRanking, setNationRanking] = useState<NationRankingData | null>(null);
   const [nationEvents, setNationEvents] = useState<NationEventData | null>(null);
   const [nationOffices, setNationOffices] = useState<NationOfficeData | null>(null);
@@ -770,11 +771,19 @@ export default function App() {
             <div className="neutral"><span>TRUNG LẬP</span><strong>{worldControlCounts.NEUTRAL}</strong><small>THÀNH TRÌ</small></div>
           </div>
           <div className="world-map-board world-map-board-phaser">
-            <PhaserWorldMap territories={worldTerritories} selectedCode={selectedTerritoryCode} />
-            <span className="world-map-label north">BẮC CẢNH</span><span className="world-map-label center">TRUNG NGUYÊN</span><span className="world-map-label south">GIANG NAM</span>
-            {worldTerritories.map((territory) => <button key={territory.code} className={`territory-node ${territory.ownerNation?.toLowerCase() ?? "neutral"} ${selectedTerritoryCode===territory.code?"selected":""}`} style={{left:`${territory.mapX}%`,top:`${territory.mapY}%`}} onClick={()=>setSelectedTerritoryCode(territory.code)}>
-              <span>{territory.ownerNation==="WEI"?"魏":territory.ownerNation==="SHU"?"蜀":territory.ownerNation==="WU"?"吳":territory.ownerNation==="QUN"?"群":"城"}</span><strong>{territory.name}</strong>
-            </button>)}
+            <div className="world-map-zoom-layer" style={{ transform: "scale(" + worldMapZoom + ")" }}>
+              <PhaserWorldMap territories={worldTerritories} selectedCode={selectedTerritoryCode} />
+              <span className="world-map-label north">BẮC CẢNH</span><span className="world-map-label center">TRUNG NGUYÊN</span><span className="world-map-label south">GIANG NAM</span>
+              {worldTerritories.map((territory) => <button key={territory.code} type="button" aria-pressed={selectedTerritoryCode===territory.code} title={territory.name + " · " + (territory.ownerNation ?? "Trung lập")} className={`territory-node ${territory.ownerNation?.toLowerCase() ?? "neutral"} ${selectedTerritoryCode===territory.code?"selected":""}`} style={{left:territory.mapX+"%",top:territory.mapY+"%"}} onClick={()=>setSelectedTerritoryCode(territory.code)}>
+                <span>{territory.ownerNation==="WEI"?"魏":territory.ownerNation==="SHU"?"蜀":territory.ownerNation==="WU"?"吳":territory.ownerNation==="QUN"?"群":"城"}</span><strong>{territory.name}</strong>
+              </button>)}
+            </div>
+            <div className="world-map-zoom-controls" role="group" aria-label="Điều khiển tỷ lệ bản đồ">
+              <button type="button" aria-label="Phóng to bản đồ" title="Phóng to" disabled={worldMapZoom >= 1.5} onClick={() => setWorldMapZoom((zoom) => Math.min(1.5, Number((zoom + 0.1).toFixed(2))))}>+</button>
+              <span>{Math.round(worldMapZoom * 100)}%</span>
+              <button type="button" aria-label="Thu nhỏ bản đồ" title="Thu nhỏ" disabled={worldMapZoom <= 1} onClick={() => setWorldMapZoom((zoom) => Math.max(1, Number((zoom - 0.1).toFixed(2))))}>−</button>
+              <button type="button" aria-label="Đặt lại tỷ lệ bản đồ" title="Đặt lại" disabled={worldMapZoom === 1} onClick={() => setWorldMapZoom(1)}>↺</button>
+            </div>
           </div>
           <div className="battle-team-selector"><label>ĐỘI XUẤT TRẬN<select value={selectedArmyNo} onChange={(event) => setSelectedArmyNo(Number(event.target.value))}>{armies.map((army) => <option key={army.teamNo} value={army.teamNo}>{army.teamName} · {army.slots.filter((slot) => slot.hero).length}/3 tướng</option>)}</select></label></div>
           {(() => { const selected=worldTerritories.find((item)=>item.code===selectedTerritoryCode); if(!selected)return null; const owner=nations.find((item)=>item.code===selected.ownerNation); return <div className="territory-detail">

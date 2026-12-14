@@ -268,3 +268,15 @@ button{cursor:pointer}
 .nation-event-window small{grid-column:1/-1;color:#85827b;font-size:.72rem;}
 .nation-event-unconfigured{padding:12px;border:1px dashed rgba(196,157,91,.25);border-radius:10px;color:#aaa49a;font-size:.82rem;}
 @media(max-width:600px){.nation-events-panel{padding:16px}.nation-event-window{grid-template-columns:1fr;gap:5px}.nation-event-window small{grid-column:auto}}
+
+
+.nation-offices-panel { margin-top: 22px; padding: 22px; border: 1px solid rgba(207, 170, 98, .2); border-radius: 14px; background: rgba(10, 17, 25, .72); }
+.nation-office-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+.nation-office-card { padding: 16px; border: 1px solid rgba(207, 170, 98, .16); border-radius: 10px; background: rgba(255,255,255,.025); }
+.nation-office-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #e8d3a8; }
+.nation-office-heading span { color: #b9a47e; font-size: .78rem; white-space: nowrap; }
+.nation-office-card p { margin: 8px 0 12px; color: #9fa8ad; font-size: .86rem; }
+.nation-office-holder { display: flex; flex-direction: column; gap: 4px; padding: 10px 0; border-top: 1px solid rgba(255,255,255,.07); }
+.nation-office-holder strong { color: #e7e0d2; font-size: .9rem; }
+.nation-office-holder small { color: #929da4; font-size: .76rem; }
+@media (max-width: 680px) { .nation-office-list { grid-template-columns: 1fr; } .nation-offices-panel { padding: 16px; } }

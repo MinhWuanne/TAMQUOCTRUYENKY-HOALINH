@@ -114,7 +114,7 @@ export default function App() {
   const [accountEmail, setAccountEmail] = useState("");
   const [profile, setProfile] = useState<CharacterDetail | null>(null);
   const [renameName, setRenameName] = useState("");
-  const [completeView, setCompleteView] = useState<"profile" | "heroes" | "battle" | "campaign" | "formation" | "equipment" | "quests" | "world" | "pvp" | "history">("profile");
+  const [completeView, setCompleteView] = useState<"profile" | "heroes" | "battle" | "campaign" | "formation" | "equipment" | "quests" | "world" | "pvp" | "history" | "inventory">("profile");
   const [heroCatalog, setHeroCatalog] = useState<HeroCatalogEntry[]>([]);
   const [ownedHeroes, setOwnedHeroes] = useState<OwnedHero[]>([]);
   const [heroNationFilter, setHeroNationFilter] = useState<"ALL" | NationCode>("ALL");
@@ -624,6 +624,7 @@ export default function App() {
           <button className={completeView === "quests" ? "active" : ""} onClick={openQuests}><span>冊</span> Nhiệm vụ</button>
           <button className={completeView === "pvp" ? "active" : ""} onClick={openPvp}><span>戟</span> Liên quốc</button>
           <button className={completeView === "history" ? "active" : ""} onClick={openBattleHistory}><span>錄</span> Chiến sử</button>
+          <button className={completeView === "inventory" ? "active" : ""} onClick={() => setCompleteView("inventory")}><span>庫</span> Túi quân nhu</button>
           <div className="game-sidebar-bottom"><span>HOA LINH</span><small>三國傳奇 · 2.5D</small><button onClick={resetDemo}>ĐĂNG XUẤT ↗</button></div>
         </nav>
       </>}
@@ -699,7 +700,7 @@ export default function App() {
 
 
         {step === "complete" && completeView === "profile" && <div className="step-content complete-state">
-          <div className="capital-scene-wrap"><GameScene/><div className="capital-scene-overlay"><span className="section-kicker">HOA LINH · THÀNH TRÌ CHÍNH</span><strong>ĐẠI NGHIỆP BẮT ĐẦU TỪ ĐÂY</strong><small>{profile?.serverName ?? serverName} · {nations.find((item) => item.code === profile?.nation)?.name ?? selectedNation?.name ?? "THIÊN HẠ"}</small></div></div>
+          <div className="capital-scene-wrap"><GameScene onNavigate={(destination) => { if (destination === "heroes") void openHeroGallery(); else if (destination === "formation") void openFormation(); else if (destination === "campaign") void openCampaign(); else if (destination === "world") void openWorldMap(); else if (destination === "equipment") void openEquipment(); else if (destination === "quests") void openQuests(); else setCompleteView("inventory"); }}/><div className="capital-scene-overlay"><span className="section-kicker">HOA LINH · THÀNH TRÌ CHÍNH</span><strong>ĐẠI NGHIỆP BẮT ĐẦU TỪ ĐÂY</strong><small>{profile?.serverName ?? serverName} · {nations.find((item) => item.code === profile?.nation)?.name ?? selectedNation?.name ?? "THIÊN HẠ"}</small></div></div>
           <div className={`complete-seal ${selectedNation?.tone ?? ""}`}>{selectedNation?.emblem}</div>
           <span className="section-kicker">HỒ SƠ MINH CHỦ</span><h3>{profile?.displayName ?? characterName ?? "Minh Chủ"}</h3><p className="complete-subtitle">Đã gia nhập <strong>{selectedNation?.name ?? "—"}</strong> · {selectedNation?.title ?? "Quốc gia đã chọn"}</p>
           <div className="summary-list">
@@ -725,6 +726,24 @@ export default function App() {
             <button className="primary-button" onClick={openHeroGallery} disabled={heroesLoading}>{heroesLoading ? "ĐANG TẢI..." : "TÀNG KINH CÁC · DANH TƯỚNG"} <span>將</span></button>
           </div>
           <button className="text-button profile-logout" onClick={resetDemo}>ĐĂNG XUẤT <span>↻</span></button>
+        </div>}
+
+        {step === "complete" && completeView === "inventory" && <div className="step-content inventory-screen">
+          <div className="hero-gallery-heading">
+            <div><span className="section-kicker">QUÂN NHU · KHO TÀNG</span><h3>Túi Quân Nhu</h3><p>Vật phẩm và tài nguyên hiện có của nhân vật. Số lượng được lấy trực tiếp từ hồ sơ máy chủ.</p></div>
+            <button className="text-button" onClick={() => setCompleteView("profile")}>← Thành trì</button>
+          </div>
+          <div className="inventory-overview">
+            <div><span>CẤP ĐỘ</span><strong>{profile?.level ?? 1}</strong></div>
+            <div><span>KINH NGHIỆM</span><strong>{(profile?.experience ?? 0).toLocaleString("vi-VN")}</strong></div>
+            <div><span>VẬT PHẨM</span><strong>{profile?.inventory.reduce((sum,item)=>sum+item.quantity,0) ?? 0}</strong></div>
+          </div>
+          {profile?.inventory.length ? <div className="inventory-grid">{profile.inventory.map((item) => <article className="inventory-item" key={item.code}>
+            <span className="inventory-item-icon">{item.code === "RENAME_SCROLL" ? "令" : item.code.slice(0,1)}</span>
+            <div><small>{item.code}</small><strong>{item.name}</strong></div>
+            <b>×{item.quantity}</b>
+          </article>)}</div> : <div className="hero-empty-state"><span className="hero-empty-seal">庫</span><h4>Kho quân nhu đang trống</h4><p>Vật phẩm nhận được từ hoạt động sẽ xuất hiện tại đây.</p></div>}
+          <div className="inventory-note">Dữ liệu kho được đồng bộ từ máy chủ. Giao dịch cửa hàng và vật phẩm chưa có API sẽ không hiển thị thao tác mua/bán giả lập.</div>
         </div>}
 
         {step === "complete" && completeView === "heroes" && <div className="step-content hero-gallery">

@@ -182,3 +182,20 @@ Authenticated APIs:
 Battle start snapshots the equipped gear bonuses into the battle's existing attack/defense/HP values. Changing gear does not retroactively modify an active battle. Enhancement values and gear bonuses are initial tuning values, not final balance.
 
 Verification: clear stage 1 and confirm the weapon appears in **TRANG BỊ & CƯỜNG HÓA**; equip it and start a new battle to confirm the general's damage increases; win another stage to obtain Đá Rèn; enhance the weapon and confirm the displayed level increments; verify the material count decreases by one. Apply migration 009 once only.
+
+
+## Phase 5.3 – Personal quest milestones
+
+Apply `backend/migrations/010_personal_quests.sql` once after migration 009. It seeds four persistent, character-scoped milestones:
+- Win the first PvE battle.
+- Clear three different campaign stages.
+- Equip one gear item.
+- Enhance one gear item.
+
+Progress is recorded by server-side gameplay events. Campaign-stage progress counts first clears of distinct stages, not repeated farming of the same stage. Quest progress is capped at its target. Claims are transactional and can be collected once; rewards grant character EXP and/or Smithing Stones. This initial board is a persistent milestone board, not a daily reset system.
+
+Authenticated API:
+- `GET /api/quests?serverCode=hoa-linh-01` returns progress, completion and claim state.
+- `POST /api/quests/:questCode/claim` with `{ "serverCode":"hoa-linh-01" }` claims an eligible reward once.
+
+Verification: complete each milestone action, refresh the quest board and confirm progress persists; claim a completed quest and verify the reward is added; attempt to claim it again and confirm the server rejects the duplicate. Apply migration 010 once only.

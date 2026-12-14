@@ -865,8 +865,8 @@ export default function App() {
 
         {step === "complete" && completeView === "battle" && battle && <div className="step-content battle-screen">
           <div className="hero-gallery-heading">
-            <div><span className="section-kicker">{battle.territoryCode ? "CHIẾN DỊCH · CÔNG THÀNH" : "ẢI ĐẦU · NGOẠI Ô HOA LINH"}</span><h3>{battle.territoryCode ? "Công Thành Chiến" : "Chiến Trường PvE"}</h3><p>{battle.auto ? "Chiến đấu tự động · Nhật ký được máy chủ xác thực và lưu lại." : "Trận đánh theo lượt · Kết quả và tài nguyên do máy chủ xử lý."}</p></div>
-            <button className="text-button" onClick={battle.territoryCode ? openWorldMap : openCampaign}>← {battle.territoryCode ? "Bản đồ thiên hạ" : "Danh sách chiến dịch"}</button>
+            <div><span className="section-kicker">{battle.auto?.mode === "PVP" ? "CHIẾN TRƯỜNG · LIÊN QUỐC" : battle.territoryCode ? "CHIẾN DỊCH · CÔNG THÀNH" : "ẢI ĐẦU · NGOẠI Ô HOA LINH"}</span><h3>{battle.auto?.mode === "PVP" ? "Đối Chiến Người Chơi" : battle.territoryCode ? "Công Thành Chiến" : "Chiến Trường PvE"}</h3><p>{battle.auto ? "Chiến đấu tự động · Nhật ký được máy chủ xác thực và lưu lại." : "Trận đánh theo lượt · Kết quả và tài nguyên do máy chủ xử lý."}</p></div>
+            <button className="text-button" onClick={battle.auto?.mode === "PVP" ? openPvp : battle.territoryCode ? openWorldMap : openCampaign}>← {battle.auto?.mode === "PVP" ? "Danh sách đối thủ" : battle.territoryCode ? "Bản đồ thiên hạ" : "Danh sách chiến dịch"}</button>
           </div>
           {battle.auto ? (
             <section className="auto-battle-result">

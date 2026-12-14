@@ -7,7 +7,7 @@ type BattleUnitView = {
 type BattleLogView = {
   sequence:number; cycle:number; side:"A"|"B"; slot:number; actor:string;
   action:"NORMAL"|"SKILL"|"SKIP"|"DEFEAT"|"REVIVE";
-  target?:string | null; damage?:number; healing?:number; rageAfter?:number | null; message:string;
+  target?:string | null; targetSlots?:number[]; damage?:number; healing?:number; rageAfter?:number | null; message:string;
   state:{sideA:({instanceId:string;hp:number;rage:number;effects:{type:string;remainingActions:number}[];revived:boolean}|null)[];sideB:({instanceId:string;hp:number;rage:number;effects:{type:string;remainingActions:number}[];revived:boolean}|null)[]};
 };
 type BattleResultView = {
@@ -72,7 +72,7 @@ export default function BattlefieldScene({result}:Props) {
     const actor = current.action !== "DEFEAT" && current.side === teamSide && current.slot === unit.slot;
     const targetsAlly = current.action === "REVIVE" || (current.healing ?? 0) > 0;
     const targetSide = targetsAlly ? current.side : opposingSide;
-    const target = current.action !== "DEFEAT" && targetSide === teamSide && current.target?.split(", ").includes(unit.name);
+    const target = current.action !== "DEFEAT" && targetSide === teamSide && (current.targetSlots?.length ? current.targetSlots.includes(unit.slot) : current.target?.split(", ").includes(unit.name));
     const fallen = current.action === "DEFEAT" && current.side === teamSide && current.slot === unit.slot;
     return {actor,target,fallen};
   }

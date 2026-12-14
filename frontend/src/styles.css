@@ -417,3 +417,93 @@ button{cursor:pointer}
   .game-shell-live .hero-gallery-heading{flex-direction:column}
   .game-shell-live .site-footer{gap:12px;flex-direction:column;font-size:7px}
 }
+
+/* UI Phases 2–10: interactive capital, world map, inventory and presentation polish */
+.capital-scene-wrap{height:clamp(300px,32vw,430px);margin-bottom:26px}
+.capital-scene-wrap:after{content:"";position:absolute;inset:0;pointer-events:none;border:1px solid #d5bd8a35;box-shadow:inset 0 0 80px #0b100c77}
+.game-scene{isolation:isolate}
+.game-scene svg{position:absolute;inset:0}
+.capital-hotspots{position:absolute;inset:0;z-index:2}
+.capital-hotspot{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:8px;padding:6px 10px 6px 6px;border:1px solid #d6bd8a88;background:linear-gradient(110deg,#171d1be8,#25271fce);color:#f1e5cc;box-shadow:0 7px 22px #0008,inset 0 1px #ffffff18;transition:transform .18s,border-color .18s,background .18s;white-space:nowrap}
+.capital-hotspot:hover{transform:translate(-50%,-56%);border-color:#f1d39a;background:linear-gradient(110deg,#3b3327f5,#20251ff5)}
+.capital-hotspot-seal{width:29px;height:29px;display:grid;place-items:center;border:1px solid #b89a66;color:#d9bd88;background:#393a30;font:600 15px "Noto Serif SC",serif}
+.capital-hotspot-copy{display:flex;flex-direction:column;gap:3px;text-align:left}
+.capital-hotspot-copy strong{font:600 9px "Noto Serif SC",serif;letter-spacing:.04em}
+.capital-hotspot-copy small{font-size:7px;color:#b6a887;letter-spacing:.12em;text-transform:uppercase}
+.capital-scene-hint{position:absolute;right:13px;bottom:12px;z-index:3;padding:6px 9px;background:#111714b8;border:1px solid #d6bd8a35;color:#d3c39e;font-size:7px;letter-spacing:.16em}
+.capital-scene-overlay{z-index:4;pointer-events:none}
+.capital-scene-overlay .section-kicker{color:#e0c38c}
+.game-hud{position:relative;overflow:hidden}
+.game-hud:after{content:"";position:absolute;right:0;top:0;width:32%;height:100%;pointer-events:none;background:linear-gradient(90deg,transparent,#b99c6410)}
+.game-shell-live .onboarding-panel{max-width:1440px}
+.game-shell-live .step-content{animation:game-panel-enter .32s ease both}
+.game-shell-live .step-content button,.game-sidebar button{transition:transform .18s ease,border-color .18s ease,background .18s ease,filter .18s ease}
+.game-shell-live .step-content button:not(:disabled):active,.game-sidebar button:not(:disabled):active{transform:translateY(1px)}
+@keyframes game-panel-enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.inventory-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0}
+.inventory-overview>div{padding:17px;border:1px solid #b49a6a30;background:linear-gradient(135deg,#252b26,#171d19);display:flex;flex-direction:column;gap:8px}
+.inventory-overview span{font-size:8px;letter-spacing:.15em;color:#b49a6a}
+.inventory-overview strong{font:600 22px Cinzel,serif;color:#ead9b8}
+.inventory-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.inventory-item{min-height:82px;padding:12px;display:flex;align-items:center;gap:10px;border:1px solid #b49a6a32;background:linear-gradient(135deg,#252a25,#171c18)}
+.inventory-item-icon{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border:1px solid #b49a6a80;background:#302e25;color:#ddc18a;font:600 20px "Noto Serif SC",serif}
+.inventory-item>div{min-width:0;display:flex;flex-direction:column;gap:5px}
+.inventory-item small{font-size:7px;color:#918b78;letter-spacing:.08em;overflow-wrap:anywhere}
+.inventory-item strong{font:600 11px "Noto Serif SC",serif;color:#e5dac4}
+.inventory-item b{margin-left:auto;color:#d5b778;font:600 14px Cinzel,serif;white-space:nowrap}
+.inventory-note{margin-top:18px;padding:13px 15px;border-left:2px solid #b49a6a;background:#b49a6a0c;color:#a8a18e;font-size:9px;line-height:1.7}
+.game-shell-live .world-map-board{min-height:470px;overflow:hidden;border:1px solid #b49a6a45;box-shadow:inset 0 0 100px #0c1712aa,0 15px 45px #0005;background-image:radial-gradient(ellipse at 48% 48%,#7e80634d,transparent 54%),linear-gradient(135deg,#34483b,#5c654c 45%,#394b3e)}
+.game-shell-live .world-map-board:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.3;background-image:radial-gradient(#d9c69a 1px,transparent 1px);background-size:38px 38px}
+.game-shell-live .territory-node{box-shadow:0 4px 12px #0008;border:1px solid #e3d0a477;backdrop-filter:blur(5px)}
+.game-shell-live .territory-node.selected{box-shadow:0 0 0 3px #d4b16b55,0 0 24px #e6c78299;z-index:4}
+.game-shell-live .territory-detail{background:linear-gradient(120deg,#252c26,#151b17);border:1px solid #b49a6a35}
+.game-shell-live .world-control-summary>div{border:1px solid #b49a6a25;background:linear-gradient(145deg,#262b26,#171c18)}
+.game-shell-live .auto-battle-result{position:relative;overflow:hidden;border:1px solid #b49a6a38;background:linear-gradient(145deg,#222923,#111713)}
+.game-shell-live .auto-battle-summary{border-bottom:1px solid #b49a6a35}
+.game-shell-live .auto-battle-boards{gap:18px}
+.game-shell-live .auto-battle-unit{border-color:#b49a6a45;background:linear-gradient(145deg,#30372f,#1b211d)}
+.game-shell-live .auto-battle-unit.alive{box-shadow:inset 0 0 22px #8c9a6720}
+.game-shell-live .auto-battle-unit.fallen{filter:grayscale(.8);opacity:.62}
+.game-shell-live .auto-battle-log{max-height:390px;overflow:auto;scrollbar-color:#786443 #171d19}
+.game-shell-live .hero-card{background:linear-gradient(145deg,#2b302b,#171d19);border-color:#b49a6a36}
+.game-shell-live .hero-card:hover,.game-shell-live .equipment-card:hover,.game-shell-live .quest-card:hover{transform:translateY(-2px);border-color:#c3a36d}
+.game-shell-live .hero-detail-panel{background:linear-gradient(160deg,#2a302a,#171d19);border-color:#b49a6a40}
+.game-shell-live .equipment-card,.game-shell-live .quest-card,.game-shell-live .pvp-opponent-card,.game-shell-live .battle-history-card{background:linear-gradient(135deg,#252b26,#171d19);border-color:#b49a6a30}
+.game-shell-live .nation-events-panel,.game-shell-live .nation-offices-panel,.game-shell-live .nation-ranking-panel{background:linear-gradient(135deg,#222923,#141a16);border:1px solid #b49a6a2e;padding:18px;margin-top:18px}
+.game-shell-live .nation-event-card,.game-shell-live .nation-office-card{background:#0f1512;border-color:#b49a6a28}
+.game-shell-live .nation-ranking-list>div{border-bottom-color:#ffffff14}
+.game-shell-live .nation-ranking-list>div.self{background:#b49a6a14}
+.game-shell-live .formation-board{background:linear-gradient(135deg,#273129,#151b17);border:1px solid #b49a6a35;padding:16px}
+.game-shell-live .formation-slot{background:linear-gradient(145deg,#32392f,#1a211b);border-color:#b49a6a40}
+.game-shell-live .campaign-stage{background:linear-gradient(120deg,#252d27,#171d19);border-color:#b49a6a30}
+.game-shell-live .campaign-stage.selected{border-color:#d2b477;box-shadow:0 0 0 1px #d2b47730}
+.game-shell-live .site-footer{border-top:1px solid #b49a6a24;color:#8c8d7d}
+@media(max-width:1050px){
+  .capital-scene-wrap{height:340px}
+  .game-shell-live .world-map-board{min-height:400px}
+}
+@media(max-width:700px){
+  .capital-scene-wrap{height:300px}
+  .capital-hotspot{gap:5px;padding:4px 6px 4px 4px}
+  .capital-hotspot-seal{width:23px;height:23px;flex-basis:23px;font-size:12px}
+  .capital-hotspot-copy strong{font-size:7px}
+  .capital-hotspot-copy small{font-size:6px}
+  .capital-scene-hint{font-size:6px;right:7px;bottom:7px}
+  .inventory-overview{gap:6px}
+  .inventory-overview>div{padding:10px}
+  .inventory-overview strong{font-size:17px}
+  .inventory-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .inventory-item{padding:8px;gap:7px}
+  .inventory-item-icon{width:34px;height:34px;flex-basis:34px}
+  .game-shell-live .world-map-board{min-height:330px}
+}
+@media(max-width:430px){
+  .capital-hotspot{transform:translate(-50%,-50%) scale(.88)}
+  .capital-hotspot:hover{transform:translate(-50%,-54%) scale(.9)}
+  .capital-hotspot-copy small{display:none}
+  .inventory-grid{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){
+  .game-shell-live .step-content{animation:none}
+  .capital-hotspot,.game-shell-live .step-content button{transition:none}
+}

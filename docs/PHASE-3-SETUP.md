@@ -231,3 +231,15 @@ Authenticated API:
 - The existing battle attack endpoint resolves the siege and applies influence/capture inside the battle transaction.
 
 These influence amounts and cooldowns are initial tuning values and can be balanced later. Verification: attack a neutral/hostile city, win enough times to reach the influence threshold, confirm ownership changes, confirm competing influence clears, confirm the city remains owned after reload, and confirm a second server has independent ownership. Apply migration 012 once only.
+
+
+## Phase 6.3 – National war contribution ranking
+
+Apply `backend/migrations/013_nation_contribution_ranking.sql` once after migration 012. It creates per-character contribution totals scoped by server and nation.
+
+Each successful siege victory against a city not controlled by the player's nation adds that city's configured influence reward to the character's national contribution and increments territory victories. The world map now displays the top 20 contributors in the player's nation and the player's own position/total. This is a contribution leaderboard only; it does not yet appoint an Emperor or official rank. Final office titles, tenure, appointment and demotion rules remain unconfirmed.
+
+Authenticated API:
+- `GET /api/world/nation-ranking?serverCode=hoa-linh-01` returns the player's nation, their rank/score and the top 20 national contributors.
+
+Verification: win a siege battle and confirm the contribution score and victory count increase; confirm another nation cannot see the character in its ranking; confirm data is independent between servers. Apply migration 013 once only.

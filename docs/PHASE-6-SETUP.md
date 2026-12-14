@@ -85,3 +85,16 @@ API: `GET /api/world/nation-events?serverCode=...` returns the current character
 ## Verification status update
 
 Migration 014 and its API/UI integration are committed to `main`. The schedule is configuration-only at this stage; event battle objectives, participation rewards, and office appointment rules are not yet implemented. No local typecheck/build or MariaDB execution is claimed.
+
+
+## National offices foundation (migration 015)
+
+Apply `015_nation_offices_foundation.sql` once after migration 014.
+
+- `game_nation_office_catalog` stores office titles, descriptions, display order, and seat capacity.
+- `server_nation_office_holders` stores active/ended/revoked incumbencies by server, nation, office, and seat.
+- The migration deliberately seeds no titles and appoints nobody. Exact offices, election/appointment rules, eligibility, and tenure remain product decisions.
+- `GET /api/world/nation-offices?serverCode=...` returns the current character nation's configured offices and active holders.
+- The world map displays configured offices; until configured it shows an explicit empty state.
+- No appointment mutation endpoint is exposed yet. This prevents arbitrary self-appointment before governance rules are approved.
+

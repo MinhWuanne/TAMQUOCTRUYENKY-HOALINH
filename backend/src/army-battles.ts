@@ -11,7 +11,7 @@ type HeroRecord = RowDataPacket & {
   slot_no: number; instance_id: string; hero_id: string; name: string; title: string;
   level: number; stars: number; base_hp: number; base_attack: number; base_defense: number; base_speed: number;
 };
-type EnemyRecord = RowDataPacket & { stage_code: string; enemy_code: string; name: string; hp: number; attack: number; defense: number; reward_exp?: number; reward_equipment_code?: string | null; sort_order?: number };
+type EnemyRecord = RowDataPacket & { stage_code: string; enemy_code: string; name: string; hp: number; attack: number; defense: number; reward_exp?: number; reward_equipment_code?: string | null; sort_order: number };
 
 export const armyBattleRouter = Router();
 

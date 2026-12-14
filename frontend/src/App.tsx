@@ -851,8 +851,8 @@ export default function App() {
             <div><span className="section-kicker">CHƯƠNG I · NGOẠI Ô HOA LINH</span><h3>Chiến Dịch</h3><p>Hoàn thành từng ải để mở khóa chặng kế tiếp và nhận EXP.</p></div>
             <button className="text-button" onClick={() => setCompleteView("profile")}>← Hồ sơ nhân vật</button>
           </div>
+          <div className="battle-team-selector"><label>ĐỘI XUẤT TRẬN<select value={selectedArmyNo} onChange={(event) => setSelectedArmyNo(Number(event.target.value))}>{armies.map((army) => <option key={army.teamNo} value={army.teamNo}>{army.teamName} · {army.slots.filter((slot) => slot.hero).length}/3 tướng</option>)}</select></label></div>
           <div className="campaign-stage-list">
-            <div className="battle-team-selector"><label>ĐỘI XUẤT TRẬN<select value={selectedArmyNo} onChange={(event) => setSelectedArmyNo(Number(event.target.value))}>{armies.map((army) => <option key={army.teamNo} value={army.teamNo}>{army.teamName} · {army.slots.filter((slot) => slot.hero).length}/3 tướng</option>)}</select></label></div>
           {campaignStages.map((stage, index) => <button key={stage.code} className={`campaign-stage ${stage.unlocked ? "unlocked" : "locked"} ${stage.cleared ? "cleared" : ""} ${selectedStageCode === stage.code ? "selected" : ""}`} disabled={!stage.unlocked || battleBusy} onClick={() => setSelectedStageCode(stage.code)}>
               <span className="campaign-stage-number">{String(index + 1).padStart(2, "0")}</span>
               <span className="campaign-stage-copy"><small>{stage.chapterName}</small><strong>{stage.name}</strong><span>{stage.description}</span><em>Địch: {stage.enemyName} · Thưởng: {stage.rewardExp} EXP</em></span>
@@ -877,8 +877,8 @@ export default function App() {
               <div className="auto-battle-boards">
                 {(["A","B"] as const).map((side) => <div className={`auto-battle-side side-${side.toLowerCase()}`} key={side}>
                   <div className="auto-battle-side-heading"><strong>{side === "A" ? "QUÂN TA" : "ĐỐI PHƯƠNG"}</strong><small>{side === battle.auto?.firstSide ? "GIÀNH QUYỀN XUẤT THỦ" : "XUẤT THỦ SAU"}</small></div>
-                  <div className="auto-battle-grid">{(side === "A" ? battle.auto.sideA : battle.auto.sideB).map((unit,index) => <div className={`auto-battle-unit ${unit ? unit.hp > 0 ? "alive" : "fallen" : "empty"}`} key={index}>
-                    <span>VỊ TRÍ {index+1}</span><strong>{unit?.name ?? "Trống"}</strong>
+                  <div className="auto-battle-grid">{(side === "A" ? [...battle.auto.sideA.slice(3,6),...battle.auto.sideA.slice(0,3)] : battle.auto.sideB).map((unit,index) => <div className={`auto-battle-unit ${unit ? unit.hp > 0 ? "alive" : "fallen" : "empty"}`} key={index}>
+                    <span>VỊ TRÍ {side === "A" ? (index < 3 ? index+4 : index-2) : index+1}</span><strong>{unit?.name ?? "Trống"}</strong>
                     {unit && <><div className="auto-battle-hp"><i style={{width:`${Math.max(0,unit.hp/unit.maxHp*100)}%`}} /></div><small>HP {unit.hp.toLocaleString("vi-VN")} / {unit.maxHp.toLocaleString("vi-VN")}</small><small>NỘ {unit.rage}/200</small></>}
                   </div>)}</div>
                 </div>)}

@@ -560,6 +560,21 @@ apiRouter.post("/battles/:battleId/attack", requireAuth, async (req, res) => {
     const battle = rows[0];
     if (!battle) { await connection.rollback(); res.status(404).json({ error: "BATTLE_NOT_FOUND", message: "Không tìm thấy trận chiến." }); return; }
     if (battle.status !== "ACTIVE") { await connection.rollback(); res.status(409).json({ error: "BATTLE_FINISHED", message: "Trận chiến đã kết thúc." }); return; }
+    if (battle.territory_code) {
+      const [ageRows] = await connection.execute<(RowDataPacket & { age_minutes: number })[]>(
+        "SELECT TIMESTAMPDIFF(MINUTE, updated_at, CURRENT_TIMESTAMP(3)) AS age_minutes FROM pve_battle_sessions WHERE id=? LIMIT 1",
+        [battleId],
+      );
+      if ((ageRows[0]?.age_minutes ?? 0) >= 30) {
+        await connection.execute(
+          "UPDATE pve_battle_sessions SET status='DEFEAT',last_log='Trận công thành đã hết thời gian chờ và được kết thúc.' WHERE id=? AND status='ACTIVE'",
+          [battleId],
+        );
+        await connection.commit();
+        res.status(409).json({ error: "BATTLE_EXPIRED", message: "Trận công thành đã hết hạn sau 30 phút không hoạt động. Hãy bắt đầu lượt công thành mới." });
+        return;
+      }
+    }
 
     const actionType = req.body?.actionType === "SKILL" ? "SKILL" : "NORMAL";
     if (actionType === "SKILL" && (!battle.active_skill_name || battle.player_mana < battle.active_skill_mana_cost)) {
@@ -1068,11 +1083,20 @@ apiRouter.post("/territories/:territoryCode/start", requireAuth, async (req,res)
     const territory=territories[0];
     if(!territory){await connection.rollback();res.status(404).json({error:"TERRITORY_NOT_FOUND",message:"Không tìm thấy thành trì trên máy chủ này."});return;}
     if(territory.owner_nation===character.nation){await connection.rollback();res.status(409).json({error:"OWN_TERRITORY",message:"Thành trì đang thuộc quốc gia của bạn."});return;}
-    const [activeBattles]=await connection.execute<(RowDataPacket & {id:string})[]>(
-      "SELECT id FROM pve_battle_sessions WHERE character_id=? AND territory_code=? AND status='ACTIVE' LIMIT 1 FOR UPDATE",
+    const [activeBattles]=await connection.execute<(RowDataPacket & {id:string;age_minutes:number})[]>(
+      "SELECT id,TIMESTAMPDIFF(MINUTE,updated_at,CURRENT_TIMESTAMP(3)) AS age_minutes FROM pve_battle_sessions WHERE character_id=? AND territory_code=? AND status='ACTIVE' LIMIT 1 FOR UPDATE",
       [character.id,territoryCode],
     );
-    if(activeBattles[0]){await connection.rollback();res.status(409).json({error:"TERRITORY_BATTLE_ACTIVE",message:"Bạn đang có một trận công thành chưa kết thúc."});return;}
+    if(activeBattles[0] && activeBattles[0].age_minutes >= 30){
+      await connection.execute(
+        "UPDATE pve_battle_sessions SET status='DEFEAT',last_log='Trận công thành đã hết thời gian chờ và được kết thúc.' WHERE id=? AND status='ACTIVE'",
+        [activeBattles[0].id],
+      );
+    }else if(activeBattles[0]){
+      await connection.rollback();
+      res.status(409).json({error:"TERRITORY_BATTLE_ACTIVE",message:"Bạn đang có một trận công thành chưa kết thúc."});
+      return;
+    }
     const [cooldowns]=await connection.execute<(RowDataPacket & {remaining_seconds:number})[]>(
       "SELECT GREATEST(0,TIMESTAMPDIFF(SECOND,CURRENT_TIMESTAMP(3),next_attack_at)) AS remaining_seconds FROM character_territory_cooldowns WHERE character_id=? AND territory_code=? AND next_attack_at>CURRENT_TIMESTAMP(3) LIMIT 1 FOR UPDATE",
       [character.id,territoryCode],

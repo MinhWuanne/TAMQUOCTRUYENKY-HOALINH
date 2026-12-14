@@ -67,11 +67,14 @@ function living(unit: BattleUnit | null): unit is BattleUnit {
   return Boolean(unit && unit.hp > 0);
 }
 
-function defaultTargetPriority(_side: BattleSide, actorSlot: number): number[] {
+function defaultTargetPriority(side: BattleSide, actorSlot: number): number[] {
   const lane = (actorSlot - 1) % 3;
-  const sameLane = [lane + 1, lane + 4];
-  const otherLanes = [((lane + 1) % 3) + 1, ((lane + 1) % 3) + 4, ((lane + 2) % 3) + 1, ((lane + 2) % 3) + 4];
-  return [...sameLane, ...otherLanes];
+  const frontSlot = side === "A"
+    ? (actorSlot <= 3 ? lane + 1 : lane + 4)
+    : (actorSlot <= 3 ? lane + 4 : lane + 1);
+  const preferredRow = frontSlot <= 3 ? [1, 2, 3] : [4, 5, 6];
+  const otherRow = frontSlot <= 3 ? [4, 5, 6] : [1, 2, 3];
+  return [frontSlot, ...preferredRow.filter((slot) => slot !== frontSlot), ...otherRow];
 }
 
 function nextTarget(units: Array<BattleUnit | null>, priority: number[]): BattleUnit | null {
@@ -119,10 +122,10 @@ export function simulateBattle(input: BattleSimulationInput): BattleSimulationRe
 
   for (let cycle = 1; cycle <= maxCycles; cycle += 1) {
     cycles = cycle;
-    for (const side of order) {
-      const own = unitsFor(side);
-      const enemies = enemiesFor(side);
-      for (let slot = 1; slot <= 6; slot += 1) {
+    for (let slot = 1; slot <= 6; slot += 1) {
+      for (const side of order) {
+        const own = unitsFor(side);
+        const enemies = enemiesFor(side);
         const actor = own[slot - 1];
         if (!living(actor) || livingCount(enemies) === 0) continue;
         sequence += 1;
@@ -137,8 +140,7 @@ export function simulateBattle(input: BattleSimulationInput): BattleSimulationRe
 
         const skill = actor.skill;
         if (skill && actor.rage >= SKILL_THRESHOLD) {
-          const cost = actor.rage;
-          actor.rage = Math.max(0, actor.rage - cost);
+          actor.rage = 0;
           const effect = skill.effect ?? "DAMAGE";
           if (effect === "HEAL" || effect === "REVIVE") {
             const allies = own.filter((unit): unit is BattleUnit => Boolean(unit && (effect === "REVIVE" ? unit.hp <= 0 && !unit.revived : unit.hp > 0)));
@@ -183,7 +185,6 @@ export function simulateBattle(input: BattleSimulationInput): BattleSimulationRe
           }
         }
       }
-      if (livingCount(enemies) === 0) break;
     }
 
     const aliveA = livingCount(sideA);

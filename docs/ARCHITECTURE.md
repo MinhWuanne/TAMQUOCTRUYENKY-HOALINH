@@ -60,3 +60,9 @@ The authenticated character profile links to a read-only Hero Gallery. The front
 - Migration `004_starter_heroes.sql` seeds one faction-aligned starter general and a basic skill for each nation.
 - Existing characters are backfilled only when they do not already own their matching starter; new characters receive the matching starter during the character-creation transaction.
 - Starter content and stats are prototype values, not final combat balance.
+
+## PvE battle core (Phase 4.2)
+- Battle sessions are persisted in `pve_battle_sessions`, scoped to the owning character and hero instance.
+- `POST /api/battles/start` validates the authenticated account's character on the requested server and selects an owned active general.
+- `POST /api/battles/:battleId/attack` locks the session row, calculates both sides' damage on the backend, persists HP/turn/status, and grants 50 character EXP only on the first transition to victory.
+- The current one-general-versus-one-scout encounter is a vertical-slice prototype. It does not define final formation, speed, mana, targeting, skill, or balance rules.

@@ -994,15 +994,30 @@ apiRouter.get("/world/territories", requireAuth, async (req,res) => {
   );
   const character=characters[0];
   if(!character){res.status(404).json({error:"CHARACTER_NOT_FOUND",message:"Không tìm thấy nhân vật."});return;}
-  const [territories]=await db.execute<(RowDataPacket & {code:string;name:string;region_name:string;description:string;map_x:number;map_y:number;owner_nation:string|null;garrison_hp:number;garrison_attack:number;garrison_defense:number;capture_threshold:number})[]>(
+  const [territories]=await db.execute<(RowDataPacket & {code:string;name:string;region_name:string;description:string;map_x:number;map_y:number;owner_nation:string|null;garrison_hp:number;garrison_attack:number;garrison_defense:number;capture_threshold:number;influence_reward:number;attack_cooldown_seconds:number})[]>(
     `SELECT t.code,t.name,t.region_name,t.description,t.map_x,t.map_y,
-            st.owner_nation,t.garrison_hp,t.garrison_attack,t.garrison_defense,t.capture_threshold
+            st.owner_nation,t.garrison_hp,t.garrison_attack,t.garrison_defense,t.capture_threshold,t.influence_reward,t.attack_cooldown_seconds
      FROM game_territories t
      INNER JOIN server_territories st ON st.territory_code=t.code
      INNER JOIN game_servers s ON s.id=st.server_id
      WHERE s.code=? AND t.is_active=1 ORDER BY t.name`,
     [serverCode],
   );
+  const [influences]=await db.execute<(RowDataPacket & {territory_code:string;nation:string;influence:number})[]>(
+    "SELECT territory_code,nation,influence FROM territory_nation_influence WHERE server_id=?",
+    [(await db.execute<(RowDataPacket & {id:string})[]>("SELECT id FROM game_servers WHERE code=? LIMIT 1",[serverCode]))[0][0]?.id],
+  );
+  const [cooldowns]=await db.execute<(RowDataPacket & {territory_code:string;remaining_seconds:number})[]>(
+    "SELECT territory_code,GREATEST(0,TIMESTAMPDIFF(SECOND,CURRENT_TIMESTAMP(3),next_attack_at)) AS remaining_seconds FROM character_territory_cooldowns WHERE character_id=? AND next_attack_at>CURRENT_TIMESTAMP(3)",
+    [character.id],
+  );
+  const influenceMap=new Map<string,{WEI:number;SHU:number;WU:number}>();
+  for(const row of influences){
+    const current=influenceMap.get(row.territory_code)??{WEI:0,SHU:0,WU:0};
+    if(row.nation==="WEI"||row.nation==="SHU"||row.nation==="WU") current[row.nation]=row.influence;
+    influenceMap.set(row.territory_code,current);
+  }
+  const cooldownMap=new Map(cooldowns.map((row)=>[row.territory_code,row.remaining_seconds]));
   const counts={WEI:0,SHU:0,WU:0,NEUTRAL:0};
   for(const territory of territories){
     if(territory.owner_nation==="WEI") counts.WEI+=1;
@@ -1014,7 +1029,10 @@ apiRouter.get("/world/territories", requireAuth, async (req,res) => {
     code:t.code,name:t.name,regionName:t.region_name,description:t.description,
     mapX:Number(t.map_x),mapY:Number(t.map_y),ownerNation:t.owner_nation,
     garrisonHp:t.garrison_hp,garrisonAttack:t.garrison_attack,garrisonDefense:t.garrison_defense,
-    captureThreshold:t.capture_threshold,
+    captureThreshold:t.capture_threshold,influenceReward:t.influence_reward,
+    attackCooldownSeconds:t.attack_cooldown_seconds,
+    influenceByNation:influenceMap.get(t.code)??{WEI:0,SHU:0,WU:0},
+    playerCooldownSeconds:cooldownMap.get(t.code)??0,
   })),controlCounts:counts});
 });
 

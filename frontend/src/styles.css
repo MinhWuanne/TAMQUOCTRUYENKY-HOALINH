@@ -316,3 +316,10 @@ button{cursor:pointer}
 .auto-battle-result-footer p{font-size:8px;line-height:1.6;color:#7e8997;max-width:420px}
 .auto-battle-result-footer .primary-button{min-width:190px}
 @media(max-width:700px){.auto-battle-boards{grid-template-columns:1fr}.auto-battle-summary{align-items:flex-start;flex-direction:column}.auto-battle-power{text-align:left}.auto-battle-result-footer{align-items:stretch;flex-direction:column}.auto-battle-result-footer .primary-button{width:100%}}
+
+.pvp-opponent-list{display:flex;flex-direction:column;gap:10px}
+.pvp-opponent-card{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:18px;border:1px solid #ffffff18;background:#0d131d}
+.pvp-opponent-card h4{font:600 17px "Noto Serif SC",serif;margin:6px 0;color:#e4d7c1}
+.pvp-opponent-card p{font-size:9px;color:#8994a2;margin:0}
+.pvp-opponent-card .primary-button{min-width:145px}
+@media(max-width:520px){.pvp-opponent-card{align-items:stretch;flex-direction:column}.pvp-opponent-card .primary-button{width:100%}}

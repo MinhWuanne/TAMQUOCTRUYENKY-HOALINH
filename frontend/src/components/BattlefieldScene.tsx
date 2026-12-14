@@ -77,6 +77,23 @@ export default function BattlefieldScene({result}:Props) {
     return {actor,target,fallen};
   }
 
+  function handleReplayKeyDown(event: React.KeyboardEvent<HTMLElement>) {
+    const target = event.target as HTMLElement;
+    if (["BUTTON", "INPUT", "SELECT", "TEXTAREA"].includes(target.tagName)) return;
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      setIndex((value) => Math.max(0, value - 1));
+      setPlaying(false);
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      setIndex((value) => Math.min(events.length - 1, value + 1));
+      setPlaying(false);
+    } else if (event.key === " " || event.key === "Enter") {
+      event.preventDefault();
+      togglePlayback();
+    }
+  }
+
   const effectKind = !current ? "idle"
     : current.action === "DEFEAT" ? "defeat"
     : current.action === "REVIVE" ? "revive"
@@ -86,7 +103,7 @@ export default function BattlefieldScene({result}:Props) {
     : (current.damage ?? 0) > 0 ? "strike" : "idle";
 
   return (
-    <section className="battlefield-replay" aria-label="Chiến trường 2.5D và phát lại nhật ký chiến đấu">
+    <section className="battlefield-replay" aria-label="Chiến trường 2.5D và phát lại nhật ký chiến đấu" tabIndex={0} onKeyDown={handleReplayKeyDown} aria-keyshortcuts="ArrowLeft ArrowRight Space Enter">
       <div className={`battlefield-sky effect-${effectKind}`}>
         <div className="battlefield-mountain mountain-back" />
         <div className="battlefield-mountain mountain-front" />
@@ -119,7 +136,7 @@ export default function BattlefieldScene({result}:Props) {
             <span>{effectKind==="strike"?"✦":effectKind==="skill"?"✧":effectKind==="heal"?"＋":effectKind==="revive"?"☯":effectKind==="control"?"封":effectKind==="defeat"?"×":""}</span>
           </div>}
         </div>
-        <div className="battlefield-caption">
+        <div className="battlefield-caption" aria-live="polite" aria-atomic="true">
           <span>{current ? `VÒNG ${current.cycle} · ${current.side === "A" ? "QUÂN TA" : "ĐỊCH QUÂN"}` : "CHIẾN TRƯỜNG"}</span>
           <strong>{current?.message ?? "Trận chiến đã kết thúc"}</strong>
           <small>{current ? `HÀNH ĐỘNG #${current.sequence} · ${actionLabels[current.action]}` : "Đã phát hết nhật ký"}</small>
@@ -156,7 +173,7 @@ export default function BattlefieldScene({result}:Props) {
         <p>{current?.message ?? "Không có diễn biến chiến đấu."}</p>
         <small>{current?.damage ? `SÁT THƯƠNG ${current.damage.toLocaleString("vi-VN")}` : ""}{current?.healing ? ` · HỒI PHỤC ${current.healing.toLocaleString("vi-VN")}` : ""}{current?.rageAfter !== null && current?.rageAfter !== undefined ? ` · NỘ ${current.rageAfter}/200` : ""}</small>
       </div>
-      <p className="battlefield-replay-note">HP, nộ khí, trạng thái khống chế và hồi sinh được tái hiện theo ảnh chụp trạng thái máy chủ sau từng hành động.</p>
+      <p className="battlefield-replay-note">HP, nộ khí, trạng thái khống chế và hồi sinh được tái hiện theo ảnh chụp trạng thái máy chủ sau từng hành động. Phím ←/→ lùi hoặc tiến một hành động; Space/Enter phát hoặc tạm dừng khi vùng chiến trường đang được chọn.</p>
     </section>
   );
 }

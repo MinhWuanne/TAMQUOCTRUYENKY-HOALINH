@@ -6,6 +6,15 @@ type Nation = { code: NationCode; name: string; title: string; motto: string; de
 type GameServer = { id: string; code: string; name: string; status: "OPEN" | "MAINTENANCE" | "CLOSED" };
 type CharacterProfile = { id: string; serverId: string; displayName: string; nation: NationCode };
 type CharacterDetail = CharacterProfile & { serverCode: string; serverName: string; level: number; experience: number; createdAt: string; inventory: { code: string; name: string; quantity: number }[] };
+type BattleState = {
+  battleId: string;
+  status: "ACTIVE" | "VICTORY" | "DEFEAT";
+  turn: number;
+  hero: { name?: string; title?: string; hp: number; maxHp: number };
+  enemy: { name: string; hp: number; maxHp: number };
+  lastLog: string;
+  rewardExp: number;
+};
 
 async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
@@ -45,7 +54,7 @@ export default function App() {
   const [accountEmail, setAccountEmail] = useState("");
   const [profile, setProfile] = useState<CharacterDetail | null>(null);
   const [renameName, setRenameName] = useState("");
-  const [completeView, setCompleteView] = useState<"profile" | "heroes">("profile");
+  const [completeView, setCompleteView] = useState<"profile" | "heroes" | "battle">("profile");
   const [heroCatalog, setHeroCatalog] = useState<HeroCatalogEntry[]>([]);
   const [ownedHeroes, setOwnedHeroes] = useState<OwnedHero[]>([]);
   const [heroNationFilter, setHeroNationFilter] = useState<"ALL" | NationCode>("ALL");
@@ -53,6 +62,8 @@ export default function App() {
   const [heroSearch, setHeroSearch] = useState("");
   const [selectedHeroId, setSelectedHeroId] = useState<string | null>(null);
   const [heroesLoading, setHeroesLoading] = useState(false);
+  const [battle, setBattle] = useState<BattleState | null>(null);
+  const [battleBusy, setBattleBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -192,6 +203,41 @@ export default function App() {
     }
   }
 
+  async function startBattle() {
+    setError("");
+    setBattleBusy(true);
+    try {
+      const data = await apiRequest<{ battle: BattleState }>("/api/battles/start", {
+        method: "POST",
+        body: JSON.stringify({ serverCode: server }),
+      });
+      setBattle(data.battle);
+      setCompleteView("battle");
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Không thể bắt đầu trận chiến.");
+    } finally {
+      setBattleBusy(false);
+    }
+  }
+
+  async function attackBattle() {
+    if (!battle || battle.status !== "ACTIVE") return;
+    setError("");
+    setBattleBusy(true);
+    try {
+      const data = await apiRequest<{ battle: BattleState }>(`/api/battles/${battle.battleId}/attack`, { method: "POST" });
+      setBattle(data.battle);
+      if (data.battle.status !== "ACTIVE") {
+        const detail = await apiRequest<{ character: CharacterDetail }>(`/api/characters/profile?serverCode=${encodeURIComponent(server)}`);
+        setProfile(detail.character);
+      }
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Không thể thực hiện lượt đánh.");
+    } finally {
+      setBattleBusy(false);
+    }
+  }
+
   async function resetDemo() {
     try { await apiRequest("/api/auth/logout", { method: "POST" }); } catch { /* local sign-out still proceeds */ }
     setStep("account"); setNation(null); setCharacterName(""); setEmail(""); setPassword(""); setAccountEmail(""); setProfile(null); setRenameName(""); setCompleteView("profile"); setHeroCatalog([]); setOwnedHeroes([]); setHeroNationFilter("ALL"); setHeroRarityFilter("ALL"); setHeroSearch(""); setSelectedHeroId(null); setError("");
@@ -296,6 +342,7 @@ export default function App() {
             {error && <p className="inline-error">{error}</p>}
           </div>
           <p className="complete-note">Quốc gia đã được khóa và không thể thay đổi. Mỗi tài khoản chỉ có một nhân vật trên mỗi server; người chơi vẫn có thể tạo nhân vật độc lập ở server khác.</p>
+          <button className="primary-button battle-entry-button" onClick={startBattle} disabled={battleBusy}>{battleBusy ? "ĐANG CHUẨN BỊ..." : "VÀO CHIẾN TRƯỜNG · PvE"} <span>⚔</span></button>
           <button className="primary-button" onClick={openHeroGallery} disabled={heroesLoading}>{heroesLoading ? "ĐANG TẢI DANH TƯỚNG..." : "KHÁM PHÁ DANH TƯỚNG"} <span>↗</span></button>
           <button className="text-button" onClick={resetDemo}>ĐĂNG XUẤT <span>↻</span></button>
         </div>}
@@ -330,6 +377,38 @@ export default function App() {
             </aside>; })()}
           </div>}
           {heroCatalog.length > 0 && heroCatalog.filter((hero) => (heroNationFilter === "ALL" || hero.nation === heroNationFilter) && (heroRarityFilter === "ALL" || hero.rarity === heroRarityFilter) && `${hero.name} ${hero.title}`.toLocaleLowerCase().includes(heroSearch.trim().toLocaleLowerCase())).length === 0 && <p className="hero-no-results">Không tìm thấy danh tướng phù hợp với bộ lọc.</p>}
+          {error && <p className="inline-error">{error}</p>}
+        </div>}
+
+        {step === "complete" && completeView === "battle" && battle && <div className="step-content battle-screen">
+          <div className="hero-gallery-heading">
+            <div><span className="section-kicker">ẢI ĐẦU · NGOẠI Ô HOA LINH</span><h3>Chiến Trường PvE</h3><p>Trận đánh theo lượt thử nghiệm · Kết quả được máy chủ xử lý.</p></div>
+            <button className="text-button" onClick={() => setCompleteView("profile")}>← Trở về hồ sơ</button>
+          </div>
+          <div className="battle-arena">
+            <div className="battle-unit player-unit">
+              <span className="battle-unit-seal">{battle.hero.name?.slice(0, 1) ?? "將"}</span>
+              <span className="section-kicker">DANH TƯỚNG</span><h4>{battle.hero.name ?? "Tướng tiên phong"}</h4>
+              <p>{battle.hero.title ?? "Tướng lĩnh"}</p>
+              <div className="battle-hp"><span style={{ width: `${Math.max(0, battle.hero.hp / battle.hero.maxHp * 100)}%` }} /></div>
+              <small>SINH LỰC · {battle.hero.hp.toLocaleString("vi-VN")} / {battle.hero.maxHp.toLocaleString("vi-VN")}</small>
+            </div>
+            <div className="battle-versus">VS</div>
+            <div className="battle-unit enemy-unit">
+              <span className="battle-unit-seal">賊</span>
+              <span className="section-kicker">ĐỊCH QUÂN</span><h4>{battle.enemy.name}</h4>
+              <p>Sơn tặc · Tiền quân</p>
+              <div className="battle-hp enemy-hp"><span style={{ width: `${Math.max(0, battle.enemy.hp / battle.enemy.maxHp * 100)}%` }} /></div>
+              <small>SINH LỰC · {battle.enemy.hp.toLocaleString("vi-VN")} / {battle.enemy.maxHp.toLocaleString("vi-VN")}</small>
+            </div>
+          </div>
+          <div className="battle-status-line"><span>LƯỢT {battle.turn}</span><span>{battle.status === "ACTIVE" ? "GIAO CHIẾN" : battle.status === "VICTORY" ? "CHIẾN THẮNG" : "THẤT BẠI"}</span></div>
+          <div className="battle-log"><span className="section-kicker">DIỄN BIẾN CHIẾN TRƯỜNG</span><p>{battle.lastLog}</p></div>
+          {battle.status === "ACTIVE" ? <button className="primary-button battle-action" disabled={battleBusy} onClick={attackBattle}>{battleBusy ? "ĐANG TÍNH TOÁN..." : "TẤN CÔNG"} <span>⚔</span></button> : <div className="battle-result">
+            <h4>{battle.status === "VICTORY" ? "Đại thắng!" : "Tướng quân tạm lui binh"}</h4>
+            <p>{battle.status === "VICTORY" ? `Nhận ${battle.rewardExp} EXP cho nhân vật.` : "Hãy chuẩn bị đội hình và thử lại khi sẵn sàng."}</p>
+            <button className="primary-button" onClick={startBattle} disabled={battleBusy}>KHIÊU CHIẾN LẠI <span>↻</span></button>
+          </div>}
           {error && <p className="inline-error">{error}</p>}
         </div>}
       </section>

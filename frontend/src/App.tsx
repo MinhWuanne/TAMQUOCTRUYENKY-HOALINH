@@ -39,7 +39,7 @@ type AutoBattleReplayState = {
 };
 type AutoBattleLog = {
   sequence: number; cycle: number; side: "A" | "B"; slot: number; actor: string;
-  action: "NORMAL" | "SKILL" | "SKIP" | "DEFEAT" | "REVIVE"; target: string | null; damage: number; healing: number;
+  action: "NORMAL" | "SKILL" | "SKIP" | "DEFEAT" | "REVIVE"; target: string | null; targetSlots?: number[]; damage: number; healing: number;
   rageAfter: number | null; message: string; state: AutoBattleReplayState;
 };
 type AutoBattleResult = {

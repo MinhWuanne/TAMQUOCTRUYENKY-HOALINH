@@ -244,7 +244,7 @@ export function simulateBattle(input: BattleSimulationInput): BattleSimulationRe
     const aliveB = livingCount(sideB);
     if (aliveA === 0 || aliveB === 0) {
       const winner = aliveA > 0 ? "A" : aliveB > 0 ? "B" : null;
-      return { status: winner ? "VICTORY" : "DRAW", winner, firstSide, effectivePowerA, effectivePowerB, cycles, sideA, sideB, log };
+      return { status: winner === "A" ? "VICTORY" : winner === "B" ? "DEFEAT" : "DRAW", winner, firstSide, effectivePowerA, effectivePowerB, cycles, sideA, sideB, log };
     }
   }
 

@@ -300,6 +300,14 @@ export default function App() {
     }
   }
 
+  async function refreshBattleArmies() {
+    const formation = await apiRequest<ArmyFormationResponse>(`/api/formation/armies?serverCode=${encodeURIComponent(server)}`);
+    setArmies(formation.armies);
+    setCharacterLevelForArmies(formation.characterLevel);
+    setFormationRoster(formation.roster);
+    setSelectedArmyNo((current) => formation.armies.some((army) => army.teamNo === current) ? current : 1);
+  }
+
   async function openWorldMap() {
     setError("");
     setBattleBusy(true);
@@ -474,7 +482,7 @@ export default function App() {
     setBattleBusy(true);
     try {
       const data = await apiRequest<{ stages: CampaignStage[] }>(`/api/campaign/stages?serverCode=${encodeURIComponent(server)}`);
-      setCampaignStages(data.stages);
+      await refreshBattleArmies();\n      setCampaignStages(data.stages);
       const firstAvailable = data.stages.find((stage) => stage.unlocked && !stage.cleared) ?? data.stages.find((stage) => stage.unlocked);
       if (firstAvailable) setSelectedStageCode(firstAvailable.code);
       setCompleteView("campaign");
@@ -530,7 +538,7 @@ export default function App() {
     setBattleBusy(true);
     try {
       const data = await apiRequest<{ opponents: PvPOpponent[] }>(`/api/army-battles/opponents?serverCode=${encodeURIComponent(server)}`);
-      setPvpOpponents(data.opponents);
+      await refreshBattleArmies();\n      setPvpOpponents(data.opponents);
       setCompleteView("pvp");
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Không thể tải danh sách đối thủ.");

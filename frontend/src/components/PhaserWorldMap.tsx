@@ -137,16 +137,59 @@ export default function PhaserWorldMap({ territories, selectedCode }: Props) {
         this.add.text(1132, 20, "北", { fontFamily: "serif", fontSize: "18px", color: "#e2d2ad" }).setOrigin(0.5).setDepth(2);
         this.add.text(1132, 145, "南", { fontFamily: "serif", fontSize: "12px", color: "#c6b58f" }).setOrigin(0.5).setDepth(2);
 
-        // Server-provided territory coordinates become the map's city beacons.
+        // Settlements are drawn as miniature isometric walled cities, not just map pins.
         for (const territory of territories) {
           const x = Phaser.Math.Clamp(territory.mapX, 0, 100) / 100 * w;
           const y = Phaser.Math.Clamp(territory.mapY, 0, 100) / 100 * h;
           const color = NATION_COLORS[territory.ownerNation ?? "NEUTRAL"];
           const selected = territory.code === selectedCode;
-          g.fillStyle(0x0b1713, 0.38); g.fillEllipse(x, y+9, selected ? 54 : 40, 15);
-          g.fillStyle(color, selected ? 0.3 : 0.18); g.fillCircle(x, y, selected ? 27 : 20);
-          g.lineStyle(selected ? 3 : 2, color, selected ? 0.95 : 0.62); g.strokeCircle(x, y, selected ? 18 : 13);
-          g.fillStyle(color, 0.95); g.fillCircle(x, y, selected ? 5 : 3.5);
+          const scale = selected ? 1.16 : 0.92;
+          g.fillStyle(0x07100d, 0.42); g.fillEllipse(x, y + 17 * scale, 70 * scale, 22 * scale);
+          if (selected) {
+            g.lineStyle(2, color, 0.72); g.strokeCircle(x, y, 34);
+            g.lineStyle(1, 0xe8d4a6, 0.35); g.strokeCircle(x, y, 43);
+            const pulse = this.add.circle(x, y, 27, color, 0.12).setDepth(2);
+            this.tweens.add({ targets: pulse, alpha: 0, scale: 1.65, duration: 1800, repeat: -1, ease: "Sine.out" });
+          }
+          // Outer wall and the four-dimensional diamond footprint.
+          this.polygon(g, [x-28*scale,y-3*scale,x,y-20*scale,x+29*scale,y-3*scale,x,y+15*scale], 0x17231d, 0.96);
+          this.polygon(g, [x-24*scale,y-4*scale,x,y-18*scale,x+24*scale,y-4*scale,x,y+10*scale], 0x8b8267, 0.96);
+          this.polygon(g, [x-20*scale,y-4*scale,x,y-15*scale,x+20*scale,y-4*scale,x,y+7*scale], 0x5d6c50, 1);
+          // Three-dimensional gate towers with light-facing stone edges.
+          const tower = (tx: number, ty: number, size: number) => {
+            this.polygon(g, [tx-size,ty,tx,ty-size*0.58,tx+size,ty,tx+size,ty+size*1.15,tx,ty+size*1.65,tx-size,ty+size*1.15], 0x5c6253, 1);
+            this.polygon(g, [tx-size,ty,tx,ty-size*0.58,tx,ty+size*1.65,tx-size,ty+size*1.15], 0xa49a7c, 0.96);
+            this.polygon(g, [tx-size*1.35,ty,tx,ty-size*0.9,tx+size*1.35,ty], 0x28352d, 1);
+            g.fillStyle(0x18231d, 1); g.fillRect(tx-size*0.25,ty+size*0.5,size*0.5,size*0.65);
+          };
+          tower(x-13*scale,y-9*scale,6*scale);
+          tower(x+13*scale,y-9*scale,6*scale);
+          tower(x,y-22*scale,7*scale);
+          // Nation banner on the citadel mast.
+          g.lineStyle(1.5, 0x332e24, 1); g.beginPath(); g.moveTo(x,y-31*scale); g.lineTo(x,y-48*scale); g.strokePath();
+          this.polygon(g, [x+1,y-48*scale,x+14*scale,y-44*scale,x+1,y-39*scale], color, 0.98);
+          g.lineStyle(1, 0xe7d6ae, 0.55); g.beginPath(); g.moveTo(x+2,y-47*scale); g.lineTo(x+11,y-44*scale); g.strokePath();
+          // Selected beacon remains bright enough to find among terrain details.
+          g.fillStyle(color, selected ? 0.42 : 0.18); g.fillCircle(x, y-5*scale, selected ? 31 : 22);
+          g.fillStyle(0xf0d8a4, selected ? 0.95 : 0.55); g.fillCircle(x, y-5*scale, selected ? 3.5 : 2);
+        }
+
+        // Small moving supply caravans animate along the ancient trade roads.
+        const caravan = this.add.container(0, 0).setDepth(4);
+        const cart = this.add.graphics();
+        cart.fillStyle(0x211f19, 0.9); cart.fillCircle(0, 0, 4); cart.fillStyle(0xc9a96e, 1); cart.fillCircle(0, -5, 2);
+        cart.lineStyle(1.5, 0xe1c68e, 0.9); cart.beginPath(); cart.moveTo(-5, 1); cart.lineTo(5, 1); cart.strokePath();
+        caravan.add(cart);
+        const route = [{x:65,y:180},{x:220,y:235},{x:390,y:215},{x:535,y:290},{x:700,y:270},{x:865,y:345},{x:1080,y:290}];
+        const routeCurve = new Phaser.Curves.Spline(route);
+        const routeFollower = { t: 0 };
+        this.tweens.add({ targets: routeFollower, t: 1, duration: 26000, repeat: -1, onUpdate: () => { const point = routeCurve.getPoint(routeFollower.t); caravan.setPosition(point.x, point.y-5); } });
+
+        // River highlights drift slowly to make the water feel alive.
+        for ((let i = 0; i < 8; i += 1)) {
+          const t = i / 8;
+          const shimmer = this.add.ellipse(90 + t * 1010, 310 + Math.sin(t * Math.PI * 2.2) * 92, 24, 2, 0xb7d0c1, 0.24).setDepth(2);
+          this.tweens.add({ targets: shimmer, alpha: 0.03, x: shimmer.x + 50, duration: 5000 + i * 370, repeat: -1, yoyo: true, ease: "Sine.inOut" });
         }
 
         // Slow atmospheric glints; restrained to keep territory labels readable.

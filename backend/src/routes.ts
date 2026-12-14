@@ -107,10 +107,13 @@ apiRouter.post("/characters", requireAuth, async (req, res) => {
     );
 
     // Phase 4.1: grant one nation-aligned starter general to new characters.
-    const [starterHeroes] = await connection.execute<(RowDataPacket & { id: string })[]>(
-      "SELECT id FROM game_heroes WHERE code = ? AND is_active = 1 LIMIT 1",
-      [nation === "WEI" ? "STARTER_XIAHOU_DUN" : nation === "SHU" ? "STARTER_ZHAO_YUN" : "STARTER_ZHOU_YU"],
-    );
+    const starterHeroCode = nation === "WEI" ? "STARTER_XIAHOU_DUN" : nation === "SHU" ? "STARTER_ZHAO_YUN" : nation === "WU" ? "STARTER_ZHOU_YU" : null;
+    const [starterHeroes] = starterHeroCode
+      ? await connection.execute<(RowDataPacket & { id: string })[]>(
+          "SELECT id FROM game_heroes WHERE code = ? AND is_active = 1 LIMIT 1",
+          [starterHeroCode],
+        )
+      : [[] as (RowDataPacket & { id: string })[], [] as unknown as import("mysql2").ResultSetHeader];
     if (starterHeroes[0]) {
       await connection.execute(
         "INSERT INTO character_heroes (id, character_id, hero_id, level, experience, stars, acquired_source) VALUES (?, ?, ?, 1, 0, 1, 'STARTER')",

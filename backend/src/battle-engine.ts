@@ -248,8 +248,6 @@ export function simulateBattle(input: BattleSimulationInput): BattleSimulationRe
     }
   }
 
-  const aliveA = livingCount(sideA);
-  const aliveB = livingCount(sideB);
-  const winner = aliveA === aliveB ? null : aliveA > aliveB ? "A" : "B";
-  return { status: winner ? "VICTORY" : "DRAW", winner, firstSide, effectivePowerA, effectivePowerB, cycles, sideA, sideB, log };
+  // Safety cap: never award a win while any opposing unit is still alive.
+  return { status: "DRAW", winner: null, firstSide, effectivePowerA, effectivePowerB, cycles, sideA, sideB, log };
 }

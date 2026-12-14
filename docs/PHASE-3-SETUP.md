@@ -199,3 +199,15 @@ Authenticated API:
 - `POST /api/quests/:questCode/claim` with `{ "serverCode":"hoa-linh-01" }` claims an eligible reward once.
 
 Verification: complete each milestone action, refresh the quest board and confirm progress persists; claim a completed quest and verify the reward is added; attempt to claim it again and confirm the server rejects the duplicate. Apply migration 010 once only.
+
+
+## Phase 6.1 – World map and territory ownership foundation
+
+Apply `backend/migrations/011_world_territory_foundation.sql` once after migration 010. It creates the shared territory catalog and per-server ownership state, then seeds six initial territories for every existing server. The three national capitals begin under their corresponding nation; Hứa Xương, Trường An and Lạc Dương begin neutral. Existing territory ownership is not overwritten by a rerun of the seed insert.
+
+Authenticated API:
+- `GET /api/world/territories?serverCode=hoa-linh-01` returns the authenticated character's nation, territory map positions, current owners, garrison prototype stats and nation control totals.
+
+The profile now exposes **BẢN ĐỒ THIÊN HẠ**. The map is server-specific; each server has independent ownership state. Ownership is persistent and has no daily reset. This subphase is the read/map foundation only; live siege, capture contribution, defense and cooldown rules are added in Phase 6.2.
+
+Verification: apply migration 011 once, open the world map, verify six territory markers, three nation capitals and three neutral cities. Create/select a character on another server and confirm its territory state is independent. Apply migration 011 once only.

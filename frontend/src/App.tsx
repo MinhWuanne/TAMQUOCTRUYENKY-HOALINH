@@ -18,6 +18,7 @@ type NationOffice = { code:string; name:string; description:string; rankOrder:nu
 type NationOfficeData = { nation:NationCode; offices:NationOffice[] };
 type WorldTerritory = { code:string; name:string; regionName:string; description:string; mapX:number; mapY:number; ownerNation:NationCode|null; garrisonHp:number; garrisonAttack:number; garrisonDefense:number; captureThreshold:number; influenceReward:number; attackCooldownSeconds:number; playerCooldownSeconds:number; influenceByNation:{WEI:number;SHU:number;WU:number;QUN:number} };
 type QuestEntry = { code: string; title: string; description: string; target: number; progress: number; rewardExp: number; rewardStones: number; claimed: boolean; completed: boolean };
+type NotificationEntry = { id: string; type: string; title: string; message: string; payload: { battleId?: string } | null; readAt: string | null; createdAt: string };
 type EquipmentEntry = { code: string; name: string; slot_code: "WEAPON" | "ARMOR" | "ACCESSORY"; description: string; hp_bonus: number; attack_bonus: number; defense_bonus: number; instance_id: string | null; enhancement_level: number | null; equipped_slot: string | null };
 type FormationHero = { instanceId: string; name: string; title: string; level: number; stars: number };
 type FormationSlot = { slot: number; hero: FormationHero | null; active?: boolean };
@@ -121,7 +122,7 @@ export default function App() {
   const [accountEmail, setAccountEmail] = useState("");
   const [profile, setProfile] = useState<CharacterDetail | null>(null);
   const [renameName, setRenameName] = useState("");
-  const [completeView, setCompleteView] = useState<"profile" | "heroes" | "battle" | "campaign" | "formation" | "equipment" | "quests" | "world" | "pvp" | "history" | "inventory">("profile");
+  const [completeView, setCompleteView] = useState<"profile" | "heroes" | "battle" | "campaign" | "formation" | "equipment" | "quests" | "world" | "pvp" | "history" | "inventory" | "notifications">("profile");
   const [heroCatalog, setHeroCatalog] = useState<HeroCatalogEntry[]>([]);
   const [ownedHeroes, setOwnedHeroes] = useState<OwnedHero[]>([]);
   const [heroNationFilter, setHeroNationFilter] = useState<"ALL" | NationCode>("ALL");
@@ -141,6 +142,8 @@ export default function App() {
   const [equipmentEntries, setEquipmentEntries] = useState<EquipmentEntry[]>([]);
   const [smithingStones, setSmithingStones] = useState(0);
   const [questEntries, setQuestEntries] = useState<QuestEntry[]>([]);
+  const [notifications, setNotifications] = useState<NotificationEntry[]>([]);
+  const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
   const [worldTerritories, setWorldTerritories] = useState<WorldTerritory[]>([]);
   const [worldControlCounts, setWorldControlCounts] = useState({WEI:0,SHU:0,WU:0,QUN:0,NEUTRAL:0});
   const [selectedTerritoryCode, setSelectedTerritoryCode] = useState("");

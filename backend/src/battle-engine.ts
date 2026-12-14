@@ -276,5 +276,5 @@ export function simulateBattle(input: BattleSimulationInput): BattleSimulationRe
   }
 
   // Safety cap: never award a win while any opposing unit is still alive.
-  return { status: "DRAW", winner: null, firstSide, effectivePowerA, effectivePowerB, cycles, sideA, sideB, log };
+  return { status: "DRAW", winner: null, firstSide, effectivePowerA, effectivePowerB, cycles, initialState, sideA, sideB, log };
 }

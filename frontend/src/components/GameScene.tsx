@@ -22,20 +22,20 @@ export default function GameScene({ compact = false }: GameSceneProps) {
         <ellipse cx="720" cy="436" rx="770" ry="64" fill="#171c1b" opacity=".35" filter="url(#scene-shadow)"/>
         <path d="M0 365L1440 345V500H0Z" fill="url(#scene-ground)"/>
         <path d="M0 395L1440 372V500H0Z" fill="#77705a" opacity=".42"/>
-        <!-- distant watchtowers -->
+        {/* distant watchtowers */}
         <g opacity=".78">
           <path d="M165 285V175H250V285Z" fill="#6f695c"/><path d="M148 178L205 130 267 178Z" fill="url(#scene-roof)"/><path d="M140 176H274L260 188H153Z" fill="#282e2c"/>
           <path d="M1180 286V166H1270V286Z" fill="#6e685b"/><path d="M1160 168L1225 116 1290 168Z" fill="url(#scene-roof)"/><path d="M1154 166H1298L1282 180H1168Z" fill="#282e2c"/>
         </g>
-        <!-- fortress wall -->
+        {/* fortress wall */}
         <path d="M0 280L1440 260V404L0 430Z" fill="url(#scene-wall)"/>
         <path d="M0 280L1440 260V288L0 309Z" fill="#c2b298"/>
         <path d="M0 280L1440 260V404L0 430Z" fill="url(#scene-stone)" opacity=".72"/>
         <path d="M0 309L1440 288" stroke="#e0cfb1" strokeOpacity=".38" strokeWidth="5"/>
         <g fill="#343b39" opacity=".72">
-          {Array.from({length:19},(_,i)=><rect key={i} x={35+i*78} y={333-i*.7} width="35" height="55" rx="2"/>)}
+          {Array.from({ length: 19 }, (_, i) => (<rect key={i} x={35 + i * 78} y={333 - i * 0.7} width="35" height="55" rx="2" />))}
         </g>
-        <!-- gatehouse -->
+        {/* gatehouse */}
         <g>
           <path d="M555 315V180H890V315Z" fill="#77705f"/>
           <path d="M575 315V198H870V315Z" fill="#9b8a70"/>
@@ -50,7 +50,7 @@ export default function GameScene({ compact = false }: GameSceneProps) {
           <rect x="698" y="226" width="44" height="88" fill="#7b332b"/>
           <path d="M698 245H742M698 268H742M698 291H742" stroke="#d0b17b" strokeWidth="3" opacity=".7"/>
         </g>
-        <!-- banners -->
+        {/* banners */}
         <g>
           <path d="M470 108V302M970 112V298" stroke="#403b32" strokeWidth="7"/>
           <path d="M473 118L555 133 543 238 473 221Z" fill="url(#scene-banner)"/>
@@ -58,13 +58,13 @@ export default function GameScene({ compact = false }: GameSceneProps) {
           <path d="M487 148L532 157M486 166L527 175M486 184L523 193" stroke="#d5bb8a" strokeWidth="3" opacity=".7"/>
           <path d="M988 152L1033 161M987 170L1028 179M986 188L1024 197" stroke="#d5bb8a" strokeWidth="3" opacity=".7"/>
         </g>
-        <!-- foreground road and scattered grass -->
+        {/* foreground road and scattered grass */}
         <path d="M540 500L660 325H780L925 500Z" fill="#a08c6d" opacity=".75"/>
         <path d="M625 500L700 330M820 500L750 330" stroke="#d2bd96" strokeOpacity=".22" strokeWidth="5"/>
         <g stroke="#343d32" strokeWidth="3" fill="none" opacity=".8">
           <path d="M75 444l-8-30m8 30 8-22m-8 22-19-17M1290 430l-7-27m7 27 12-24m-12 24-17-14M1360 449l-4-31m4 31 12-21m-12 21-18-15"/>
         </g>
-        <!-- tiny guards for scale -->
+        {/* tiny guards for scale */}
         <g fill="#242a29" opacity=".88">
           <g transform="translate(385 350)"><circle cx="0" cy="-20" r="9"/><path d="M-10-10L10-10 14 32H-14Z"/><path d="M-12-5L-27 20M12-5L27 18" stroke="#242a29" strokeWidth="6"/><path d="M-2-30L0-52 3-30Z"/></g>
           <g transform="translate(1050 345)"><circle cx="0" cy="-20" r="9"/><path d="M-10-10L10-10 14 32H-14Z"/><path d="M-12-5L-27 20M12-5L27 18" stroke="#242a29" strokeWidth="6"/><path d="M-2-30L0-52 3-30Z"/></g>

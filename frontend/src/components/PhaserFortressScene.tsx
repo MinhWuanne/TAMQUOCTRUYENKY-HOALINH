@@ -11,8 +11,6 @@ export default function PhaserFortressScene({ compact = false }: Props) {
     if (!host) return;
 
     class FortressScene extends Phaser.Scene {
-      private ambient: Phaser.GameObjects.Graphics[] = [];
-
       constructor() {
         super("fortress-2.5d");
       }
@@ -178,7 +176,6 @@ export default function PhaserFortressScene({ compact = false }: Props) {
         for (let i = 0; i < 18; i += 1) {
           const mote = this.add.circle(Phaser.Math.Between(0, 1440), Phaser.Math.Between(250, 480), Phaser.Math.FloatBetween(1, 2), 0xe1c58e, 0.28).setDepth(6);
           this.tweens.add({ targets: mote, y: mote.y - Phaser.Math.Between(12, 34), alpha: 0, duration: Phaser.Math.Between(2600, 5200), repeat: -1, yoyo: true, delay: Phaser.Math.Between(0, 2500) });
-          this.ambient.push(g);
         }
       }
     }

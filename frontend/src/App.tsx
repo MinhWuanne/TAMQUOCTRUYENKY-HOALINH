@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ApiHealth, HeroCatalogEntry, NationCode, OwnedHero } from "@tamquoc/shared";
+import GameScene from "./components/GameScene";
 
 type Step = "account" | "server" | "nation" | "character" | "complete";
 type Nation = { code: NationCode; name: string; title: string; motto: string; description: string; emblem: string; tone: string };
@@ -595,7 +596,7 @@ export default function App() {
   }
 
   return (
-    <main className="game-shell">
+    <main className={`game-shell ${step === "complete" ? "game-shell-live" : ""}`}>
       <div className="ambient ambient-one" /><div className="ambient ambient-two" />
       <header className="site-header">
         <a className="wordmark" href="#" onClick={(event) => { event.preventDefault(); resetDemo(); }}>
@@ -603,6 +604,29 @@ export default function App() {
         </a>
         <div className="header-right"><span className="realm-label">THIÊN HẠ · VẠN THẾ</span><span className="api-indicator"><i />{apiStatus}</span></div>
       </header>
+
+      {step === "complete" && <>
+        <section className="game-hud">
+          <div className="game-hud-player"><span className="hud-avatar">{profile?.displayName?.slice(0,1) ?? "將"}</span><div><small>MINH CHỦ</small><strong>{profile?.displayName ?? characterName ?? "Minh Chủ"}</strong><span>{nations.find((item) => item.code === profile?.nation)?.name ?? selectedNation?.name ?? "Chưa rõ quốc gia"} · {profile?.serverName ?? serverName}</span></div></div>
+          <div className="game-hud-stat"><small>CẤP ĐỘ</small><strong>{profile?.level ?? 1}</strong></div>
+          <div className="game-hud-stat"><small>KINH NGHIỆM</small><strong>{(profile?.experience ?? 0).toLocaleString("vi-VN")} <i>EXP</i></strong></div>
+          <div className="game-hud-status"><i/> THẾ GIỚI ĐANG VẬN HÀNH</div>
+        </section>
+        <nav className="game-sidebar" aria-label="Điều hướng trò chơi">
+          <div className="game-sidebar-label">THIÊN HẠ</div>
+          <button className={completeView === "profile" ? "active" : ""} onClick={() => setCompleteView("profile")}><span>⌂</span> Thành trì</button>
+          <button className={completeView === "heroes" ? "active" : ""} onClick={openHeroGallery}><span>將</span> Danh tướng</button>
+          <button className={completeView === "formation" ? "active" : ""} onClick={openFormation}><span>陣</span> Đội hình</button>
+          <button className={completeView === "campaign" ? "active" : ""} onClick={openCampaign}><span>⚔</span> Chiến dịch</button>
+          <button className={completeView === "world" ? "active" : ""} onClick={openWorldMap}><span>地</span> Bản đồ thiên hạ</button>
+          <div className="game-sidebar-label secondary">QUÂN VỤ</div>
+          <button className={completeView === "equipment" ? "active" : ""} onClick={openEquipment}><span>盾</span> Trang bị</button>
+          <button className={completeView === "quests" ? "active" : ""} onClick={openQuests}><span>冊</span> Nhiệm vụ</button>
+          <button className={completeView === "pvp" ? "active" : ""} onClick={openPvp}><span>戟</span> Liên quốc</button>
+          <button className={completeView === "history" ? "active" : ""} onClick={openBattleHistory}><span>錄</span> Chiến sử</button>
+          <div className="game-sidebar-bottom"><span>HOA LINH</span><small>三國傳奇 · 2.5D</small><button onClick={resetDemo}>ĐĂNG XUẤT ↗</button></div>
+        </nav>
+      </>}
 
       <section className="intro">
         <p className="kicker">THIÊN HẠ PHÂN TRANH · ANH HÙNG XUẤT THẾ</p>
@@ -675,6 +699,7 @@ export default function App() {
 
 
         {step === "complete" && completeView === "profile" && <div className="step-content complete-state">
+          <div className="capital-scene-wrap"><GameScene/><div className="capital-scene-overlay"><span className="section-kicker">HOA LINH · THÀNH TRÌ CHÍNH</span><strong>ĐẠI NGHIỆP BẮT ĐẦU TỪ ĐÂY</strong><small>{profile?.serverName ?? serverName} · {nations.find((item) => item.code === profile?.nation)?.name ?? selectedNation?.name ?? "THIÊN HẠ"}</small></div></div>
           <div className={`complete-seal ${selectedNation?.tone ?? ""}`}>{selectedNation?.emblem}</div>
           <span className="section-kicker">HỒ SƠ MINH CHỦ</span><h3>{profile?.displayName ?? characterName ?? "Minh Chủ"}</h3><p className="complete-subtitle">Đã gia nhập <strong>{selectedNation?.name ?? "—"}</strong> · {selectedNation?.title ?? "Quốc gia đã chọn"}</p>
           <div className="summary-list">
@@ -693,15 +718,13 @@ export default function App() {
             {error && <p className="inline-error">{error}</p>}
           </div>
           <p className="complete-note">Quốc gia đã được khóa và không thể thay đổi. Mỗi tài khoản chỉ có một nhân vật trên mỗi server; người chơi vẫn có thể tạo nhân vật độc lập ở server khác.</p>
-          <button className="primary-button battle-entry-button" onClick={openCampaign} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "CHIẾN DỊCH · PvE"} <span>⚔</span></button>
-          <button className="primary-button" onClick={openFormation} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "THIẾT LẬP ĐỘI HÌNH"} <span>⚑</span></button>
-          <button className="primary-button" onClick={openEquipment} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "TRANG BỊ & CƯỜNG HÓA"} <span>✦</span></button>
-          <button className="primary-button" onClick={openQuests} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "NHIỆM VỤ & THƯỞNG"} <span>📜</span></button>
-          <button className="primary-button" onClick={openWorldMap} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "BẢN ĐỒ THIÊN HẠ"} <span>🗺</span></button>
-          <button className="primary-button" onClick={openPvp} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "ĐỐI CHIẾN NGƯỜI CHƠI · PvP"} <span>⚔</span></button>
-          <button className="primary-button" onClick={openBattleHistory} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "LỊCH SỬ CHIẾN ĐẤU"} <span>📜</span></button>
-          <button className="primary-button" onClick={openHeroGallery} disabled={heroesLoading}>{heroesLoading ? "ĐANG TẢI DANH TƯỚNG..." : "KHÁM PHÁ DANH TƯỚNG"} <span>↗</span></button>
-          <button className="text-button" onClick={resetDemo}>ĐĂNG XUẤT <span>↻</span></button>
+          <div className="profile-quick-actions">
+            <button className="primary-button battle-entry-button" onClick={openCampaign} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "TIẾN VÀO CHIẾN DỊCH"} <span>⚔</span></button>
+            <button className="primary-button" onClick={openFormation} disabled={battleBusy}>BỐ TRẬN XUẤT CHINH <span>陣</span></button>
+            <button className="primary-button" onClick={openWorldMap} disabled={battleBusy}>MỞ BẢN ĐỒ THIÊN HẠ <span>地</span></button>
+            <button className="primary-button" onClick={openHeroGallery} disabled={heroesLoading}>{heroesLoading ? "ĐANG TẢI..." : "TÀNG KINH CÁC · DANH TƯỚNG"} <span>將</span></button>
+          </div>
+          <button className="text-button profile-logout" onClick={resetDemo}>ĐĂNG XUẤT <span>↻</span></button>
         </div>}
 
         {step === "complete" && completeView === "heroes" && <div className="step-content hero-gallery">

@@ -1,4 +1,4 @@
-export type NationCode = "WEI" | "SHU" | "WU";
+export type NationCode = "WEI" | "SHU" | "WU" | "QUN";
 
 export interface ApiHealth {
   status: "ok" | "error";

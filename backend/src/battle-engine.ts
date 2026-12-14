@@ -5,7 +5,7 @@ export interface BattleSkill {
   name: string;
   powerPercent: number;
   rageCost?: number;
-  effect?: "DAMAGE" | "HEAL" | "REVIVE" | "STUN" | "RAGE_DRAIN";
+  effect?: "DAMAGE" | "HEAL" | "REVIVE" | "STUN" | "SEAL" | "SILENCE" | "RAGE_DRAIN";
   effectValue?: number;
   target?: "SELF" | "ALLY_LOWEST_HP" | "ENEMY_FRONT" | "ENEMY_ALL";
 }

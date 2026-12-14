@@ -139,3 +139,10 @@ Authenticated API:
 The profile now links to **THIẾT LẬP ĐỘI HÌNH**. This phase manages formation membership only. It deliberately does not impose front/back targeting, turn order, speed resolution, or alter the Phase 4.2 one-hero battle calculation. Those rules remain separate until the combat design is confirmed.
 
 Verification: run typecheck/build, open formation, assign the starter general to one slot, verify the other four remain empty, move the same general to another slot, clear it, and confirm a refresh preserves the saved state. Apply migration 007 once only.
+
+
+## Phase 5.1 – Hero experience and levels
+
+PvE victory now grants the stage EXP reward to both the character and the participating general. General EXP is stored in the existing `character_heroes.experience` field; no migration is required. Prototype progression uses a threshold of current level × 100 EXP and a prototype level cap of 60. The server performs the level-up loop and persists the resulting level/remaining EXP inside the locked battle transaction. Existing roster APIs already expose each general's level and EXP.
+
+These progression numbers are initial test values, not final economy or level-cap decisions. Verify by clearing a campaign stage and checking the general's level/EXP in the roster; confirm a general levels up when accumulated EXP reaches its next threshold. No database migration is required for this subphase.

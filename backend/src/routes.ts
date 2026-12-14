@@ -2,6 +2,7 @@ import { Router } from "express";
 import { randomUUID } from "node:crypto";
 import { login, logout, me, register, requireAuth } from "./auth.js";
 import { db } from "./db.js";
+import { armyBattleRouter } from "./army-battles.js";
 import type { RowDataPacket } from "mysql2";
 
 type ServerRow = RowDataPacket & {
@@ -19,6 +20,7 @@ type CharacterRow = RowDataPacket & {
 };
 
 export const apiRouter = Router();
+apiRouter.use("/army-battles", armyBattleRouter);
 
 apiRouter.post("/auth/register", register);
 apiRouter.post("/auth/login", login);

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ApiHealth, HeroCatalogEntry, NationCode, OwnedHero } from "@tamquoc/shared";
 import GameScene from "./components/GameScene";
+import BattlefieldScene from "./components/BattlefieldScene";
 import PhaserWorldMap from "./components/PhaserWorldMap";
 
 type Step = "account" | "server" | "nation" | "character" | "complete";
@@ -941,18 +942,7 @@ export default function App() {
                 <div><span className="section-kicker">KẾT QUẢ · {battle.auto.mode === "CAMPAIGN" ? "CHIẾN DỊCH" : battle.auto.mode === "SIEGE" ? "CÔNG THÀNH" : "PVP"}</span><h4>{battle.auto.status === "VICTORY" ? "Đại thắng" : battle.auto.status === "DEFEAT" ? "Thất trận" : "Bất phân thắng bại"}</h4><p>{battle.auto.name} · {battle.auto.cycles} chu kỳ hành động</p></div>
                 <div className="auto-battle-power"><span>CHIẾN LỰC ĐỘI TA</span><strong>{battle.auto.attackerPower.toLocaleString("vi-VN")}</strong><small>ĐỐI PHƯƠNG · {battle.auto.defenderPower.toLocaleString("vi-VN")}</small></div>
               </div>
-              <div className="auto-battle-boards">
-                {(["A","B"] as const).map((side) => <div className={`auto-battle-side side-${side.toLowerCase()}`} key={side}>
-                  <div className="auto-battle-side-heading"><strong>{side === "A" ? "QUÂN TA" : "ĐỐI PHƯƠNG"}</strong><small>{side === battle.auto?.firstSide ? "GIÀNH QUYỀN XUẤT THỦ" : "XUẤT THỦ SAU"}</small></div>
-                  <div className="auto-battle-grid">{(side === "A" ? [...battle.auto!.sideA.slice(3,6),...battle.auto!.sideA.slice(0,3)] : battle.auto!.sideB).map((unit,index) => <div className={`auto-battle-unit ${unit ? unit.hp > 0 ? "alive" : "fallen" : "empty"}`} key={index}>
-                    <span>VỊ TRÍ {side === "A" ? (index < 3 ? index+4 : index-2) : index+1}</span><strong>{unit?.name ?? "Trống"}</strong>
-                    {unit && <><div className="auto-battle-hp"><i style={{width:`${Math.max(0,unit.hp/unit.maxHp*100)}%`}} /></div><small>HP {unit.hp.toLocaleString("vi-VN")} / {unit.maxHp.toLocaleString("vi-VN")}</small><small>NỘ {unit.rage}/200</small></>}
-                  </div>)}</div>
-                </div>)}
-              </div>
-              <div className="auto-battle-log"><div className="section-kicker">NHẬT KÝ CHIẾN ĐẤU · {battle.auto.log.length} DIỄN BIẾN</div>
-                {battle.auto.log.map((entry) => <div className={`auto-battle-log-entry ${entry.action.toLowerCase()}`} key={entry.sequence}><span>#{entry.sequence} · VÒNG {entry.cycle} · {entry.side === "A" ? "QUÂN TA" : "ĐỊCH"} · Ô {entry.slot}</span><p>{entry.message}</p></div>)}
-              </div>
+              <BattlefieldScene result={battle.auto} />
               <div className="auto-battle-result-footer"><p>{battle.auto.powerFormula}</p><button className="primary-button" onClick={battle.auto.mode === "SIEGE" ? openWorldMap : battle.auto.mode === "CAMPAIGN" ? openCampaign : () => setCompleteView("profile")}>{battle.auto.mode === "SIEGE" ? "TRỞ LẠI BẢN ĐỒ" : battle.auto.mode === "CAMPAIGN" ? "TRỞ LẠI CHIẾN DỊCH" : "TRỞ LẠI HỒ SƠ"} <span>↻</span></button></div>
             </section>
           ) : (

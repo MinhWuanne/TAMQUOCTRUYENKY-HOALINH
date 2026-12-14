@@ -497,6 +497,21 @@ apiRouter.post("/battles/start", requireAuth, async (req, res) => {
      ORDER BY ch.level DESC, ch.stars DESC, ch.acquired_at ASC LIMIT 1`, [characterId]);
   const hero = heroes[0];
   if (!hero) { res.status(409).json({ error: "HERO_REQUIRED", message: "Nhân vật chưa có danh tướng." }); return; }
+  const [equippedGear] = await db.execute<(RowDataPacket & { hp_bonus:number; attack_bonus:number; defense_bonus:number; enhancement_level:number })[]>(
+    `SELECT ge.hp_bonus, ge.attack_bonus, ge.defense_bonus, ce.enhancement_level
+     FROM character_equipment ce INNER JOIN game_equipment ge ON ge.code=ce.equipment_code
+     WHERE ce.character_id=? AND ce.equipped_slot IS NOT NULL`,
+    [characterId],
+  );
+  const gearBonus = equippedGear.reduce((total, item) => {
+    const multiplier = 1 + item.enhancement_level * 0.1;
+    return {
+      hp: total.hp + Math.floor(item.hp_bonus * multiplier),
+      attack: total.attack + Math.floor(item.attack_bonus * multiplier),
+      defense: total.defense + Math.floor(item.defense_bonus * multiplier),
+    };
+  }, { hp: 0, attack: 0, defense: 0 });
+
   const [skills] = await db.execute<(RowDataPacket & { id: string; name: string; mana_cost: number; power_percent: number })[]>(
     "SELECT id, name, mana_cost, power_percent FROM hero_skills WHERE hero_id = ? AND skill_type = 'ACTIVE' AND unlock_level <= ? ORDER BY sort_order ASC LIMIT 1",
     [hero.hero_id, hero.hero_level],
@@ -504,9 +519,9 @@ apiRouter.post("/battles/start", requireAuth, async (req, res) => {
   const activeSkill = skills[0] ?? null;
 
   const battleId = randomUUID();
-  const playerMaxHp = Math.max(1, hero.base_hp + (hero.hero_level - 1) * 35);
-  const playerAttack = Math.max(1, hero.base_attack + (hero.hero_level - 1) * 4);
-  const playerDefense = Math.max(0, hero.base_defense + (hero.hero_level - 1) * 2);
+  const playerMaxHp = Math.max(1, hero.base_hp + (hero.hero_level - 1) * 35 + gearBonus.hp);
+  const playerAttack = Math.max(1, hero.base_attack + (hero.hero_level - 1) * 4 + gearBonus.attack);
+  const playerDefense = Math.max(0, hero.base_defense + (hero.hero_level - 1) * 2 + gearBonus.defense);
   const enemy = { code: stage.enemy_code, name: stage.enemy_name, hp: stage.enemy_hp, attack: stage.enemy_attack, defense: stage.enemy_defense };
   const openingLog = `${hero.hero_name} xuất trận đối đầu ${enemy.name}!`;
 
@@ -571,8 +586,8 @@ apiRouter.post("/battles/:battleId/attack", requireAuth, async (req, res) => {
       status = "VICTORY";
       let stageRewardRows: (RowDataPacket & { reward_exp: number })[] = [];
       if (battle.stage_code) {
-        const [rows] = await connection.execute<(RowDataPacket & { reward_exp: number })[]>(
-          "SELECT reward_exp FROM pve_campaign_stages WHERE code = ? LIMIT 1",
+        const [rows] = await connection.execute<(RowDataPacket & { reward_exp: number; reward_equipment_code: string | null })[]>(
+          "SELECT reward_exp, reward_equipment_code FROM pve_campaign_stages WHERE code = ? LIMIT 1",
           [battle.stage_code],
         );
         stageRewardRows = rows;
@@ -580,6 +595,17 @@ apiRouter.post("/battles/:battleId/attack", requireAuth, async (req, res) => {
       rewardExp = stageRewardRows[0]?.reward_exp ?? 50;
       log += " Địch đã bị đánh bại! Chiến thắng.";
       await connection.execute("UPDATE player_characters SET experience = experience + ? WHERE id = ?", [rewardExp, battle.character_id]);
+      const equipmentRewardCode = stageRewardRows[0]?.reward_equipment_code;
+      if (equipmentRewardCode) {
+        await connection.execute(
+          "INSERT IGNORE INTO character_equipment (id, character_id, equipment_code) VALUES (UUID(), ?, ?)",
+          [battle.character_id, equipmentRewardCode],
+        );
+      }
+      await connection.execute(
+        "INSERT INTO character_inventory (character_id, item_id, quantity) SELECT ?, id, 1 FROM game_items WHERE code = 'SMITHING_STONE' ON DUPLICATE KEY UPDATE quantity = quantity + 1",
+        [battle.character_id],
+      );
       heroExperience += rewardExp;
       while (heroLevel < 60 && heroExperience >= heroLevel * 100) {
         heroExperience -= heroLevel * 100;
@@ -724,4 +750,95 @@ apiRouter.post("/formation/assign", requireAuth, async (req, res) => {
   } finally {
     connection.release();
   }
+});
+
+
+apiRouter.get("/equipment", requireAuth, async (req, res) => {
+  const serverCode=typeof req.query.serverCode==="string"?req.query.serverCode:"";
+  if(!serverCode){res.status(400).json({error:"SERVER_REQUIRED",message:"Vui lòng chọn máy chủ."});return;}
+  const [characters]=await db.execute<(RowDataPacket & {id:string})[]>(
+    "SELECT c.id FROM player_characters c INNER JOIN game_servers s ON s.id=c.server_id WHERE c.account_id=? AND s.code=? LIMIT 1",
+    [req.account!.id,serverCode],
+  );
+  const characterId=characters[0]?.id;
+  if(!characterId){res.status(404).json({error:"CHARACTER_NOT_FOUND",message:"Không tìm thấy nhân vật."});return;}
+  const [items]=await db.execute<(RowDataPacket & {code:string;name:string;slot_code:string;description:string;hp_bonus:number;attack_bonus:number;defense_bonus:number;instance_id:string|null;enhancement_level:number|null;equipped_slot:string|null})[]>(
+    `SELECT ge.code,ge.name,ge.slot_code,ge.description,ge.hp_bonus,ge.attack_bonus,ge.defense_bonus,
+            ce.id AS instance_id,ce.enhancement_level,ce.equipped_slot
+     FROM game_equipment ge LEFT JOIN character_equipment ce
+       ON ce.equipment_code=ge.code AND ce.character_id=?
+     ORDER BY ge.slot_code,ge.name`,
+    [characterId],
+  );
+  const [stones]=await db.execute<(RowDataPacket & {quantity:number})[]>(
+    "SELECT ci.quantity FROM character_inventory ci INNER JOIN game_items gi ON gi.id=ci.item_id WHERE ci.character_id=? AND gi.code='SMITHING_STONE' LIMIT 1",
+    [characterId],
+  );
+  res.json({equipment:items,smithingStones:stones[0]?.quantity??0});
+});
+
+apiRouter.post("/equipment/equip", requireAuth, async (req,res) => {
+  const serverCode=typeof req.body?.serverCode==="string"?req.body.serverCode:"";
+  const equipmentId=typeof req.body?.equipmentId==="string"?req.body.equipmentId:"";
+  const equipped=req.body?.equipped!==false;
+  if(!serverCode||!equipmentId){res.status(400).json({error:"INVALID_EQUIPMENT",message:"Thiếu thông tin trang bị."});return;}
+  const connection=await db.getConnection();
+  try{
+    await connection.beginTransaction();
+    const [characters]=await connection.execute<(RowDataPacket & {id:string})[]>(
+      "SELECT c.id FROM player_characters c INNER JOIN game_servers s ON s.id=c.server_id WHERE c.account_id=? AND s.code=? LIMIT 1 FOR UPDATE",
+      [req.account!.id,serverCode],
+    );
+    const characterId=characters[0]?.id;
+    if(!characterId){await connection.rollback();res.status(404).json({error:"CHARACTER_NOT_FOUND",message:"Không tìm thấy nhân vật."});return;}
+    const [owned]=await connection.execute<(RowDataPacket & {slot_code:string})[]>(
+      "SELECT ge.slot_code FROM character_equipment ce INNER JOIN game_equipment ge ON ge.code=ce.equipment_code WHERE ce.id=? AND ce.character_id=? LIMIT 1 FOR UPDATE",
+      [equipmentId,characterId],
+    );
+    if(!owned[0]){await connection.rollback();res.status(404).json({error:"EQUIPMENT_NOT_OWNED",message:"Bạn chưa sở hữu trang bị này."});return;}
+    if(equipped){
+      await connection.execute("UPDATE character_equipment SET equipped_slot=NULL WHERE character_id=? AND equipped_slot=?",[characterId,owned[0].slot_code]);
+      await connection.execute("UPDATE character_equipment SET equipped_slot=? WHERE id=? AND character_id=?",[owned[0].slot_code,equipmentId,characterId]);
+    }else{
+      await connection.execute("UPDATE character_equipment SET equipped_slot=NULL WHERE id=? AND character_id=?",[equipmentId,characterId]);
+    }
+    await connection.commit();
+    res.json({success:true});
+  }catch(error){await connection.rollback();throw error;}
+  finally{connection.release();}
+});
+
+apiRouter.post("/equipment/enhance", requireAuth, async (req,res) => {
+  const serverCode=typeof req.body?.serverCode==="string"?req.body.serverCode:"";
+  const equipmentId=typeof req.body?.equipmentId==="string"?req.body.equipmentId:"";
+  if(!serverCode||!equipmentId){res.status(400).json({error:"INVALID_EQUIPMENT",message:"Thiếu thông tin trang bị."});return;}
+  const connection=await db.getConnection();
+  try{
+    await connection.beginTransaction();
+    const [characters]=await connection.execute<(RowDataPacket & {id:string})[]>(
+      "SELECT c.id FROM player_characters c INNER JOIN game_servers s ON s.id=c.server_id WHERE c.account_id=? AND s.code=? LIMIT 1 FOR UPDATE",
+      [req.account!.id,serverCode],
+    );
+    const characterId=characters[0]?.id;
+    if(!characterId){await connection.rollback();res.status(404).json({error:"CHARACTER_NOT_FOUND",message:"Không tìm thấy nhân vật."});return;}
+    const [owned]=await connection.execute<(RowDataPacket & {enhancement_level:number})[]>(
+      "SELECT enhancement_level FROM character_equipment WHERE id=? AND character_id=? LIMIT 1 FOR UPDATE",
+      [equipmentId,characterId],
+    );
+    if(!owned[0]){await connection.rollback();res.status(404).json({error:"EQUIPMENT_NOT_OWNED",message:"Bạn chưa sở hữu trang bị này."});return;}
+    if(owned[0].enhancement_level>=10){await connection.rollback();res.status(409).json({error:"ENHANCEMENT_MAXED",message:"Trang bị đã đạt cấp cường hóa tối đa."});return;}
+    const [stoneCatalog]=await connection.execute<(RowDataPacket & {id:string})[]>("SELECT id FROM game_items WHERE code='SMITHING_STONE' LIMIT 1");
+    const stoneId=stoneCatalog[0]?.id;
+    if(!stoneId){await connection.rollback();res.status(500).json({error:"MATERIAL_MISSING",message:"Chưa cấu hình nguyên liệu cường hóa."});return;}
+    const [stoneRows]=await connection.execute<(RowDataPacket & {quantity:number})[]>(
+      "SELECT quantity FROM character_inventory WHERE character_id=? AND item_id=? FOR UPDATE",
+      [characterId,stoneId],
+    );
+    if((stoneRows[0]?.quantity??0)<1){await connection.rollback();res.status(409).json({error:"MATERIAL_REQUIRED",message:"Không đủ Đá Rèn để cường hóa."});return;}
+    await connection.execute("UPDATE character_inventory SET quantity=quantity-1 WHERE character_id=? AND item_id=? AND quantity>0",[characterId,stoneId]);
+    await connection.execute("UPDATE character_equipment SET enhancement_level=enhancement_level+1 WHERE id=? AND character_id=?",[equipmentId,characterId]);
+    await connection.commit();
+    res.json({success:true,enhancementLevel:owned[0].enhancement_level+1});
+  }catch(error){await connection.rollback();throw error;}
+  finally{connection.release();}
 });

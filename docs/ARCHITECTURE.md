@@ -94,3 +94,10 @@ The authenticated character profile links to a read-only Hero Gallery. The front
 - Normal attacks and enemy counterattacks build mana; skill use consumes mana.
 - The battle API validates resources and calculates damage server-side under the battle-session row lock.
 - Current costs, mana gain, and skill power are prototype tuning values, not final combat design.
+
+
+## Equipment progression (Phase 5.2)
+- `game_equipment` stores equipment definitions and base stat bonuses; `character_equipment` stores character-owned copies, enhancement levels and one equipped item per slot.
+- Campaign stage first-clear rewards grant the stage's unique gear; each PvE victory grants one smithing stone.
+- Equip/enhance APIs scope ownership to the authenticated character. Enhancement consumes inventory material under a transaction and is capped at +10.
+- Battle start snapshots aggregate equipped gear bonuses into battle stats; active sessions are not changed by later equipment updates.

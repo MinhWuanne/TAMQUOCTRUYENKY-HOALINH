@@ -50,6 +50,25 @@ export default function PhaserFortressScene({ compact = false }: Props) {
         this.polygon(g, [610, 500, 690, 330, 760, 330, 920, 500], 0x9a886b, 0.8);
         this.polygon(g, [660, 500, 710, 337, 742, 337, 855, 500], 0xb6a17c, 0.36);
 
+        // A shallow moat and stone causeway create a stronger foreground depth plane.
+        this.polygon(g, [0, 432, 230, 420, 420, 442, 610, 428, 820, 443, 1040, 421, 1440, 438, 1440, 500, 0, 500], 0x253f40, 0.92);
+        this.polygon(g, [0, 448, 230, 437, 420, 459, 610, 445, 820, 460, 1040, 438, 1440, 455, 1440, 500, 0, 500], 0x456c68, 0.64);
+        g.lineStyle(2, 0xa9c2a7, 0.28);
+        for (let i = 0; i < 9; i += 1) {
+          const x = 30 + i * 166;
+          g.beginPath(); g.moveTo(x, 463 + (i % 2) * 8); g.lineTo(x + 72, 458 + (i % 2) * 8); g.strokePath();
+        }
+        // Raised bridge aligns with the gate opening; individual stone slabs catch the light.
+        this.polygon(g, [630, 500, 674, 390, 766, 390, 820, 500], 0x514d40, 1);
+        this.polygon(g, [650, 500, 688, 397, 752, 397, 800, 500], 0x9a896a, 1);
+        this.polygon(g, [665, 500, 700, 400, 740, 400, 785, 500], 0xb5a17d, 0.55);
+        g.lineStyle(2, 0x3a3a30, 0.62);
+        for (let i = 0; i < 5; i += 1) {
+          const y = 420 + i * 17;
+          const inset = i * 7;
+          g.beginPath(); g.moveTo(688 - inset, y); g.lineTo(752 + inset, y); g.strokePath();
+        }
+
         // Soft cast shadows establish depth between foreground and walls.
         g.fillStyle(0x101512, 0.3);
         g.fillEllipse(720, 420, 1320, 115);
@@ -104,6 +123,26 @@ export default function PhaserFortressScene({ compact = false }: Props) {
         };
         workshop(155, 245, 190);
         workshop(1060, 250, 190);
+
+        // Roof tile courses, timber beams, doors and lanterns make compounds legible.
+        const roofDetail = (x: number, y: number, width: number) => {
+          for (let row = 0; row < 4; row += 1) {
+            const inset = row * 8;
+            g.lineStyle(1, 0x9c9279, 0.32);
+            g.beginPath(); g.moveTo(x + inset, y + 15 + row * 7); g.lineTo(x + width - inset, y + 15 + row * 7); g.strokePath();
+          }
+          g.lineStyle(2, 0x171f1c, 0.8);
+          g.beginPath(); g.moveTo(x + 12, y + 47); g.lineTo(x + width - 12, y + 47); g.strokePath();
+          this.rect(g, x + width * 0.45, y + 64, width * 0.1, 48, 0x282b25);
+          this.rect(g, x + width * 0.47, y + 68, width * 0.06, 44, 0x9e8058, 0.5);
+        };
+        roofDetail(155, 245, 190);
+        roofDetail(1060, 250, 190);
+        for (const [x, y] of [[365, 300], [1070, 306], [875, 300]] as const) {
+          this.rect(g, x, y, 5, 34, 0x2c3028);
+          g.fillStyle(0xd5a85f, 0.9); g.fillCircle(x + 2, y + 9, 5);
+          g.fillStyle(0xf2d28e, 0.22); g.fillCircle(x + 2, y + 9, 11);
+        }
 
         // Banners on tall poles; cloth is gently animated by a low-amplitude tween.
         const addBanner = (x: number, y: number, mirror = false) => {

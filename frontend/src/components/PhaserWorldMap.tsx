@@ -181,12 +181,12 @@ export default function PhaserWorldMap({ territories, selectedCode }: Props) {
         cart.lineStyle(1.5, 0xe1c68e, 0.9); cart.beginPath(); cart.moveTo(-5, 1); cart.lineTo(5, 1); cart.strokePath();
         caravan.add(cart);
         const route = [{x:65,y:180},{x:220,y:235},{x:390,y:215},{x:535,y:290},{x:700,y:270},{x:865,y:345},{x:1080,y:290}];
-        const routeCurve = new Phaser.Curves.Spline(route);
+        const routeCurve = new Phaser.Curves.Spline(route.map((point) => new Phaser.Math.Vector2(point.x, point.y)));
         const routeFollower = { t: 0 };
         this.tweens.add({ targets: routeFollower, t: 1, duration: 26000, repeat: -1, onUpdate: () => { const point = routeCurve.getPoint(routeFollower.t); caravan.setPosition(point.x, point.y-5); } });
 
         // River highlights drift slowly to make the water feel alive.
-        for ((let i = 0; i < 8; i += 1)) {
+        for (let i = 0; i < 8; i += 1) {
           const t = i / 8;
           const shimmer = this.add.ellipse(90 + t * 1010, 310 + Math.sin(t * Math.PI * 2.2) * 92, 24, 2, 0xb7d0c1, 0.24).setDepth(2);
           this.tweens.add({ targets: shimmer, alpha: 0.03, x: shimmer.x + 50, duration: 5000 + i * 370, repeat: -1, yoyo: true, ease: "Sine.inOut" });

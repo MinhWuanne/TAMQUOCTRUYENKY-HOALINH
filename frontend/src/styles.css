@@ -668,3 +668,11 @@ button{cursor:pointer}
 @keyframes impact-pulse{0%{opacity:0;transform:translateX(-50%) scale(.3)}40%{opacity:1}100%{opacity:0;transform:translateX(-50%) scale(1.5)}}
 .battlefield-replay-toolbar button:disabled{opacity:.4;cursor:not-allowed}
 @media(prefers-reduced-motion:reduce){.battlefield-action-vfx span,.soldier-action-mark,.soldier-impact,.battlefield-ground:after{animation:none!important}}
+
+.battlefield-replay-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.battlefield-replay-controls button{min-width:32px;padding:7px 9px;border:1px solid #786746;background:#302b22;color:#f0dfbd;font-size:11px}
+.battlefield-replay-controls button:disabled{opacity:.35;cursor:not-allowed}
+.battlefield-replay-controls label{display:flex;align-items:center;gap:6px;color:#b9a986;font-size:8px;letter-spacing:.8px}
+.battlefield-replay-controls select{padding:6px 8px;border:1px solid #786746;background:#211f1a;color:#ead9b7;font:inherit;font-size:10px}
+.battlefield-replay-toolbar>input[type=range]{min-width:100%;accent-color:#c5a36d}
+@media(max-width:700px){.battlefield-replay-controls{gap:4px}.battlefield-replay-controls label{font-size:7px}.battlefield-replay-controls select{padding:5px}}

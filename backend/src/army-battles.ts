@@ -454,11 +454,13 @@ armyBattleRouter.get("/history", requireAuth, async (req, res) => {
   const [rows] = await db.execute<(RowDataPacket & { id: string; battle_type: string; status: string; created_at: Date | string; result_json: unknown })[]>(
     `SELECT b.id,b.battle_type,b.status,b.created_at,b.result_json
      FROM army_battle_sessions b
-     INNER JOIN player_characters c ON c.id=b.attacker_character_id
      INNER JOIN game_servers s ON s.id=b.server_id
-     WHERE c.account_id=? AND s.code=?
+     WHERE s.code=? AND (
+       b.attacker_character_id IN (SELECT id FROM player_characters WHERE account_id=?)
+       OR b.defender_character_id IN (SELECT id FROM player_characters WHERE account_id=?)
+     )
      ORDER BY b.created_at DESC LIMIT 30`,
-    [req.account!.id,serverCode],
+    [serverCode,req.account!.id,req.account!.id],
   );
   res.json({ battles: rows.map((row) => ({
     battleId: row.id, mode: row.battle_type, status: row.status,

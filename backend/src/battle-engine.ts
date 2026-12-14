@@ -7,6 +7,7 @@ export interface BattleSkill {
   rageCost?: number;
   effect?: "DAMAGE" | "HEAL" | "REVIVE" | "STUN" | "SEAL" | "SILENCE" | "RAGE_DRAIN";
   effectValue?: number;
+  durationActions?: number;
   target?: "SELF" | "ALLY_LOWEST_HP" | "ENEMY_FRONT" | "ENEMY_ALL";
 }
 
@@ -146,7 +147,7 @@ export function simulateBattle(input: BattleSimulationInput): BattleSimulationRe
             const allies = own.filter((unit): unit is BattleUnit => Boolean(unit && (effect === "REVIVE" ? unit.hp <= 0 && !unit.revived : unit.hp > 0)));
             const target = effect === "REVIVE"
               ? allies[0]
-              : [...allies].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+              : skill.target === "SELF" ? actor : [...allies].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
             if (target) {
               const amount = Math.max(1, Math.floor(target.maxHp * (skill.effectValue ?? skill.powerPercent) / 100));
               if (effect === "REVIVE") {
@@ -169,7 +170,7 @@ export function simulateBattle(input: BattleSimulationInput): BattleSimulationRe
             for (const target of targets) {
               const damage = applyDamage(actor, target, skill.powerPercent);
               totalDamage += damage;
-              if (effect === "STUN" && target.hp > 0) target.effects.push({ type: "STUN", remainingActions: Math.max(1, skill.effectValue ?? 1) });
+              if (effect === "STUN" && target.hp > 0) target.effects.push({ type: "STUN", remainingActions: Math.max(1, skill.durationActions ?? skill.effectValue ?? 1) });
               if (effect === "RAGE_DRAIN") target.rage = Math.max(0, target.rage - Math.max(1, skill.effectValue ?? 25));
             }
             log.push({ sequence, cycle, side, slot, actor: actor.name, action: "SKILL", target: targets.map((unit) => unit.name).join(", ") || undefined, damage: totalDamage, rageAfter: actor.rage, message: `${actor.name} thi triển ${skill.name}, gây tổng ${totalDamage} sát thương.` });

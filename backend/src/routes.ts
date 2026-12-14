@@ -973,3 +973,94 @@ apiRouter.get("/world/territories", requireAuth, async (req,res) => {
     captureThreshold:t.capture_threshold,
   })),controlCounts:counts});
 });
+
+
+apiRouter.post("/territories/:territoryCode/start", requireAuth, async (req,res) => {
+  const serverCode=typeof req.body?.serverCode==="string"?req.body.serverCode:"";
+  const territoryCode=typeof req.params.territoryCode==="string"?req.params.territoryCode:"";
+  if(!serverCode||!territoryCode){res.status(400).json({error:"INVALID_TERRITORY",message:"Thiếu máy chủ hoặc mã thành trì."});return;}
+  const connection=await db.getConnection();
+  try{
+    await connection.beginTransaction();
+    const [characters]=await connection.execute<(RowDataPacket & {id:string;server_id:string;nation:"WEI"|"SHU"|"WU"})[]>(
+      "SELECT c.id,c.server_id,c.nation FROM player_characters c INNER JOIN game_servers s ON s.id=c.server_id WHERE c.account_id=? AND s.code=? LIMIT 1 FOR UPDATE",
+      [req.account!.id,serverCode],
+    );
+    const character=characters[0];
+    if(!character){await connection.rollback();res.status(404).json({error:"CHARACTER_NOT_FOUND",message:"Không tìm thấy nhân vật."});return;}
+    const [territories]=await connection.execute<(RowDataPacket & {code:string;name:string;owner_nation:string|null;garrison_hp:number;garrison_attack:number;garrison_defense:number;attack_cooldown_seconds:number})[]>(
+      `SELECT t.code,t.name,st.owner_nation,t.garrison_hp,t.garrison_attack,t.garrison_defense,t.attack_cooldown_seconds
+       FROM game_territories t INNER JOIN server_territories st ON st.territory_code=t.code
+       WHERE st.server_id=? AND t.code=? AND t.is_active=1 LIMIT 1 FOR UPDATE`,
+      [character.server_id,territoryCode],
+    );
+    const territory=territories[0];
+    if(!territory){await connection.rollback();res.status(404).json({error:"TERRITORY_NOT_FOUND",message:"Không tìm thấy thành trì trên máy chủ này."});return;}
+    if(territory.owner_nation===character.nation){await connection.rollback();res.status(409).json({error:"OWN_TERRITORY",message:"Thành trì đang thuộc quốc gia của bạn."});return;}
+    const [activeBattles]=await connection.execute<(RowDataPacket & {id:string})[]>(
+      "SELECT id FROM pve_battle_sessions WHERE character_id=? AND territory_code=? AND status='ACTIVE' LIMIT 1 FOR UPDATE",
+      [character.id,territoryCode],
+    );
+    if(activeBattles[0]){await connection.rollback();res.status(409).json({error:"TERRITORY_BATTLE_ACTIVE",message:"Bạn đang có một trận công thành chưa kết thúc."});return;}
+    const [cooldowns]=await connection.execute<(RowDataPacket & {remaining_seconds:number})[]>(
+      "SELECT GREATEST(0,TIMESTAMPDIFF(SECOND,CURRENT_TIMESTAMP(3),next_attack_at)) AS remaining_seconds FROM character_territory_cooldowns WHERE character_id=? AND territory_code=? AND next_attack_at>CURRENT_TIMESTAMP(3) LIMIT 1 FOR UPDATE",
+      [character.id,territoryCode],
+    );
+    if(cooldowns[0]?.remaining_seconds>0){await connection.rollback();res.status(429).json({error:"TERRITORY_COOLDOWN",message:`Hãy chờ ${cooldowns[0].remaining_seconds} giây trước khi công thành tiếp.`});return;}
+    await connection.execute(
+      "INSERT INTO character_territory_cooldowns (character_id,territory_code,next_attack_at) VALUES (?,?,DATE_ADD(CURRENT_TIMESTAMP(3),INTERVAL ? SECOND)) ON DUPLICATE KEY UPDATE next_attack_at=DATE_ADD(CURRENT_TIMESTAMP(3),INTERVAL ? SECOND)",
+      [character.id,territoryCode,territory.attack_cooldown_seconds,territory.attack_cooldown_seconds],
+    );
+    const [heroes]=await connection.execute<(RowDataPacket & {instance_id:string;hero_id:string;hero_name:string;hero_title:string;hero_level:number;base_hp:number;base_attack:number;base_defense:number})[]>(
+      `SELECT ch.id AS instance_id,ch.hero_id,h.name AS hero_name,h.title AS hero_title,
+              ch.level AS hero_level,h.base_hp,h.base_attack,h.base_defense
+       FROM character_heroes ch INNER JOIN game_heroes h ON h.id=ch.hero_id
+       WHERE ch.character_id=? AND h.is_active=1
+       ORDER BY ch.level DESC,ch.stars DESC,ch.acquired_at ASC LIMIT 1`,
+      [character.id],
+    );
+    const hero=heroes[0];
+    if(!hero){await connection.rollback();res.status(409).json({error:"HERO_REQUIRED",message:"Nhân vật chưa có danh tướng."});return;}
+    const [gear]=await connection.execute<(RowDataPacket & {hp_bonus:number;attack_bonus:number;defense_bonus:number;enhancement_level:number})[]>(
+      `SELECT ge.hp_bonus,ge.attack_bonus,ge.defense_bonus,ce.enhancement_level
+       FROM character_equipment ce INNER JOIN game_equipment ge ON ge.code=ce.equipment_code
+       WHERE ce.character_id=? AND ce.equipped_slot IS NOT NULL`,
+      [character.id],
+    );
+    const bonuses=gear.reduce((total,item)=>{
+      const factor=1+item.enhancement_level*0.1;
+      return {hp:total.hp+Math.floor(item.hp_bonus*factor),attack:total.attack+Math.floor(item.attack_bonus*factor),defense:total.defense+Math.floor(item.defense_bonus*factor)};
+    },{hp:0,attack:0,defense:0});
+    const [skills]=await connection.execute<(RowDataPacket & {id:string;name:string;mana_cost:number;power_percent:number})[]>(
+      "SELECT id,name,mana_cost,power_percent FROM hero_skills WHERE hero_id=? AND skill_type='ACTIVE' AND unlock_level<=? ORDER BY sort_order LIMIT 1",
+      [hero.hero_id,hero.hero_level],
+    );
+    const skill=skills[0]??null;
+    const battleId=randomUUID();
+    const playerMaxHp=Math.max(1,hero.base_hp+(hero.hero_level-1)*35+bonuses.hp);
+    const playerAttack=Math.max(1,hero.base_attack+(hero.hero_level-1)*4+bonuses.attack);
+    const playerDefense=Math.max(0,hero.base_defense+(hero.hero_level-1)*2+bonuses.defense);
+    const enemyName=`Quân Thủ Thành · ${territory.name}`;
+    const openingLog=`${hero.hero_name} dẫn quân tiến đánh ${territory.name}!`;
+    await connection.execute(
+      `INSERT INTO pve_battle_sessions
+       (id,character_id,hero_instance_id,stage_code,territory_code,enemy_code,enemy_name,
+        player_hp,player_max_hp,enemy_hp,enemy_max_hp,enemy_attack,enemy_defense,player_attack,player_defense,
+        active_skill_id,active_skill_name,active_skill_mana_cost,active_skill_power_percent,
+        turn_no,status,last_log,reward_exp)
+       VALUES (?,?,?,NULL,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,'ACTIVE',?,0)`,
+      [battleId,character.id,hero.instance_id,territoryCode,`GARRISON_${territory.code}`,enemyName,
+        playerMaxHp,playerMaxHp,territory.garrison_hp,territory.garrison_hp,territory.garrison_attack,territory.garrison_defense,
+        playerAttack,playerDefense,skill?.id??null,skill?.name??null,skill?.mana_cost??100,skill?.power_percent??150,openingLog],
+    );
+    await connection.commit();
+    res.status(201).json({battle:{
+      battleId,status:"ACTIVE",turn:1,territoryCode,
+      hero:{name:hero.hero_name,title:hero.hero_title,level:hero.hero_level,hp:playerMaxHp,maxHp:playerMaxHp},
+      enemy:{name:enemyName,hp:territory.garrison_hp,maxHp:territory.garrison_hp},
+      mana:{current:0,max:100},skill:skill?{name:skill.name,cost:skill.mana_cost,powerPercent:skill.power_percent}:null,
+      lastLog:openingLog,rewardExp:0,
+    }});
+  }catch(error){await connection.rollback();throw error;}
+  finally{connection.release();}
+});

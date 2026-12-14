@@ -622,23 +622,6 @@ apiRouter.get("/campaign/stages", requireAuth, async (req, res) => {
 apiRouter.get("/formation", requireAuth, async (req, res) => {
   const serverCode = typeof req.query.serverCode === "string" ? req.query.serverCode : "";
   if (!serverCode) { res.status(400).json({ error: "SERVER_REQUIRED", message: "Vui lòng chọn máy chủ." }); return; }
-  const [rows] = await db.execute<(RowDataPacket & { slot_no:number; instance_id:string; hero_name:string; hero_title:string; level:number; stars:number; nation:string })[]>(
-    `SELECT f.slot_no, ch.id AS instance_id, h.name AS hero_name, h.title AS hero_title, ch.level, ch.stars, h.nation
-     FROM player_characters c
-     INNER JOIN game_servers s ON s.id=c.server_id
-     LEFT JOIN character_formations f ON f.character_id=c.id
-     LEFT JOIN character_heroes ch ON ch.id=f.hero_instance_id
-     LEFT JOIN game_heroes h ON h.id=ch.hero_id
-     WHERE c.account_id=? AND s.code=? ORDER BY f.slot_no`,
-    [req.account!.id, serverCode],
-  );
-  if (!rows.length) {
-    const [characters] = await db.execute<(RowDataPacket & {id:string})[]>(
-      "SELECT c.id FROM player_characters c INNER JOIN game_servers s ON s.id=c.server_id WHERE c.account_id=? AND s.code=? LIMIT 1",
-      [req.account!.id, serverCode],
-    );
-    if (!characters[0]) { res.status(404).json({error:"CHARACTER_NOT_FOUND",message:"Không tìm thấy nhân vật."}); return; }
-  }
   const [characters] = await db.execute<(RowDataPacket & {id:string})[]>(
     "SELECT c.id FROM player_characters c INNER JOIN game_servers s ON s.id=c.server_id WHERE c.account_id=? AND s.code=? LIMIT 1",
     [req.account!.id, serverCode],

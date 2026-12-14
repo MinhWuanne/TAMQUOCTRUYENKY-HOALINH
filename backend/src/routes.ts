@@ -617,3 +617,87 @@ apiRouter.get("/campaign/stages", requireAuth, async (req, res) => {
     })),
   });
 });
+
+
+apiRouter.get("/formation", requireAuth, async (req, res) => {
+  const serverCode = typeof req.query.serverCode === "string" ? req.query.serverCode : "";
+  if (!serverCode) { res.status(400).json({ error: "SERVER_REQUIRED", message: "Vui lòng chọn máy chủ." }); return; }
+  const [rows] = await db.execute<(RowDataPacket & { slot_no:number; instance_id:string; hero_name:string; hero_title:string; level:number; stars:number; nation:string })[]>(
+    `SELECT f.slot_no, ch.id AS instance_id, h.name AS hero_name, h.title AS hero_title, ch.level, ch.stars, h.nation
+     FROM player_characters c
+     INNER JOIN game_servers s ON s.id=c.server_id
+     LEFT JOIN character_formations f ON f.character_id=c.id
+     LEFT JOIN character_heroes ch ON ch.id=f.hero_instance_id
+     LEFT JOIN game_heroes h ON h.id=ch.hero_id
+     WHERE c.account_id=? AND s.code=? ORDER BY f.slot_no`,
+    [req.account!.id, serverCode],
+  );
+  if (!rows.length) {
+    const [characters] = await db.execute<(RowDataPacket & {id:string})[]>(
+      "SELECT c.id FROM player_characters c INNER JOIN game_servers s ON s.id=c.server_id WHERE c.account_id=? AND s.code=? LIMIT 1",
+      [req.account!.id, serverCode],
+    );
+    if (!characters[0]) { res.status(404).json({error:"CHARACTER_NOT_FOUND",message:"Không tìm thấy nhân vật."}); return; }
+  }
+  const [characters] = await db.execute<(RowDataPacket & {id:string})[]>(
+    "SELECT c.id FROM player_characters c INNER JOIN game_servers s ON s.id=c.server_id WHERE c.account_id=? AND s.code=? LIMIT 1",
+    [req.account!.id, serverCode],
+  );
+  const characterId=characters[0]?.id;
+  if (!characterId) { res.status(404).json({error:"CHARACTER_NOT_FOUND",message:"Không tìm thấy nhân vật."}); return; }
+  const [roster] = await db.execute<(RowDataPacket & {instance_id:string;name:string;title:string;level:number;stars:number})[]>(
+    "SELECT ch.id AS instance_id,h.name,h.title,ch.level,ch.stars FROM character_heroes ch INNER JOIN game_heroes h ON h.id=ch.hero_id WHERE ch.character_id=? ORDER BY ch.level DESC,ch.stars DESC,h.name",
+    [characterId],
+  );
+  const [assigned] = await db.execute<(RowDataPacket & {slot_no:number;instance_id:string;hero_name:string;hero_title:string;level:number;stars:number})[]>(
+    "SELECT f.slot_no,ch.id AS instance_id,h.name AS hero_name,h.title AS hero_title,ch.level,ch.stars FROM character_formations f INNER JOIN character_heroes ch ON ch.id=f.hero_instance_id INNER JOIN game_heroes h ON h.id=ch.hero_id WHERE f.character_id=? ORDER BY f.slot_no",
+    [characterId],
+  );
+  res.json({
+    slots: [1,2,3,4,5].map((slot) => {
+      const hero=assigned.find((item)=>item.slot_no===slot);
+      return {slot,hero:hero?{instanceId:hero.instance_id,name:hero.hero_name,title:hero.hero_title,level:hero.level,stars:hero.stars}:null};
+    }),
+    roster: roster.map((hero)=>({instanceId:hero.instance_id,name:hero.name,title:hero.title,level:hero.level,stars:hero.stars})),
+  });
+});
+
+apiRouter.post("/formation/assign", requireAuth, async (req, res) => {
+  const serverCode=typeof req.body?.serverCode==="string"?req.body.serverCode:"";
+  const slot=Number(req.body?.slot);
+  const heroInstanceId=req.body?.heroInstanceId===null?null:typeof req.body?.heroInstanceId==="string"?req.body.heroInstanceId:"";
+  if (!serverCode || !Number.isInteger(slot) || slot<1 || slot>5 || heroInstanceId==="") {
+    res.status(400).json({error:"INVALID_FORMATION",message:"Thông tin vị trí hoặc danh tướng không hợp lệ."}); return;
+  }
+  const connection=await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [characters]=await connection.execute<(RowDataPacket & {id:string})[]>(
+      "SELECT c.id FROM player_characters c INNER JOIN game_servers s ON s.id=c.server_id WHERE c.account_id=? AND s.code=? LIMIT 1 FOR UPDATE",
+      [req.account!.id,serverCode],
+    );
+    const characterId=characters[0]?.id;
+    if (!characterId) { await connection.rollback(); res.status(404).json({error:"CHARACTER_NOT_FOUND",message:"Không tìm thấy nhân vật."}); return; }
+    if (heroInstanceId) {
+      const [owned]=await connection.execute<(RowDataPacket & {id:string})[]>(
+        "SELECT id FROM character_heroes WHERE id=? AND character_id=? LIMIT 1",
+        [heroInstanceId,characterId],
+      );
+      if (!owned[0]) { await connection.rollback(); res.status(403).json({error:"HERO_NOT_OWNED",message:"Danh tướng không thuộc nhân vật này."}); return; }
+      await connection.execute("DELETE FROM character_formations WHERE character_id=? AND hero_instance_id=?",[characterId,heroInstanceId]);
+      await connection.execute(
+        "INSERT INTO character_formations (character_id,slot_no,hero_instance_id) VALUES (?,?,?) ON DUPLICATE KEY UPDATE hero_instance_id=VALUES(hero_instance_id),assigned_at=CURRENT_TIMESTAMP(3)",
+        [characterId,slot,heroInstanceId],
+      );
+    } else {
+      await connection.execute("DELETE FROM character_formations WHERE character_id=? AND slot_no=?",[characterId,slot]);
+    }
+    await connection.commit();
+    res.json({success:true});
+  } catch(error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+});

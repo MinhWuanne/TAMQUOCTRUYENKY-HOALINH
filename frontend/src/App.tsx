@@ -6,7 +6,7 @@ type Nation = { code: NationCode; name: string; title: string; motto: string; de
 type GameServer = { id: string; code: string; name: string; status: "OPEN" | "MAINTENANCE" | "CLOSED" };
 type CharacterProfile = { id: string; serverId: string; displayName: string; nation: NationCode };
 type CharacterDetail = CharacterProfile & { serverCode: string; serverName: string; level: number; experience: number; createdAt: string; inventory: { code: string; name: string; quantity: number }[] };
-type WorldTerritory = { code:string; name:string; regionName:string; description:string; mapX:number; mapY:number; ownerNation:NationCode|null; garrisonHp:number; garrisonAttack:number; garrisonDefense:number; captureThreshold:number };
+type WorldTerritory = { code:string; name:string; regionName:string; description:string; mapX:number; mapY:number; ownerNation:NationCode|null; garrisonHp:number; garrisonAttack:number; garrisonDefense:number; captureThreshold:number; influenceReward:number; attackCooldownSeconds:number; playerCooldownSeconds:number; influenceByNation:{WEI:number;SHU:number;WU:number} };
 type QuestEntry = { code: string; title: string; description: string; target: number; progress: number; rewardExp: number; rewardStones: number; claimed: boolean; completed: boolean };
 type EquipmentEntry = { code: string; name: string; slot_code: "WEAPON" | "ARMOR" | "ACCESSORY"; description: string; hp_bonus: number; attack_bonus: number; defense_bonus: number; instance_id: string | null; enhancement_level: number | null; equipped_slot: string | null };
 type FormationHero = { instanceId: string; name: string; title: string; level: number; stars: number };
@@ -14,6 +14,7 @@ type FormationSlot = { slot: number; hero: FormationHero | null };
 type CampaignStage = { code: string; name: string; chapterName: string; description: string; enemyName: string; rewardExp: number; cleared: boolean; unlocked: boolean };
 type BattleState = {
   battleId: string;
+  territoryCode?: string | null;
   status: "ACTIVE" | "VICTORY" | "DEFEAT";
   turn: number;
   hero: { name?: string; title?: string; level?: number; hp: number; maxHp: number };
@@ -218,6 +219,28 @@ export default function App() {
       setError(requestError instanceof Error ? requestError.message : "Không thể tải danh tướng.");
     } finally {
       setHeroesLoading(false);
+    }
+  }
+
+  async function startTerritoryBattle(territoryCode: string) {
+    setError("");
+    setBattleBusy(true);
+    try {
+      const data = await apiRequest<{ battle: BattleState }>(`/api/territories/${encodeURIComponent(territoryCode)}/start`, {
+        method: "POST",
+        body: JSON.stringify({ serverCode: server }),
+      });
+      setBattle(data.battle);
+      setCompleteView("battle");
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Không thể bắt đầu công thành.");
+      try {
+        const world = await apiRequest<{ territories: WorldTerritory[]; controlCounts: {WEI:number;SHU:number;WU:number;NEUTRAL:number} }>(`/api/world/territories?serverCode=${encodeURIComponent(server)}`);
+        setWorldTerritories(world.territories);
+        setWorldControlCounts(world.controlCounts);
+      } catch { /* retain the current map if refresh fails */ }
+    } finally {
+      setBattleBusy(false);
     }
   }
 
@@ -576,8 +599,15 @@ export default function App() {
             </button>)}
           </div>
           {(() => { const selected=worldTerritories.find((item)=>item.code===selectedTerritoryCode); if(!selected)return null; const owner=nations.find((item)=>item.code===selected.ownerNation); return <div className="territory-detail">
-            <div><span className="section-kicker">{selected.regionName}</span><h4>{selected.name}</h4><p>{selected.description}</p></div>
-            <div className="territory-detail-owner"><span>CHỦ THÀNH</span><strong className={selected.ownerNation?.toLowerCase()??"neutral"}>{owner?.name??"Trung lập"}</strong><small>{selected.ownerNation===profile?.nation?"Lãnh thổ thuộc quốc gia của bạn":selected.ownerNation?"Lãnh thổ do quốc gia khác kiểm soát":"Chưa thuộc quyền kiểm soát của quốc gia nào"}</small></div>
+            <div><span className="section-kicker">{selected.regionName}</span><h4>{selected.name}</h4><p>{selected.description}</p>
+              <div className="territory-influence-list">
+                {(["WEI","SHU","WU"] as const).map((nationCode)=> <div key={nationCode}><span>{nations.find((item)=>item.code===nationCode)?.name??nationCode}</span><div><i style={{width:`${Math.min(100,selected.influenceByNation[nationCode]/selected.captureThreshold*100)}%`}} /></div><strong>{selected.influenceByNation[nationCode]} / {selected.captureThreshold}</strong></div>)}
+              </div>
+            </div>
+            <div className="territory-detail-owner"><span>CHỦ THÀNH</span><strong className={selected.ownerNation?.toLowerCase()??"neutral"}>{owner?.name??"Trung lập"}</strong><small>{selected.ownerNation===profile?.nation?"Lãnh thổ thuộc quốc gia của bạn":selected.ownerNation?"Lãnh thổ do quốc gia khác kiểm soát":"Chưa thuộc quyền kiểm soát của quốc gia nào"}</small>
+              <small>Chiến thắng công thành: +{selected.influenceReward} ảnh hưởng · Hồi lượt: {selected.attackCooldownSeconds} giây</small>
+              <button className="primary-button territory-attack-button" disabled={battleBusy || selected.ownerNation===profile?.nation || selected.playerCooldownSeconds>0} onClick={()=>startTerritoryBattle(selected.code)}>{selected.ownerNation===profile?.nation?"THÀNH TRÌ QUỐC GIA":selected.playerCooldownSeconds>0?`CHỜ ${selected.playerCooldownSeconds} GIÂY`:"CÔNG THÀNH · ⚔"}</button>
+            </div>
           </div>; })()}
           {error && <p className="inline-error">{error}</p>}
         </div>}
@@ -658,8 +688,8 @@ export default function App() {
 
         {step === "complete" && completeView === "battle" && battle && <div className="step-content battle-screen">
           <div className="hero-gallery-heading">
-            <div><span className="section-kicker">ẢI ĐẦU · NGOẠI Ô HOA LINH</span><h3>Chiến Trường PvE</h3><p>Trận đánh theo lượt thử nghiệm · Kết quả được máy chủ xử lý.</p></div>
-            <button className="text-button" onClick={openCampaign}>← Danh sách chiến dịch</button>
+            <div><span className="section-kicker">{battle.territoryCode ? "CHIẾN DỊCH · CÔNG THÀNH" : "ẢI ĐẦU · NGOẠI Ô HOA LINH"}</span><h3>{battle.territoryCode ? "Công Thành Chiến" : "Chiến Trường PvE"}</h3><p>Trận đánh theo lượt · Kết quả và tài nguyên do máy chủ xử lý.</p></div>
+            <button className="text-button" onClick={battle.territoryCode ? openWorldMap : openCampaign}>← {battle.territoryCode ? "Bản đồ thiên hạ" : "Danh sách chiến dịch"}</button>
           </div>
           <div className="battle-arena">
             <div className="battle-unit player-unit">
@@ -688,7 +718,7 @@ export default function App() {
           {battle.status === "ACTIVE" ? <div className="battle-actions"><button className="primary-button battle-action" disabled={battleBusy} onClick={() => attackBattle("NORMAL")}>{battleBusy ? "ĐANG TÍNH TOÁN..." : "ĐÁNH THƯỜNG · +25 KHÍ LỰC"} <span>⚔</span></button><button className="primary-button battle-skill-action" disabled={battleBusy || !battle.skill || battle.mana.current < battle.skill.cost} onClick={() => attackBattle("SKILL")}>{battle.skill ? `THI TRIỂN ${battle.skill.name.toUpperCase()}` : "CHƯA CÓ KỸ NĂNG"} <span>✦</span></button></div> : <div className="battle-result">
             <h4>{battle.status === "VICTORY" ? "Đại thắng!" : "Tướng quân tạm lui binh"}</h4>
             <p>{battle.status === "VICTORY" ? `Nhận ${battle.rewardExp} EXP cho nhân vật.` : "Hãy chuẩn bị đội hình và thử lại khi sẵn sàng."}</p>
-            <button className="primary-button" onClick={openCampaign} disabled={battleBusy}>TRỞ LẠI CHIẾN DỊCH <span>↻</span></button>
+            <button className="primary-button" onClick={battle.territoryCode ? openWorldMap : openCampaign} disabled={battleBusy}>{battle.territoryCode ? "TRỞ LẠI BẢN ĐỒ" : "TRỞ LẠI CHIẾN DỊCH"} <span>↻</span></button>
           </div>}
           {error && <p className="inline-error">{error}</p>}
         </div>}

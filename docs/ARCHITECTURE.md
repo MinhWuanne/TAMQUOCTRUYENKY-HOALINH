@@ -108,3 +108,10 @@ The authenticated character profile links to a read-only Hero Gallery. The front
 - Server-side victory, first-stage-clear, equip and enhancement events update capped quest progress.
 - Claiming validates completion and unclaimed status under a transaction, then grants character EXP and smithing materials exactly once.
 - The initial implementation is persistent progression, not a daily/weekly reset schedule.
+
+
+## World map and territory ownership (Phase 6.1)
+- `game_territories` is the shared catalog, including fictional map coordinates and garrison tuning.
+- `server_territories` stores current ownership per server; new servers receive the initial capital/neutral setup.
+- Territory map reads are scoped by authenticated account and server code. Ownership is persistent, not daily-reset.
+- Live siege and capture mechanics are intentionally separated into Phase 6.2.

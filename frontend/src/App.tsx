@@ -10,7 +10,7 @@ type NationRankItem = { rank:number; characterId:string; displayName:string; con
 type NationRankingData = { nation:NationCode; myRank:number|null; myContribution:{contribution_points:number;territory_victories:number}; ranking:NationRankItem[] };
 type NationEventWindow = { eventCode:string; name:string; description:string; timezone:string; startTime:string; endTime:string; weekdays:string[]; activeNow:boolean; localTime:string; localDate:string };
 type NationEvent = { code:string; name:string; description:string; configuredWindows:NationEventWindow[]; activeNow:boolean };
-type NationEventData = { nation:NationCode; events:NationEvent[] };
+type NationEventData = { nation:NationCode; events:NationEvent[] };\ntype NationOffice = { code:string; name:string; description:string; rankOrder:number; maxSeats:number; holders:{characterId:string;displayName:string;seatNo:number;appointedAt:string;termEndsAt:string|null}[] };\ntype NationOfficeData = { nation:NationCode; offices:NationOffice[] };
 type WorldTerritory = { code:string; name:string; regionName:string; description:string; mapX:number; mapY:number; ownerNation:NationCode|null; garrisonHp:number; garrisonAttack:number; garrisonDefense:number; captureThreshold:number; influenceReward:number; attackCooldownSeconds:number; playerCooldownSeconds:number; influenceByNation:{WEI:number;SHU:number;WU:number} };
 type QuestEntry = { code: string; title: string; description: string; target: number; progress: number; rewardExp: number; rewardStones: number; claimed: boolean; completed: boolean };
 type EquipmentEntry = { code: string; name: string; slot_code: "WEAPON" | "ARMOR" | "ACCESSORY"; description: string; hp_bonus: number; attack_bonus: number; defense_bonus: number; instance_id: string | null; enhancement_level: number | null; equipped_slot: string | null };
@@ -87,7 +87,7 @@ export default function App() {
   const [worldControlCounts, setWorldControlCounts] = useState({WEI:0,SHU:0,WU:0,NEUTRAL:0});
   const [selectedTerritoryCode, setSelectedTerritoryCode] = useState("");
   const [nationRanking, setNationRanking] = useState<NationRankingData | null>(null);
-  const [nationEvents, setNationEvents] = useState<NationEventData | null>(null);
+  const [nationEvents, setNationEvents] = useState<NationEventData | null>(null);\n  const [nationOffices, setNationOffices] = useState<NationOfficeData | null>(null);
   const [selectedStageCode, setSelectedStageCode] = useState("CHAPTER_1_STAGE_1");
   const [battleBusy, setBattleBusy] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -255,15 +255,15 @@ export default function App() {
     setError("");
     setBattleBusy(true);
     try {
-      const [data,ranking,events] = await Promise.all([
+      const [data,ranking,events,offices] = await Promise.all([
         apiRequest<{ territories: WorldTerritory[]; controlCounts: {WEI:number;SHU:number;WU:number;NEUTRAL:number} }>(`/api/world/territories?serverCode=${encodeURIComponent(server)}`),
         apiRequest<NationRankingData>(`/api/world/nation-ranking?serverCode=${encodeURIComponent(server)}`),
-        apiRequest<NationEventData>(`/api/world/nation-events?serverCode=${encodeURIComponent(server)}`),
+        apiRequest<NationEventData>(`/api/world/nation-events?serverCode=${encodeURIComponent(server)}`),\n        apiRequest<NationOfficeData>(`/api/world/nation-offices?serverCode=${encodeURIComponent(server)}`),
       ]);
       setWorldTerritories(data.territories);
       setWorldControlCounts(data.controlCounts);
       setNationRanking(ranking);
-      setNationEvents(events);
+      setNationEvents(events);\n      setNationOffices(offices);
       setSelectedTerritoryCode(data.territories[0]?.code ?? "");
       setCompleteView("world");
     } catch (requestError) {
@@ -633,6 +633,15 @@ export default function App() {
               </div>) : <div className="nation-event-unconfigured">Chưa thiết lập khung giờ cho quốc gia này trên máy chủ.</div>}
             </article>)}
             {!nationEvents.events.length && <p className="hero-no-results">Hiện chưa có hoạt động quốc gia được kích hoạt.</p>}
+          </section>}
+          {nationOffices && <section className="nation-offices-panel">
+            <div className="nation-ranking-heading"><div><span className="section-kicker">TRIỀU ĐÌNH · QUỐC CHÍNH</span><h4>Chức Quan Quốc Gia</h4></div><span className="nation-event-nation">{nations.find((item)=>item.code===nationOffices.nation)?.name??nationOffices.nation}</span></div>
+            <p className="nation-event-intro">Chức vị được quản lý riêng theo máy chủ và quốc gia. Người giữ chức, số ghế và nhiệm kỳ sẽ hiển thị theo dữ liệu bổ nhiệm chính thức.</p>
+            {nationOffices.offices.length ? <div className="nation-office-list">{nationOffices.offices.map((office)=><article className="nation-office-card" key={office.code}>
+              <div className="nation-office-heading"><strong>{office.name}</strong><span>{office.holders.length}/{office.maxSeats} ghế</span></div>
+              {office.description && <p>{office.description}</p>}
+              {office.holders.length ? office.holders.map((holder)=><div className="nation-office-holder" key={holder.characterId}><strong>#{holder.seatNo} · {holder.displayName}</strong><small>{holder.termEndsAt ? `Nhiệm kỳ đến ${new Date(holder.termEndsAt).toLocaleString("vi-VN")}` : "Chưa thiết lập ngày kết thúc nhiệm kỳ"}</small></div>) : <div className="nation-event-unconfigured">Chức vị hiện chưa có người đảm nhiệm.</div>}
+            </article>)}</div> : <div className="nation-event-unconfigured">Danh mục chức quan chưa được thiết lập. Chưa có chức danh hoặc nhiệm kỳ nào được áp đặt mặc định.</div>}
           </section>}
           {nationRanking && <section className="nation-ranking-panel">
             <div className="nation-ranking-heading"><div><span className="section-kicker">BẢNG CÔNG TRẠNG</span><h4>Hào Kiệt Quốc Gia</h4></div><div className="nation-my-rank"><small>THỨ HẠNG CỦA BẠN</small><strong>{nationRanking.myRank ? `#${nationRanking.myRank}` : "—"}</strong></div></div>

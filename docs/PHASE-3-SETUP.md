@@ -125,3 +125,17 @@ Authenticated API:
 Initial chapter: Ngoại ô Hoa Linh, with three sequential stages. Stage 1 is initially unlocked; each next stage unlocks after the previous stage is cleared. These are prototype encounter values and can be balanced later.
 
 Verification: after pulling, run typecheck/build, start the app, open **CHIẾN DỊCH · PvE**, clear stage 1, return to the campaign list and confirm stage 2 unlocks. Confirm stage rewards update character EXP. Apply migration 006 once only; never rerun migrations 001–005.
+
+
+## Phase 4.4 – Five-slot hero formation
+
+Apply `backend/migrations/007_hero_formation.sql` exactly once after migrations 001–006. It creates a character-scoped formation table with five legal slot numbers and a uniqueness constraint preventing the same owned hero instance from occupying multiple slots.
+
+Authenticated API:
+- `GET /api/formation?serverCode=hoa-linh-01` returns five slots and the authenticated character's owned roster.
+- `POST /api/formation/assign` accepts `{ "serverCode": "hoa-linh-01", "slot": 1, "heroInstanceId": "..." }` to assign a hero; pass `heroInstanceId: null` to clear a slot.
+- The backend verifies character ownership and hero ownership; the client cannot assign another character's hero.
+
+The profile now links to **THIẾT LẬP ĐỘI HÌNH**. This phase manages formation membership only. It deliberately does not impose front/back targeting, turn order, speed resolution, or alter the Phase 4.2 one-hero battle calculation. Those rules remain separate until the combat design is confirmed.
+
+Verification: run typecheck/build, open formation, assign the starter general to one slot, verify the other four remain empty, move the same general to another slot, clear it, and confirm a refresh preserves the saved state. Apply migration 007 once only.

@@ -97,3 +97,7 @@ Sign in and open the character profile, then:
 5. Confirm the browser console has no React or API errors.
 
 No database migration is required for Phase 3.2. Do not rerun earlier migrations.
+
+## Phase 4.1 – Starter generals
+
+Run `backend/migrations/004_starter_heroes.sql` once after migrations 001–003. It seeds one faction-aligned starter general (Hạ Hầu Đôn for Ngụy, Triệu Vân for Thục, Chu Du for Ngô), adds a basic active skill, and grants the matching general to existing characters that do not already own that general. New characters receive their faction starter in the same character-creation transaction. The migration does not reset or delete player data. Verify by signing in and opening Danh Tướng; the roster should contain one owned general. This is initial prototype content; balance and final starter selection can be revised before launch.

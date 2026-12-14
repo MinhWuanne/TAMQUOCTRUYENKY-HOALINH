@@ -613,34 +613,29 @@ export default function App() {
           <div className="game-hud-stat"><small>KINH NGHIỆM</small><strong>{(profile?.experience ?? 0).toLocaleString("vi-VN")} <i>EXP</i></strong></div>
           <div className="game-hud-status"><i/> THẾ GIỚI ĐANG VẬN HÀNH</div>
         </section>
-        <nav className="game-sidebar" aria-label="Điều hướng trò chơi">
-          <div className="game-sidebar-label">THIÊN HẠ</div>
-          <button className={completeView === "profile" ? "active" : ""} onClick={() => setCompleteView("profile")}><span>⌂</span> Thành trì</button>
-          <button className={completeView === "heroes" ? "active" : ""} onClick={openHeroGallery}><span>將</span> Danh tướng</button>
-          <button className={completeView === "formation" ? "active" : ""} onClick={openFormation}><span>陣</span> Đội hình</button>
-          <button className={completeView === "campaign" ? "active" : ""} onClick={openCampaign}><span>⚔</span> Chiến dịch</button>
-          <button className={completeView === "world" ? "active" : ""} onClick={openWorldMap}><span>地</span> Bản đồ thiên hạ</button>
-          <div className="game-sidebar-label secondary">QUÂN VỤ</div>
-          <button className={completeView === "equipment" ? "active" : ""} onClick={openEquipment}><span>盾</span> Trang bị</button>
-          <button className={completeView === "quests" ? "active" : ""} onClick={openQuests}><span>冊</span> Nhiệm vụ</button>
-          <button className={completeView === "pvp" ? "active" : ""} onClick={openPvp}><span>戟</span> Liên quốc</button>
-          <button className={completeView === "history" ? "active" : ""} onClick={openBattleHistory}><span>錄</span> Chiến sử</button>
-          <button className={completeView === "inventory" ? "active" : ""} onClick={() => setCompleteView("inventory")}><span>庫</span> Túi quân nhu</button>
-          <div className="game-sidebar-bottom"><span>HOA LINH</span><small>三國傳奇 · 2.5D</small><button onClick={resetDemo}>ĐĂNG XUẤT ↗</button></div>
+        <nav className="game-world-dock" aria-label="Lối tắt thế giới">
+          <button className={completeView === "profile" ? "active" : ""} onClick={() => setCompleteView("profile")}><span>⌂</span><small>Thành</small></button>
+          <button className={completeView === "world" ? "active" : ""} onClick={openWorldMap}><span>地</span><small>Thiên hạ</small></button>
+          <button className={completeView === "heroes" ? "active" : ""} onClick={openHeroGallery}><span>將</span><small>Danh tướng</small></button>
+          <button className={completeView === "formation" ? "active" : ""} onClick={openFormation}><span>陣</span><small>Bố trận</small></button>
+          <button className={completeView === "campaign" ? "active" : ""} onClick={openCampaign}><span>⚔</span><small>Xuất chinh</small></button>
+          <button className={completeView === "quests" ? "active" : ""} onClick={openQuests}><span>令</span><small>Nhiệm vụ</small></button>
+          <button className={completeView === "inventory" ? "active" : ""} onClick={() => setCompleteView("inventory")}><span>庫</span><small>Quân nhu</small></button>
+          <button onClick={resetDemo}><span>↪</span><small>Thoát</small></button>
         </nav>
       </>}
 
-      <section className="intro">
+      {step !== "complete" && <section className="intro">
         <p className="kicker">THIÊN HẠ PHÂN TRANH · ANH HÙNG XUẤT THẾ</p>
         <h1>Viết nên <em>đại nghiệp</em><br />giữa thời loạn thế</h1>
         <p className="intro-copy">Một lựa chọn hôm nay, một cơ nghiệp lưu danh hậu thế.</p>
-      </section>
+      </section>}
 
-      <section className="onboarding-panel">
-        <div className="panel-heading">
-          <div><span className="section-kicker">KHỞI TẠO HÀNH TRÌNH</span><h2>{step === "complete" ? "Mệnh danh đã định" : "Bước vào thiên hạ"}</h2></div>
-          <span className="step-count">{step === "complete" ? "HOÀN TẤT" : `0${stepIndex + 1} / 04`}</span>
-        </div>
+      <section className={`onboarding-panel ${step === "complete" ? "player-world-panel" : ""}`}>
+        {step !== "complete" && <div className="panel-heading">
+          <div><span className="section-kicker">KHỞI TẠO HÀNH TRÌNH</span><h2>Bước vào thiên hạ</h2></div>
+          <span className="step-count">{`0${stepIndex + 1} / 04`}</span>
+        </div>}
 
         {step !== "complete" && <div className="stepper">
           {steps.map((item, index) => <div className={`step-node ${index <= stepIndex ? "active" : ""} ${index === stepIndex ? "current" : ""}`} key={item.id}>
@@ -700,33 +695,12 @@ export default function App() {
 
 
 
-        {step === "complete" && completeView === "profile" && <div className="step-content complete-state">
-          <div className="capital-scene-wrap"><GameScene onNavigate={(destination) => { if (destination === "heroes") void openHeroGallery(); else if (destination === "formation") void openFormation(); else if (destination === "campaign") void openCampaign(); else if (destination === "world") void openWorldMap(); else if (destination === "equipment") void openEquipment(); else if (destination === "quests") void openQuests(); else setCompleteView("inventory"); }}/><div className="capital-scene-overlay"><span className="section-kicker">HOA LINH · THÀNH TRÌ CHÍNH</span><strong>ĐẠI NGHIỆP BẮT ĐẦU TỪ ĐÂY</strong><small>{profile?.serverName ?? serverName} · {nations.find((item) => item.code === profile?.nation)?.name ?? selectedNation?.name ?? "THIÊN HẠ"}</small></div></div>
-          <div className={`complete-seal ${selectedNation?.tone ?? ""}`}>{selectedNation?.emblem}</div>
-          <span className="section-kicker">HỒ SƠ MINH CHỦ</span><h3>{profile?.displayName ?? characterName ?? "Minh Chủ"}</h3><p className="complete-subtitle">Đã gia nhập <strong>{selectedNation?.name ?? "—"}</strong> · {selectedNation?.title ?? "Quốc gia đã chọn"}</p>
-          <div className="summary-list">
-            <div><span>Máy chủ</span><strong>{profile?.serverName ?? serverName}</strong></div>
-            <div><span>Cấp độ</span><strong>{profile?.level ?? 1}</strong></div>
-            <div><span>Kinh nghiệm</span><strong>{profile?.experience ?? 0} EXP</strong></div>
-            <div><span>Quốc gia</span><strong>{selectedNation?.name ?? "—"}</strong></div>
-            <div><span>Ngày tạo</span><strong>{profile?.createdAt ? new Date(profile.createdAt).toLocaleDateString("vi-VN") : "Vừa khởi tạo"}</strong></div>
-            <div><span>Lệnh Đổi Tên</span><strong>{profile?.inventory.find((item) => item.code === "RENAME_SCROLL")?.quantity ?? 0}</strong></div>
+        {step === "complete" && completeView === "profile" && <div className="step-content complete-state player-capital-screen">
+          <div className="capital-scene-wrap">
+            <GameScene onNavigate={(destination) => { if (destination === "heroes") void openHeroGallery(); else if (destination === "formation") void openFormation(); else if (destination === "campaign") void openCampaign(); else if (destination === "world") void openWorldMap(); else if (destination === "equipment") void openEquipment(); else if (destination === "quests") void openQuests(); else setCompleteView("inventory"); }}/>
+            <div className="capital-scene-overlay"><span className="section-kicker">HOA LINH · {profile?.serverName ?? serverName}</span><strong>{profile?.displayName ?? characterName ?? "MINH CHỦ"} · {nations.find((item) => item.code === profile?.nation)?.name ?? selectedNation?.name ?? "THIÊN HẠ"}</strong><small>Chọn công trình để điều hành cơ nghiệp · Chọn cổng thành để xuất chinh</small></div>
+            <div className="capital-player-status"><span>CẤP {profile?.level ?? 1}</span><strong>{(profile?.experience ?? 0).toLocaleString("vi-VN")} EXP</strong><i>● THẾ GIỚI TRỰC TUYẾN</i></div>
           </div>
-          <div className="rename-panel">
-            <span className="section-kicker">ĐỔI DANH XƯNG</span>
-            <p className="complete-note">Đổi tên tiêu hao 1 Lệnh Đổi Tên. Vật phẩm sẽ được cấp qua các hoạt động trong game ở những giai đoạn sau.</p>
-            <input value={renameName} onChange={(event) => setRenameName(event.target.value)} maxLength={16} placeholder="Nhập tên nhân vật mới" />
-            <button className="primary-button" disabled={busy || (profile?.inventory.find((item) => item.code === "RENAME_SCROLL")?.quantity ?? 0) < 1} onClick={renameCharacter}>{busy ? "ĐANG XỬ LÝ..." : "ĐỔI TÊN · 1 LỆNH ĐỔI TÊN"} <span>↗</span></button>
-            {error && <p className="inline-error">{error}</p>}
-          </div>
-          <p className="complete-note">Quốc gia đã được khóa và không thể thay đổi. Mỗi tài khoản chỉ có một nhân vật trên mỗi server; người chơi vẫn có thể tạo nhân vật độc lập ở server khác.</p>
-          <div className="profile-quick-actions">
-            <button className="primary-button battle-entry-button" onClick={openCampaign} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "TIẾN VÀO CHIẾN DỊCH"} <span>⚔</span></button>
-            <button className="primary-button" onClick={openFormation} disabled={battleBusy}>BỐ TRẬN XUẤT CHINH <span>陣</span></button>
-            <button className="primary-button" onClick={openWorldMap} disabled={battleBusy}>MỞ BẢN ĐỒ THIÊN HẠ <span>地</span></button>
-            <button className="primary-button" onClick={openHeroGallery} disabled={heroesLoading}>{heroesLoading ? "ĐANG TẢI..." : "TÀNG KINH CÁC · DANH TƯỚNG"} <span>將</span></button>
-          </div>
-          <button className="text-button profile-logout" onClick={resetDemo}>ĐĂNG XUẤT <span>↻</span></button>
         </div>}
 
         {step === "complete" && completeView === "inventory" && <div className="step-content inventory-screen">

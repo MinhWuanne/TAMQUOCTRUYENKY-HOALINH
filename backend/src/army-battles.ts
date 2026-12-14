@@ -275,7 +275,7 @@ armyBattleRouter.post("/start", requireAuth, async (req, res) => {
     const payload = {
       battleId, mode, name: battleName, territoryCode, stageCode, status, winner: result.winner,
       firstSide: result.firstSide, cycles: result.cycles,
-      attackerPower: attacker.power, defenderPower,
+      attackerPower: result.effectivePowerA, defenderPower: result.effectivePowerB,
       sideA: result.sideA, sideB: result.sideB,
       log: result.log.map(mapLog),
       rewardExp: status === "VICTORY" && mode === "CAMPAIGN" ? rewardExp : 0,
@@ -288,7 +288,7 @@ armyBattleRouter.post("/start", requireAuth, async (req, res) => {
         stage_code,territory_code,status,winner_side,attacker_power,defender_power,cycles,result_json)
        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [battleId,character.server_id,mode,character.id,defenderCharacter?.id??null,teamNo,defenderTeamNo,
-       stageCode,territoryCode,status,result.winner,attacker.power,defenderPower,result.cycles,JSON.stringify(payload)],
+       stageCode,territoryCode,status,result.winner,result.effectivePowerA,result.effectivePowerB,result.cycles,JSON.stringify(payload)],
     );
 
     for (const entry of result.log) {

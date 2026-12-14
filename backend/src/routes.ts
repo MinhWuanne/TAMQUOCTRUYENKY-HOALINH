@@ -455,7 +455,7 @@ type BattleSessionRow = RowDataPacket & {
   id: string; character_id: string; hero_instance_id: string; hero_name: string; hero_title: string; enemy_name: string;
   player_hp: number; player_max_hp: number; enemy_hp: number; enemy_max_hp: number;
   enemy_attack: number; enemy_defense: number; player_attack: number; player_defense: number;
-  turn_no: number; status: "ACTIVE" | "VICTORY" | "DEFEAT"; last_log: string; reward_exp: number;
+  turn_no: number; status: "ACTIVE" | "VICTORY" | "DEFEAT"; last_log: string; reward_exp: number; stage_code: string;
 };
 
 apiRouter.post("/battles/start", requireAuth, async (req, res) => {
@@ -467,6 +467,25 @@ apiRouter.post("/battles/start", requireAuth, async (req, res) => {
      WHERE c.account_id = ? AND s.code = ? LIMIT 1`, [req.account!.id, serverCode]);
   const characterId = characters[0]?.id;
   if (!characterId) { res.status(404).json({ error: "CHARACTER_NOT_FOUND", message: "Không tìm thấy nhân vật." }); return; }
+
+  const stageCode = typeof req.body?.stageCode === "string" ? req.body.stageCode : "CHAPTER_1_STAGE_1";
+  const [stageRows] = await db.execute<(RowDataPacket & { code: string; enemy_code: string; enemy_name: string; enemy_hp: number; enemy_attack: number; enemy_defense: number; reward_exp: number; sort_order: number })[]>(
+    "SELECT code, enemy_code, enemy_name, enemy_hp, enemy_attack, enemy_defense, reward_exp, sort_order FROM pve_campaign_stages WHERE code = ? AND is_active = 1 LIMIT 1",
+    [stageCode],
+  );
+  const stage = stageRows[0];
+  if (!stage) { res.status(404).json({ error: "STAGE_NOT_FOUND", message: "Không tìm thấy ải chiến dịch." }); return; }
+  const [previousStages] = await db.execute<(RowDataPacket & { code: string })[]>(
+    "SELECT code FROM pve_campaign_stages WHERE is_active = 1 AND sort_order < ? ORDER BY sort_order DESC LIMIT 1",
+    [stage.sort_order],
+  );
+  if (previousStages[0]) {
+    const [previousClear] = await db.execute<(RowDataPacket & { stage_code: string })[]>(
+      "SELECT stage_code FROM character_campaign_progress WHERE character_id = ? AND stage_code = ? LIMIT 1",
+      [characterId, previousStages[0].code],
+    );
+    if (!previousClear[0]) { res.status(403).json({ error: "STAGE_LOCKED", message: "Hãy hoàn thành ải trước để mở khóa." }); return; }
+  }
 
   const [heroes] = await db.execute<BattleHeroRow[]>(
     `SELECT ch.id AS instance_id, h.name AS hero_name, h.title AS hero_title,
@@ -481,7 +500,7 @@ apiRouter.post("/battles/start", requireAuth, async (req, res) => {
   const playerMaxHp = Math.max(1, hero.base_hp + (hero.hero_level - 1) * 35);
   const playerAttack = Math.max(1, hero.base_attack + (hero.hero_level - 1) * 4);
   const playerDefense = Math.max(0, hero.base_defense + (hero.hero_level - 1) * 2);
-  const enemy = { code: "BANDIT_SCOUT", name: "Sơn Tặc Tiền Quân", hp: 720, attack: 68, defense: 24 };
+  const enemy = { code: stage.enemy_code, name: stage.enemy_name, hp: stage.enemy_hp, attack: stage.enemy_attack, defense: stage.enemy_defense };
   const openingLog = `${hero.hero_name} xuất trận đối đầu ${enemy.name}!`;
 
   await db.execute(
@@ -525,9 +544,18 @@ apiRouter.post("/battles/:battleId/attack", requireAuth, async (req, res) => {
     let rewardExp = 0;
 
     if (enemyHp === 0) {
-      status = "VICTORY"; rewardExp = 50;
+      status = "VICTORY";
+      const [stageReward] = await connection.execute<(RowDataPacket & { reward_exp: number })[]>(
+        "SELECT reward_exp FROM pve_campaign_stages WHERE code = ? LIMIT 1",
+        [battle.stage_code],
+      );
+      rewardExp = stageReward[0]?.reward_exp ?? 50;
       log += " Địch đã bị đánh bại! Chiến thắng.";
       await connection.execute("UPDATE player_characters SET experience = experience + ? WHERE id = ?", [rewardExp, battle.character_id]);
+      await connection.execute(
+        "INSERT INTO character_campaign_progress (character_id, stage_code, best_turn, clear_count) VALUES (?, ?, ?, 1) ON DUPLICATE KEY UPDATE best_turn = LEAST(best_turn, VALUES(best_turn)), clear_count = clear_count + 1, last_cleared_at = CURRENT_TIMESTAMP(3)",
+        [battle.character_id, battle.stage_code, battle.turn_no + 1],
+      );
     } else {
       const enemyDamage = Math.max(1, battle.enemy_attack - Math.floor(battle.player_defense * 0.35));
       playerHp = Math.max(0, playerHp - enemyDamage);

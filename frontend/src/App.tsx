@@ -748,6 +748,7 @@ export default function App() {
             <div className="wei"><span>NGỤY</span><strong>{worldControlCounts.WEI}</strong><small>THÀNH TRÌ</small></div>
             <div className="shu"><span>THỤC</span><strong>{worldControlCounts.SHU}</strong><small>THÀNH TRÌ</small></div>
             <div className="wu"><span>NGÔ</span><strong>{worldControlCounts.WU}</strong><small>THÀNH TRÌ</small></div>
+            <div className="qun"><span>QUẦN</span><strong>{worldControlCounts.QUN}</strong><small>THÀNH TRÌ</small></div>
             <div className="neutral"><span>TRUNG LẬP</span><strong>{worldControlCounts.NEUTRAL}</strong><small>THÀNH TRÌ</small></div>
           </div>
           <div className="world-map-board">

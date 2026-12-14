@@ -21,10 +21,29 @@ type FormationSlot = { slot: number; hero: FormationHero | null; active?: boolea
 type ArmyView = { teamNo: number; teamName: string; formationType: "ODD" | "EVEN"; activeSlots: number[]; slots: FormationSlot[] };
 type ArmyFormationResponse = { characterLevel: number; armies: ArmyView[]; roster: FormationHero[] };
 type CampaignStage = { code: string; name: string; chapterName: string; description: string; enemyName: string; rewardExp: number; cleared: boolean; unlocked: boolean };
+type AutoBattleUnit = {
+  instanceId: string; name: string; slot: number; maxHp: number; hp: number;
+  attack: number; defense: number; speed: number; rage: number;
+  skill: { name: string; powerPercent: number; rageCost?: number } | null;
+  effects: { type: string; remainingActions: number }[]; revived: boolean;
+};
+type AutoBattleLog = {
+  sequence: number; cycle: number; side: "A" | "B"; slot: number; actor: string;
+  action: string; target: string | null; damage: number; healing: number;
+  rageAfter: number | null; message: string;
+};
+type AutoBattleResult = {
+  battleId: string; mode: "CAMPAIGN" | "SIEGE" | "PVP"; name: string;
+  territoryCode?: string | null; status: "VICTORY" | "DEFEAT" | "DRAW";
+  winner: "A" | "B" | null; firstSide: "A" | "B"; cycles: number;
+  attackerPower: number; defenderPower: number;
+  sideA: (AutoBattleUnit | null)[]; sideB: (AutoBattleUnit | null)[];
+  log: AutoBattleLog[]; rewardExp: number; powerFormula: string;
+};
 type BattleState = {
   battleId: string;
   territoryCode?: string | null;
-  status: "ACTIVE" | "VICTORY" | "DEFEAT";
+  status: "ACTIVE" | "VICTORY" | "DEFEAT" | "DRAW";
   turn: number;
   hero: { name?: string; title?: string; level?: number; hp: number; maxHp: number };
   enemy: { name: string; hp: number; maxHp: number };
@@ -32,7 +51,26 @@ type BattleState = {
   rewardExp: number;
   mana: { current: number; max: number };
   skill: { name: string; cost: number; powerPercent: number } | null;
+  auto?: AutoBattleResult;
 };
+
+function toBattleState(auto: AutoBattleResult): BattleState {
+  const lead = auto.sideA.find((unit) => unit !== null);
+  const foe = auto.sideB.find((unit) => unit !== null);
+  return {
+    battleId: auto.battleId,
+    territoryCode: auto.territoryCode ?? (auto.mode === "SIEGE" ? auto.name : null),
+    status: auto.status,
+    turn: auto.cycles,
+    hero: { name: lead?.name, hp: lead?.hp ?? 0, maxHp: lead?.maxHp ?? 1 },
+    enemy: { name: foe?.name ?? auto.name, hp: foe?.hp ?? 0, maxHp: foe?.maxHp ?? 1 },
+    lastLog: auto.log.at(-1)?.message ?? "Trận chiến đã kết thúc.",
+    rewardExp: auto.rewardExp,
+    mana: { current: 0, max: 200 },
+    skill: null,
+    auto,
+  };
+}
 
 async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
@@ -242,19 +280,17 @@ export default function App() {
     setError("");
     setBattleBusy(true);
     try {
-      const data = await apiRequest<{ battle: BattleState }>(`/api/territories/${encodeURIComponent(territoryCode)}/start`, {
+      const data = await apiRequest<{ battle: AutoBattleResult }>("/api/army-battles/start", {
         method: "POST",
-        body: JSON.stringify({ serverCode: server }),
+        body: JSON.stringify({ serverCode: server, mode: "SIEGE", teamNo: 1, territoryCode }),
       });
-      setBattle(data.battle);
+      setBattle(toBattleState(data.battle));
       setCompleteView("battle");
+      const world = await apiRequest<{ territories: WorldTerritory[]; controlCounts: {WEI:number;SHU:number;WU:number;QUN:number;NEUTRAL:number} }>(`/api/world/territories?serverCode=${encodeURIComponent(server)}`);
+      setWorldTerritories(world.territories);
+      setWorldControlCounts(world.controlCounts);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Không thể bắt đầu công thành.");
-      try {
-        const world = await apiRequest<{ territories: WorldTerritory[]; controlCounts: {WEI:number;SHU:number;WU:number;QUN:number;NEUTRAL:number} }>(`/api/world/territories?serverCode=${encodeURIComponent(server)}`);
-        setWorldTerritories(world.territories);
-        setWorldControlCounts(world.controlCounts);
-      } catch { /* retain the current map if refresh fails */ }
     } finally {
       setBattleBusy(false);
     }
@@ -449,11 +485,11 @@ export default function App() {
     setError("");
     setBattleBusy(true);
     try {
-      const data = await apiRequest<{ battle: BattleState }>("/api/battles/start", {
+      const data = await apiRequest<{ battle: AutoBattleResult }>("/api/army-battles/start", {
         method: "POST",
-        body: JSON.stringify({ serverCode: server, stageCode: selectedStageCode }),
+        body: JSON.stringify({ serverCode: server, mode: "CAMPAIGN", teamNo: 1, stageCode: selectedStageCode }),
       });
-      setBattle(data.battle);
+      setBattle(toBattleState(data.battle));
       setCompleteView("battle");
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Không thể bắt đầu trận chiến.");

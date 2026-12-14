@@ -329,6 +329,7 @@ export default function App() {
       setNationOffices(offices);
       await refreshBattleArmies();
       setSelectedTerritoryCode(data.territories[0]?.code ?? "");
+      setWorldMapZoom(1);
       setCompleteView("world");
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Không thể tải bản đồ thiên hạ.");
@@ -601,6 +602,12 @@ export default function App() {
   return (
     <main className={`game-shell ${step === "complete" ? "game-shell-live" : ""}`}>
       <div className="ambient ambient-one" /><div className="ambient ambient-two" />
+      {step === "complete" && battleBusy && <div className="game-loading-overlay" role="status" aria-live="polite">
+        <span className="game-loading-seal">華</span>
+        <strong>ĐANG ĐIỀU HÀNH THIÊN HẠ</strong>
+        <small>Đang đồng bộ dữ liệu với máy chủ · Vui lòng chờ</small>
+        <i />
+      </div>}
       <header className="site-header">
         <a className="wordmark" href="#" onClick={(event) => { event.preventDefault(); resetDemo(); }}>
           <span className="wordmark-seal">華</span><span><strong>HOA LINH</strong><small>TAM QUỐC TRUYỀN KỲ</small></span>

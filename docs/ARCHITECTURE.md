@@ -86,3 +86,11 @@ The authenticated character profile links to a read-only Hero Gallery. The front
 - PvE victory grants the stage EXP reward to the character and participating hero.
 - Hero EXP and level use the existing `character_heroes` fields; level-up calculations run server-side in the battle transaction.
 - Current threshold and cap are prototype values and must be balanced before release.
+
+
+## Active skills and mana (Phase 4.5)
+- `hero_skills` stores skill mana cost and power percentage.
+- Battle sessions snapshot the selected active skill and persist current/max mana.
+- Normal attacks and enemy counterattacks build mana; skill use consumes mana.
+- The battle API validates resources and calculates damage server-side under the battle-session row lock.
+- Current costs, mana gain, and skill power are prototype tuning values, not final combat design.

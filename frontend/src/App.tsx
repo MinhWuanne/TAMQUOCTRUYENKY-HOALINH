@@ -6,6 +6,7 @@ type Nation = { code: NationCode; name: string; title: string; motto: string; de
 type GameServer = { id: string; code: string; name: string; status: "OPEN" | "MAINTENANCE" | "CLOSED" };
 type CharacterProfile = { id: string; serverId: string; displayName: string; nation: NationCode };
 type CharacterDetail = CharacterProfile & { serverCode: string; serverName: string; level: number; experience: number; createdAt: string; inventory: { code: string; name: string; quantity: number }[] };
+type WorldTerritory = { code:string; name:string; regionName:string; description:string; mapX:number; mapY:number; ownerNation:NationCode|null; garrisonHp:number; garrisonAttack:number; garrisonDefense:number; captureThreshold:number };
 type QuestEntry = { code: string; title: string; description: string; target: number; progress: number; rewardExp: number; rewardStones: number; claimed: boolean; completed: boolean };
 type EquipmentEntry = { code: string; name: string; slot_code: "WEAPON" | "ARMOR" | "ACCESSORY"; description: string; hp_bonus: number; attack_bonus: number; defense_bonus: number; instance_id: string | null; enhancement_level: number | null; equipped_slot: string | null };
 type FormationHero = { instanceId: string; name: string; title: string; level: number; stars: number };
@@ -61,7 +62,7 @@ export default function App() {
   const [accountEmail, setAccountEmail] = useState("");
   const [profile, setProfile] = useState<CharacterDetail | null>(null);
   const [renameName, setRenameName] = useState("");
-  const [completeView, setCompleteView] = useState<"profile" | "heroes" | "battle" | "campaign" | "formation" | "equipment" | "quests">("profile");
+  const [completeView, setCompleteView] = useState<"profile" | "heroes" | "battle" | "campaign" | "formation" | "equipment" | "quests" | "world">("profile");
   const [heroCatalog, setHeroCatalog] = useState<HeroCatalogEntry[]>([]);
   const [ownedHeroes, setOwnedHeroes] = useState<OwnedHero[]>([]);
   const [heroNationFilter, setHeroNationFilter] = useState<"ALL" | NationCode>("ALL");
@@ -76,6 +77,9 @@ export default function App() {
   const [equipmentEntries, setEquipmentEntries] = useState<EquipmentEntry[]>([]);
   const [smithingStones, setSmithingStones] = useState(0);
   const [questEntries, setQuestEntries] = useState<QuestEntry[]>([]);
+  const [worldTerritories, setWorldTerritories] = useState<WorldTerritory[]>([]);
+  const [worldControlCounts, setWorldControlCounts] = useState({WEI:0,SHU:0,WU:0,NEUTRAL:0});
+  const [selectedTerritoryCode, setSelectedTerritoryCode] = useState("");
   const [selectedStageCode, setSelectedStageCode] = useState("CHAPTER_1_STAGE_1");
   const [battleBusy, setBattleBusy] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -214,6 +218,22 @@ export default function App() {
       setError(requestError instanceof Error ? requestError.message : "Không thể tải danh tướng.");
     } finally {
       setHeroesLoading(false);
+    }
+  }
+
+  async function openWorldMap() {
+    setError("");
+    setBattleBusy(true);
+    try {
+      const data = await apiRequest<{ territories: WorldTerritory[]; controlCounts: {WEI:number;SHU:number;WU:number;NEUTRAL:number} }>(`/api/world/territories?serverCode=${encodeURIComponent(server)}`);
+      setWorldTerritories(data.territories);
+      setWorldControlCounts(data.controlCounts);
+      setSelectedTerritoryCode(data.territories[0]?.code ?? "");
+      setCompleteView("world");
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Không thể tải bản đồ thiên hạ.");
+    } finally {
+      setBattleBusy(false);
     }
   }
 
@@ -497,6 +517,7 @@ export default function App() {
           <button className="primary-button" onClick={openFormation} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "THIẾT LẬP ĐỘI HÌNH"} <span>⚑</span></button>
           <button className="primary-button" onClick={openEquipment} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "TRANG BỊ & CƯỜNG HÓA"} <span>✦</span></button>
           <button className="primary-button" onClick={openQuests} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "NHIỆM VỤ & THƯỞNG"} <span>📜</span></button>
+          <button className="primary-button" onClick={openWorldMap} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "BẢN ĐỒ THIÊN HẠ"} <span>🗺</span></button>
           <button className="primary-button" onClick={openHeroGallery} disabled={heroesLoading}>{heroesLoading ? "ĐANG TẢI DANH TƯỚNG..." : "KHÁM PHÁ DANH TƯỚNG"} <span>↗</span></button>
           <button className="text-button" onClick={resetDemo}>ĐĂNG XUẤT <span>↻</span></button>
         </div>}
@@ -535,6 +556,31 @@ export default function App() {
         </div>}
 
 
+
+        {step === "complete" && completeView === "world" && <div className="step-content world-screen">
+          <div className="hero-gallery-heading">
+            <div><span className="section-kicker">THIÊN HẠ · CƯƠNG VỰC</span><h3>Bản Đồ Tam Quốc</h3><p>Lãnh thổ được lưu độc lập trên từng máy chủ. Chủ thành hiện tại được duy trì liên tục, không tự đặt lại theo ngày.</p></div>
+            <button className="text-button" onClick={() => setCompleteView("profile")}>← Hồ sơ nhân vật</button>
+          </div>
+          <div className="world-control-summary">
+            <div className="wei"><span>NGỤY</span><strong>{worldControlCounts.WEI}</strong><small>THÀNH TRÌ</small></div>
+            <div className="shu"><span>THỤC</span><strong>{worldControlCounts.SHU}</strong><small>THÀNH TRÌ</small></div>
+            <div className="wu"><span>NGÔ</span><strong>{worldControlCounts.WU}</strong><small>THÀNH TRÌ</small></div>
+            <div className="neutral"><span>TRUNG LẬP</span><strong>{worldControlCounts.NEUTRAL}</strong><small>THÀNH TRÌ</small></div>
+          </div>
+          <div className="world-map-board">
+            <div className="world-map-river river-one" /><div className="world-map-river river-two" />
+            <span className="world-map-label north">BẮC CẢNH</span><span className="world-map-label center">TRUNG NGUYÊN</span><span className="world-map-label south">GIANG NAM</span>
+            {worldTerritories.map((territory) => <button key={territory.code} className={`territory-node ${territory.ownerNation?.toLowerCase() ?? "neutral"} ${selectedTerritoryCode===territory.code?"selected":""}`} style={{left:`${territory.mapX}%`,top:`${territory.mapY}%`}} onClick={()=>setSelectedTerritoryCode(territory.code)}>
+              <span>{territory.ownerNation==="WEI"?"魏":territory.ownerNation==="SHU"?"蜀":territory.ownerNation==="WU"?"吳":"城"}</span><strong>{territory.name}</strong>
+            </button>)}
+          </div>
+          {(() => { const selected=worldTerritories.find((item)=>item.code===selectedTerritoryCode); if(!selected)return null; const owner=nations.find((item)=>item.code===selected.ownerNation); return <div className="territory-detail">
+            <div><span className="section-kicker">{selected.regionName}</span><h4>{selected.name}</h4><p>{selected.description}</p></div>
+            <div className="territory-detail-owner"><span>CHỦ THÀNH</span><strong className={selected.ownerNation?.toLowerCase()??"neutral"}>{owner?.name??"Trung lập"}</strong><small>{selected.ownerNation===profile?.nation?"Lãnh thổ thuộc quốc gia của bạn":selected.ownerNation?"Lãnh thổ do quốc gia khác kiểm soát":"Chưa thuộc quyền kiểm soát của quốc gia nào"}</small></div>
+          </div>; })()}
+          {error && <p className="inline-error">{error}</p>}
+        </div>}
 
         {step === "complete" && completeView === "quests" && <div className="step-content quest-screen">
           <div className="hero-gallery-heading">

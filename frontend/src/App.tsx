@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ApiHealth, HeroCatalogEntry, NationCode, OwnedHero } from "@tamquoc/shared";
 import GameScene from "./components/GameScene";
+import PhaserWorldMap from "./components/PhaserWorldMap";
 
 type Step = "account" | "server" | "nation" | "character" | "complete";
 type Nation = { code: NationCode; name: string; title: string; motto: string; description: string; emblem: string; tone: string };
@@ -793,8 +794,8 @@ export default function App() {
             <div className="qun"><span>QUẦN</span><strong>{worldControlCounts.QUN}</strong><small>THÀNH TRÌ</small></div>
             <div className="neutral"><span>TRUNG LẬP</span><strong>{worldControlCounts.NEUTRAL}</strong><small>THÀNH TRÌ</small></div>
           </div>
-          <div className="world-map-board">
-            <div className="world-map-river river-one" /><div className="world-map-river river-two" />
+          <div className="world-map-board world-map-board-phaser">
+            <PhaserWorldMap territories={worldTerritories} selectedCode={selectedTerritoryCode} />
             <span className="world-map-label north">BẮC CẢNH</span><span className="world-map-label center">TRUNG NGUYÊN</span><span className="world-map-label south">GIANG NAM</span>
             {worldTerritories.map((territory) => <button key={territory.code} className={`territory-node ${territory.ownerNation?.toLowerCase() ?? "neutral"} ${selectedTerritoryCode===territory.code?"selected":""}`} style={{left:`${territory.mapX}%`,top:`${territory.mapY}%`}} onClick={()=>setSelectedTerritoryCode(territory.code)}>
               <span>{territory.ownerNation==="WEI"?"魏":territory.ownerNation==="SHU"?"蜀":territory.ownerNation==="WU"?"吳":territory.ownerNation==="QUN"?"群":"城"}</span><strong>{territory.name}</strong>

@@ -356,7 +356,13 @@ armyBattleRouter.get("/opponents", requireAuth, async (req, res) => {
     res.status(400).json({ error: "SERVER_REQUIRED", message: "Vui lòng chọn máy chủ." });
     return;
   }
-  const character = await findCharacter(db as unknown as PoolConnection, req.account!.id, serverCode);
+  const [characterRows] = await db.execute<CharacterRecord[]>(
+    `SELECT c.id,c.server_id,c.nation,c.level
+     FROM player_characters c INNER JOIN game_servers s ON s.id=c.server_id
+     WHERE c.account_id=? AND s.code=? LIMIT 1`,
+    [req.account!.id,serverCode],
+  );
+  const character = characterRows[0];
   if (!character) {
     res.status(404).json({ error: "CHARACTER_NOT_FOUND", message: "Không tìm thấy nhân vật." });
     return;

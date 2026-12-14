@@ -28,6 +28,7 @@ export interface BattleUnit {
   speed: number;
   rage: number;
   skill: BattleSkill | null;
+  passives?: BattlePassive[];
   effects: Array<{ type: ControlEffect; remainingActions: number }>;
   revived: boolean;
 }
@@ -60,6 +61,8 @@ export interface BattleSimulationResult {
   status: "VICTORY" | "DEFEAT" | "DRAW";
   winner: BattleSide | null;
   firstSide: BattleSide;
+  effectivePowerA: number;
+  effectivePowerB: number;
   cycles: number;
   sideA: Array<BattleUnit | null>;
   sideB: Array<BattleUnit | null>;
@@ -211,7 +214,7 @@ export function simulateBattle(input: BattleSimulationInput): BattleSimulationRe
             for (const target of targets) {
               const damage = applyDamage(actor, target, skill.powerPercent);
               totalDamage += damage;
-              if (effect === "STUN" && target.hp > 0) target.effects.push({ type: "STUN", remainingActions: Math.max(1, skill.durationActions ?? skill.effectValue ?? 1) });
+              if ((effect === "STUN" || effect === "SEAL" || effect === "SILENCE") && target.hp > 0) target.effects.push({ type: effect, remainingActions: Math.max(1, skill.durationActions ?? skill.effectValue ?? 1) });
               if (effect === "RAGE_DRAIN") target.rage = Math.max(0, target.rage - Math.max(1, skill.effectValue ?? 25));
             }
             log.push({ sequence, cycle, side, slot, actor: actor.name, action: "SKILL", target: targets.map((unit) => unit.name).join(", ") || undefined, damage: totalDamage, rageAfter: actor.rage, message: `${actor.name} thi triển ${skill.name}, gây tổng ${totalDamage} sát thương.` });
@@ -248,5 +251,5 @@ export function simulateBattle(input: BattleSimulationInput): BattleSimulationRe
   const aliveA = livingCount(sideA);
   const aliveB = livingCount(sideB);
   const winner = aliveA === aliveB ? null : aliveA > aliveB ? "A" : "B";
-  return { status: winner ? "VICTORY" : "DRAW", winner, firstSide, cycles, sideA, sideB, log };
+  return { status: winner ? "VICTORY" : "DRAW", winner, firstSide, effectivePowerA, effectivePowerB, cycles, sideA, sideB, log };
 }

@@ -15,7 +15,7 @@ type CharacterRow = RowDataPacket & {
   id: string;
   server_id: string;
   display_name: string;
-  nation: "WEI" | "SHU" | "WU";
+  nation: "WEI" | "SHU" | "WU" | "QUN";
 };
 
 export const apiRouter = Router();
@@ -65,7 +65,7 @@ apiRouter.post("/characters", requireAuth, async (req, res) => {
     res.status(400).json({ error: "SERVER_REQUIRED", message: "Vui lòng chọn máy chủ." });
     return;
   }
-  if (!["WEI", "SHU", "WU"].includes(nation)) {
+  if (!["WEI", "SHU", "WU", "QUN"].includes(nation)) {
     res.status(400).json({ error: "INVALID_NATION", message: "Quốc gia không hợp lệ." });
     return;
   }
@@ -157,7 +157,7 @@ type CharacterProfileRow = RowDataPacket & {
   server_code: string;
   server_name: string;
   display_name: string;
-  nation: "WEI" | "SHU" | "WU";
+  nation: "WEI" | "SHU" | "WU" | "QUN";
   level: number;
   experience: number;
   created_at: Date | string;
@@ -300,7 +300,7 @@ type HeroCatalogRow = RowDataPacket & {
   code: string;
   name: string;
   title: string;
-  nation: "WEI" | "SHU" | "WU";
+  nation: "WEI" | "SHU" | "WU" | "QUN";
   rarity_code: string;
   role_code: string;
   base_hp: number;
@@ -325,7 +325,7 @@ type OwnedHeroRow = RowDataPacket & {
   code: string;
   name: string;
   title: string;
-  nation: "WEI" | "SHU" | "WU";
+  nation: "WEI" | "SHU" | "WU" | "QUN";
   rarity_code: string;
   role_code: string;
   base_hp: number;
@@ -341,7 +341,7 @@ type OwnedHeroRow = RowDataPacket & {
 
 apiRouter.get("/heroes/catalog", requireAuth, async (req, res) => {
   const nationCode = typeof req.query.nationCode === "string" ? req.query.nationCode : "";
-  if (nationCode && !["WEI", "SHU", "WU"].includes(nationCode)) {
+  if (nationCode && !["WEI", "SHU", "WU", "QUN"].includes(nationCode)) {
     res.status(400).json({ error: "INVALID_NATION", message: "Quốc gia không hợp lệ." });
     return;
   }

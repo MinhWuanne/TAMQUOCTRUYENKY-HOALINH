@@ -452,7 +452,7 @@ type BattleHeroRow = RowDataPacket & {
   base_hp: number; base_attack: number; base_defense: number;
 };
 type BattleSessionRow = RowDataPacket & {
-  id: string; character_id: string; hero_instance_id: string; enemy_name: string;
+  id: string; character_id: string; hero_instance_id: string; hero_name: string; hero_title: string; enemy_name: string;
   player_hp: number; player_max_hp: number; enemy_hp: number; enemy_max_hp: number;
   enemy_attack: number; enemy_defense: number; player_attack: number; player_defense: number;
   turn_no: number; status: "ACTIVE" | "VICTORY" | "DEFEAT"; last_log: string; reward_exp: number;
@@ -508,8 +508,10 @@ apiRouter.post("/battles/:battleId/attack", requireAuth, async (req, res) => {
   try {
     await connection.beginTransaction();
     const [rows] = await connection.execute<BattleSessionRow[]>(
-      `SELECT b.* FROM pve_battle_sessions b
+      `SELECT b.*, h.name AS hero_name, h.title AS hero_title FROM pve_battle_sessions b
        INNER JOIN player_characters c ON c.id = b.character_id
+       INNER JOIN character_heroes ch ON ch.id = b.hero_instance_id
+       INNER JOIN game_heroes h ON h.id = ch.hero_id
        WHERE b.id = ? AND c.account_id = ? LIMIT 1 FOR UPDATE`, [battleId, req.account!.id]);
     const battle = rows[0];
     if (!battle) { await connection.rollback(); res.status(404).json({ error: "BATTLE_NOT_FOUND", message: "Không tìm thấy trận chiến." }); return; }
@@ -541,7 +543,7 @@ apiRouter.post("/battles/:battleId/attack", requireAuth, async (req, res) => {
     await connection.commit();
     res.json({ battle: {
       battleId, status, turn: nextTurn,
-      hero: { hp: playerHp, maxHp: battle.player_max_hp },
+      hero: { name: battle.hero_name, title: battle.hero_title, hp: playerHp, maxHp: battle.player_max_hp },
       enemy: { name: battle.enemy_name, hp: enemyHp, maxHp: battle.enemy_max_hp },
       lastLog: log, rewardExp,
     }});

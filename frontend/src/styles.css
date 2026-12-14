@@ -104,3 +104,20 @@ button{cursor:pointer}
 .battle-result .primary-button{width:min(300px,100%);margin:auto}
 .battle-entry-button{margin-bottom:10px}
 @media(max-width:620px){.battle-arena{grid-template-columns:1fr;gap:10px;padding:15px}.battle-versus{font-size:14px;padding:2px}.battle-unit{padding:14px}.battle-unit-seal{width:58px;height:58px;font-size:28px;margin-bottom:10px}.battle-unit h4{font-size:16px}}
+
+
+/* Phase 4.3 – PvE campaign map */
+.campaign-stage-list{display:flex;flex-direction:column;gap:10px;margin:20px 0}
+.campaign-stage{width:100%;display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:14px;align-items:center;text-align:left;padding:16px;background:linear-gradient(145deg,#1a2432,#101722);border:1px solid #ffffff18;color:#e7dfd0;cursor:pointer}
+.campaign-stage.selected{border-color:#c5a36c;box-shadow:inset 0 0 0 1px #c5a36c30}
+.campaign-stage.locked{opacity:.48;cursor:not-allowed}
+.campaign-stage.cleared{border-color:#81936d66}
+.campaign-stage-number{width:42px;height:42px;display:grid;place-items:center;border:1px solid #b9945d77;color:#d3b477;font:600 17px Cinzel,serif}
+.campaign-stage-copy{display:flex;flex-direction:column;gap:5px;min-width:0}
+.campaign-stage-copy small{font-size:8px;color:#c5a36c;letter-spacing:.13em}
+.campaign-stage-copy strong{font:600 16px "Noto Serif SC",serif}
+.campaign-stage-copy span{font-size:9px;line-height:1.6;color:#a1aab5}
+.campaign-stage-copy em{font-style:normal;font-size:8px;color:#c4a36b}
+.campaign-stage-status{font-size:8px;letter-spacing:.1em;color:#c5a36c;white-space:nowrap}
+.campaign-stage.cleared .campaign-stage-status{color:#a9bb8b}
+@media(max-width:560px){.campaign-stage{grid-template-columns:36px minmax(0,1fr);gap:10px;padding:12px}.campaign-stage-number{width:34px;height:34px}.campaign-stage-status{grid-column:2}}

@@ -50,3 +50,8 @@ Dự án sử dụng monorepo với ba workspace:
 - Owned hero instances are stored in `character_heroes` and linked to a character, so ownership is isolated by game server through the character relationship.
 - Read APIs expose the active catalog and the authenticated character's roster: `GET /api/heroes/catalog` and `GET /api/heroes/roster?serverCode=...`.
 - No hero definitions are seeded in this foundation migration. Hero content, recruitment costs, duplicate handling, progression costs, formation rules and battle behavior remain separate design decisions.
+
+
+## Hero Gallery (Phase 3.2)
+
+The authenticated character profile links to a read-only Hero Gallery. The frontend loads the shared hero catalog and the current character's server-scoped roster, then provides name/title search, nation and rarity filters, base-stat and skill details, and an ownership indicator. The gallery intentionally displays an empty state until approved hero definitions are seeded. It does not grant, upgrade, summon, or otherwise mutate hero ownership.

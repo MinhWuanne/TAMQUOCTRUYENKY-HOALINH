@@ -839,6 +839,196 @@ apiRouter.post("/formation/assign", requireAuth, async (req, res) => {
 });
 
 
+
+type ArmyCharacterRow = RowDataPacket & { id: string; level: number };
+type ArmyRow = RowDataPacket & { id: string; team_no: number; team_name: string; formation_type: "ODD" | "EVEN" };
+type ArmySlotRow = RowDataPacket & { army_id: string; slot_no: number; instance_id: string; name: string; title: string; level: number; stars: number };
+type ArmyRosterRow = RowDataPacket & { instance_id: string; name: string; title: string; level: number; stars: number };
+
+const activeArmySlots = (formationType: "ODD" | "EVEN") =>
+  formationType === "ODD" ? [1, 3, 5] : [2, 4, 6];
+
+async function ensureUnlockedArmies(connection: Awaited<ReturnType<typeof db.getConnection>>, characterId: string, level: number) {
+  await connection.execute(
+    "INSERT IGNORE INTO character_armies (id,character_id,team_no,team_name,formation_type) VALUES (?,?,1,'Đội hình 1','ODD')",
+    [randomUUID(), characterId],
+  );
+  if (level >= 14) {
+    await connection.execute(
+      "INSERT IGNORE INTO character_armies (id,character_id,team_no,team_name,formation_type) VALUES (?,?,2,'Đội hình 2','ODD')",
+      [randomUUID(), characterId],
+    );
+  }
+  if (level >= 36) {
+    await connection.execute(
+      "INSERT IGNORE INTO character_armies (id,character_id,team_no,team_name,formation_type) VALUES (?,?,3,'Đội hình 3','ODD')",
+      [randomUUID(), characterId],
+    );
+  }
+}
+
+// New multi-army API. The legacy /formation endpoints remain available while
+// the client is migrated, but new gameplay should use these endpoints.
+apiRouter.get("/formation/armies", requireAuth, async (req, res) => {
+  const serverCode = typeof req.query.serverCode === "string" ? req.query.serverCode : "";
+  if (!serverCode) { res.status(400).json({ error: "SERVER_REQUIRED", message: "Vui lòng chọn máy chủ." }); return; }
+  const [characters] = await db.execute<ArmyCharacterRow[]>(
+    `SELECT c.id,c.level FROM player_characters c
+     INNER JOIN game_servers s ON s.id=c.server_id
+     WHERE c.account_id=? AND s.code=? LIMIT 1`,
+    [req.account!.id, serverCode],
+  );
+  const character = characters[0];
+  if (!character) { res.status(404).json({ error: "CHARACTER_NOT_FOUND", message: "Không tìm thấy nhân vật." }); return; }
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    await ensureUnlockedArmies(connection, character.id, character.level);
+    const [armies] = await connection.execute<ArmyRow[]>(
+      "SELECT id,team_no,team_name,formation_type FROM character_armies WHERE character_id=? ORDER BY team_no",
+      [character.id],
+    );
+    const [slots] = await connection.execute<ArmySlotRow[]>(
+      `SELECT s.army_id,s.slot_no,ch.id AS instance_id,h.name,h.title,ch.level,ch.stars
+       FROM character_army_slots s
+       INNER JOIN character_heroes ch ON ch.id=s.hero_instance_id
+       INNER JOIN game_heroes h ON h.id=ch.hero_id
+       INNER JOIN character_armies a ON a.id=s.army_id
+       WHERE a.character_id=? ORDER BY a.team_no,s.slot_no`,
+      [character.id],
+    );
+    const [roster] = await connection.execute<ArmyRosterRow[]>(
+      `SELECT ch.id AS instance_id,h.name,h.title,ch.level,ch.stars
+       FROM character_heroes ch INNER JOIN game_heroes h ON h.id=ch.hero_id
+       WHERE ch.character_id=? ORDER BY ch.level DESC,ch.stars DESC,h.name`,
+      [character.id],
+    );
+    await connection.commit();
+    res.json({
+      characterLevel: character.level,
+      armies: armies.map((army) => ({
+        teamNo: army.team_no,
+        teamName: army.team_name,
+        formationType: army.formation_type,
+        activeSlots: activeArmySlots(army.formation_type),
+        slots: [1,2,3,4,5,6].map((slotNo) => {
+          const hero = slots.find((item) => item.army_id === army.id && item.slot_no === slotNo);
+          return { slot: slotNo, active: activeArmySlots(army.formation_type).includes(slotNo),
+            hero: hero ? { instanceId: hero.instance_id, name: hero.name, title: hero.title, level: hero.level, stars: hero.stars } : null };
+        }),
+      })),
+      roster: roster.map((hero) => ({ instanceId: hero.instance_id, name: hero.name, title: hero.title, level: hero.level, stars: hero.stars })),
+    });
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally { connection.release(); }
+});
+
+apiRouter.post("/formation/armies/assign", requireAuth, async (req, res) => {
+  const serverCode = typeof req.body?.serverCode === "string" ? req.body.serverCode : "";
+  const teamNo = Number(req.body?.teamNo);
+  const slotNo = Number(req.body?.slot);
+  const formationType = req.body?.formationType === "EVEN" ? "EVEN" : "ODD";
+  const heroInstanceId = req.body?.heroInstanceId === null ? null :
+    typeof req.body?.heroInstanceId === "string" ? req.body.heroInstanceId : "";
+  if (!serverCode || ![1,2,3].includes(teamNo) || ![1,2,3,4,5,6].includes(slotNo) || heroInstanceId === "") {
+    res.status(400).json({ error: "INVALID_FORMATION", message: "Thông tin đội hình không hợp lệ." }); return;
+  }
+  if (!activeArmySlots(formationType).includes(slotNo)) {
+    res.status(400).json({ error: "INACTIVE_FORMATION_SLOT", message: "Vị trí này không thuộc kiểu bố trận đã chọn." }); return;
+  }
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [characters] = await connection.execute<ArmyCharacterRow[]>(
+      `SELECT c.id,c.level FROM player_characters c
+       INNER JOIN game_servers s ON s.id=c.server_id
+       WHERE c.account_id=? AND s.code=? LIMIT 1 FOR UPDATE`,
+      [req.account!.id, serverCode],
+    );
+    const character = characters[0];
+    if (!character) { await connection.rollback(); res.status(404).json({ error: "CHARACTER_NOT_FOUND", message: "Không tìm thấy nhân vật." }); return; }
+    const requiredLevel = teamNo === 1 ? 1 : teamNo === 2 ? 14 : 36;
+    if (character.level < requiredLevel) {
+      await connection.rollback();
+      res.status(403).json({ error: "ARMY_LOCKED", message: `Đội hình ${teamNo} mở ở cấp ${requiredLevel}.` }); return;
+    }
+    await ensureUnlockedArmies(connection, character.id, character.level);
+    const [armyRows] = await connection.execute<ArmyRow[]>(
+      "SELECT id,team_no,team_name,formation_type FROM character_armies WHERE character_id=? AND team_no=? LIMIT 1 FOR UPDATE",
+      [character.id, teamNo],
+    );
+    const army = armyRows[0];
+    if (!army) { await connection.rollback(); res.status(404).json({ error: "ARMY_NOT_FOUND", message: "Không tìm thấy đội hình." }); return; }
+    await connection.execute("UPDATE character_armies SET formation_type=? WHERE id=?", [formationType, army.id]);
+    if (heroInstanceId) {
+      const [owned] = await connection.execute<(RowDataPacket & { id: string })[]>(
+        "SELECT id FROM character_heroes WHERE id=? AND character_id=? LIMIT 1",
+        [heroInstanceId, character.id],
+      );
+      if (!owned[0]) { await connection.rollback(); res.status(403).json({ error: "HERO_NOT_OWNED", message: "Danh tướng không thuộc nhân vật này." }); return; }
+      await connection.execute(
+        "DELETE s FROM character_army_slots s INNER JOIN character_armies a ON a.id=s.army_id WHERE a.character_id=? AND s.hero_instance_id=?",
+        [character.id, heroInstanceId],
+      );
+      await connection.execute(
+        "INSERT INTO character_army_slots (army_id,slot_no,hero_instance_id) VALUES (?,?,?) ON DUPLICATE KEY UPDATE hero_instance_id=VALUES(hero_instance_id),assigned_at=CURRENT_TIMESTAMP(3)",
+        [army.id, slotNo, heroInstanceId],
+      );
+    } else {
+      await connection.execute("DELETE FROM character_army_slots WHERE army_id=? AND slot_no=?", [army.id, slotNo]);
+    }
+    await connection.commit();
+    res.json({ success: true, teamNo, formationType, slot: slotNo });
+  } catch (error) {
+    await connection.rollback();
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "ER_DUP_ENTRY") {
+      res.status(409).json({ error: "HERO_ALREADY_ASSIGNED", message: "Danh tướng này đã được bố trí trong đội hình khác." });
+      return;
+    }
+    throw error;
+  } finally { connection.release(); }
+});
+
+apiRouter.post("/formation/armies/type", requireAuth, async (req, res) => {
+  const serverCode = typeof req.body?.serverCode === "string" ? req.body.serverCode : "";
+  const teamNo = Number(req.body?.teamNo);
+  const formationType = req.body?.formationType === "EVEN" ? "EVEN" : req.body?.formationType === "ODD" ? "ODD" : null;
+  if (!serverCode || ![1,2,3].includes(teamNo) || !formationType) {
+    res.status(400).json({ error: "INVALID_FORMATION", message: "Kiểu đội hình không hợp lệ." }); return;
+  }
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [characters] = await connection.execute<ArmyCharacterRow[]>(
+      `SELECT c.id,c.level FROM player_characters c
+       INNER JOIN game_servers s ON s.id=c.server_id
+       WHERE c.account_id=? AND s.code=? LIMIT 1 FOR UPDATE`,
+      [req.account!.id, serverCode],
+    );
+    const character = characters[0];
+    if (!character) { await connection.rollback(); res.status(404).json({ error: "CHARACTER_NOT_FOUND", message: "Không tìm thấy nhân vật." }); return; }
+    const requiredLevel = teamNo === 1 ? 1 : teamNo === 2 ? 14 : 36;
+    if (character.level < requiredLevel) { await connection.rollback(); res.status(403).json({ error: "ARMY_LOCKED", message: `Đội hình ${teamNo} mở ở cấp ${requiredLevel}.` }); return; }
+    await ensureUnlockedArmies(connection, character.id, character.level);
+    const [armyRows] = await connection.execute<ArmyRow[]>(
+      "SELECT id,team_no,team_name,formation_type FROM character_armies WHERE character_id=? AND team_no=? LIMIT 1 FOR UPDATE",
+      [character.id, teamNo],
+    );
+    const army = armyRows[0];
+    if (!army) { await connection.rollback(); res.status(404).json({ error: "ARMY_NOT_FOUND", message: "Không tìm thấy đội hình." }); return; }
+    await connection.execute("UPDATE character_armies SET formation_type=? WHERE id=?", [formationType, army.id]);
+    const allowed = activeArmySlots(formationType);
+    await connection.execute("DELETE FROM character_army_slots WHERE army_id=? AND slot_no NOT IN (?,?,?)", [army.id, ...allowed]);
+    await connection.commit();
+    res.json({ success: true, teamNo, formationType, activeSlots: allowed });
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally { connection.release(); }
+});
+
 apiRouter.get("/equipment", requireAuth, async (req, res) => {
   const serverCode=typeof req.query.serverCode==="string"?req.query.serverCode:"";
   if(!serverCode){res.status(400).json({error:"SERVER_REQUIRED",message:"Vui lòng chọn máy chủ."});return;}

@@ -54,6 +54,7 @@ export interface BattleLogEntry {
   actor: string;
   action: "NORMAL" | "SKILL" | "SKIP" | "DEFEAT" | "REVIVE";
   target?: string;
+  targetSlots?: number[];
   damage?: number;
   healing?: number;
   rageAfter?: number;
@@ -224,11 +225,11 @@ export function simulateBattle(input: BattleSimulationInput): BattleSimulationRe
               if (effect === "REVIVE") {
                 target.hp = Math.min(target.maxHp, amount);
                 target.revived = true;
-                log.push({ sequence, cycle, side, slot, actor: actor.name, action: "REVIVE", target: target.name, healing: target.hp, rageAfter: actor.rage, message: `${actor.name} dùng ${skill.name}, hồi sinh ${target.name}.`, state: snapshotBattleState(sideA, sideB) });
+                log.push({ sequence, cycle, side, slot, actor: actor.name, action: "REVIVE", target: target.name, targetSlots: [target.slot], healing: target.hp, rageAfter: actor.rage, message: `${actor.name} dùng ${skill.name}, hồi sinh ${target.name}.`, state: snapshotBattleState(sideA, sideB) });
               } else {
                 const before = target.hp;
                 target.hp = Math.min(target.maxHp, target.hp + amount);
-                log.push({ sequence, cycle, side, slot, actor: actor.name, action: "SKILL", target: target.name, healing: target.hp - before, rageAfter: actor.rage, message: `${actor.name} dùng ${skill.name}, hồi ${target.hp - before} HP cho ${target.name}.`, state: snapshotBattleState(sideA, sideB) });
+                log.push({ sequence, cycle, side, slot, actor: actor.name, action: "SKILL", target: target.name, targetSlots: [target.slot], healing: target.hp - before, rageAfter: actor.rage, message: `${actor.name} dùng ${skill.name}, hồi ${target.hp - before} HP cho ${target.name}.`, state: snapshotBattleState(sideA, sideB) });
               }
             } else {
               log.push({ sequence, cycle, side, slot, actor: actor.name, action: "SKILL", rageAfter: actor.rage, message: `${actor.name} dùng ${skill.name} nhưng không có mục tiêu phù hợp.`, state: snapshotBattleState(sideA, sideB) });
@@ -244,7 +245,7 @@ export function simulateBattle(input: BattleSimulationInput): BattleSimulationRe
               if ((effect === "STUN" || effect === "SEAL" || effect === "SILENCE") && target.hp > 0) target.effects.push({ type: effect, remainingActions: Math.max(1, skill.durationActions ?? skill.effectValue ?? 1) });
               if (effect === "RAGE_DRAIN") target.rage = Math.max(0, target.rage - Math.max(1, skill.effectValue ?? 25));
             }
-            log.push({ sequence, cycle, side, slot, actor: actor.name, action: "SKILL", target: targets.map((unit) => unit.name).join(", ") || undefined, damage: totalDamage, rageAfter: actor.rage, message: `${actor.name} thi triển ${skill.name}, gây tổng ${totalDamage} sát thương.`, state: snapshotBattleState(sideA, sideB) });
+            log.push({ sequence, cycle, side, slot, actor: actor.name, action: "SKILL", target: targets.map((unit) => unit.name).join(", ") || undefined, targetSlots: targets.map((unit) => unit.slot), damage: totalDamage, rageAfter: actor.rage, message: `${actor.name} thi triển ${skill.name}, gây tổng ${totalDamage} sát thương.`, state: snapshotBattleState(sideA, sideB) });
             for (const target of targets) {
               if (target.hp === 0) {
                 log.push({ sequence: ++sequence, cycle, side: side === "A" ? "B" : "A", slot: target.slot, actor: target.name, action: "DEFEAT", message: `${target.name} bị đánh bại.`, state: snapshotBattleState(sideA, sideB) });
@@ -259,7 +260,7 @@ export function simulateBattle(input: BattleSimulationInput): BattleSimulationRe
             .filter((passive) => passive.trigger === "ON_ATTACK" && passive.effect === "RAGE_GAIN_UP")
             .reduce((sum, passive) => sum + passive.value, 0);
           actor.rage = Math.min(MAX_RAGE, actor.rage + NORMAL_RAGE_GAIN + rageBonus);
-          log.push({ sequence, cycle, side, slot, actor: actor.name, action: "NORMAL", target: target.name, damage, rageAfter: actor.rage, message: `${actor.name} tấn công ${target.name}, gây ${damage} sát thương.`, state: snapshotBattleState(sideA, sideB) });
+          log.push({ sequence, cycle, side, slot, actor: actor.name, action: "NORMAL", target: target.name, targetSlots: [target.slot], damage, rageAfter: actor.rage, message: `${actor.name} tấn công ${target.name}, gây ${damage} sát thương.`, state: snapshotBattleState(sideA, sideB) });
           if (target.hp === 0) {
             log.push({ sequence: ++sequence, cycle, side: side === "A" ? "B" : "A", slot: target.slot, actor: target.name, action: "DEFEAT", message: `${target.name} bị đánh bại.`, state: snapshotBattleState(sideA, sideB) });
           }

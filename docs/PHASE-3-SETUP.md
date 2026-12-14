@@ -161,3 +161,24 @@ The battle arena now offers:
 Starter active skills use the existing `hero_skills` catalog records. The selected skill is snapshotted into the battle session so later catalog edits do not alter an ongoing battle. If the hero has no unlocked active skill, the skill action is unavailable.
 
 These are prototype values only. Shared/individual team mana, skill targeting, cooldowns, status effects, passive skills, and final turn-order rules remain undecided. Verify that normal attacks build mana, skill use is rejected before the cost is met, a ready skill spends mana and deals increased damage, and refresh/reload does not reset battle mana. Apply migration 008 once only.
+
+
+## Phase 5.2 – Equipment, rewards and enhancement
+
+Apply `backend/migrations/009_equipment_progression.sql` once after migration 008. It creates a shared equipment catalog and per-character equipment ownership, adds first-clear gear rewards to the three initial campaign stages, and seeds the `SMITHING_STONE` material. It does not delete or reset existing player data.
+
+First-clear stage rewards:
+- Stage 1: Thiết Kiếm Sơn Lộ (weapon, attack bonus).
+- Stage 2: Giáp Hộ Vệ Cũ (armor, HP and defense bonuses).
+- Stage 3: Hộ Tâm Ngọc Bội (accessory, balanced bonuses).
+
+Every PvE victory also grants one Đá Rèn. Equipment copies are unique per character and equipment code; repeating a cleared stage does not create duplicate copies. The character can equip one item per equipment slot. Enhancement consumes one Đá Rèn per level, up to +10; each enhancement level increases that item's base stat bonuses by 10% in battle calculations.
+
+Authenticated APIs:
+- `GET /api/equipment?serverCode=hoa-linh-01` returns the catalog, ownership/equipped state, enhancement level and stone count.
+- `POST /api/equipment/equip` accepts `{ "serverCode":"hoa-linh-01", "equipmentId":"...", "equipped":true }`; set equipped false to unequip.
+- `POST /api/equipment/enhance` accepts `{ "serverCode":"hoa-linh-01", "equipmentId":"..." }`.
+
+Battle start snapshots the equipped gear bonuses into the battle's existing attack/defense/HP values. Changing gear does not retroactively modify an active battle. Enhancement values and gear bonuses are initial tuning values, not final balance.
+
+Verification: clear stage 1 and confirm the weapon appears in **TRANG BỊ & CƯỜNG HÓA**; equip it and start a new battle to confirm the general's damage increases; win another stage to obtain Đá Rèn; enhance the weapon and confirm the displayed level increments; verify the material count decreases by one. Apply migration 009 once only.

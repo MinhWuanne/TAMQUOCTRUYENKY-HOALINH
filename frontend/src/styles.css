@@ -590,3 +590,56 @@ button{cursor:pointer}
   .game-shell-live .capital-hotspot-copy small{display:none}
   .game-world-dock button small{letter-spacing:0}
 }
+
+/* Animated 2.5D battlefield replay */
+.battlefield-replay{display:grid;gap:16px;margin:18px 0}
+.battlefield-sky{height:430px;position:relative;overflow:hidden;border:1px solid #806b4d;border-radius:13px;background:linear-gradient(180deg,#8e9c9b 0%,#c0a889 54%,#6c705e 55%,#343b32 100%);isolation:isolate}
+.battlefield-sun{position:absolute;width:108px;height:108px;border-radius:50%;background:radial-gradient(circle,#f8dfaa 0%,#d7b47a 58%,transparent 72%);right:18%;top:12%;opacity:.7}
+.battlefield-mountain{position:absolute;bottom:34%;width:75%;height:45%;background:#626d66;clip-path:polygon(0 100%,19% 43%,29% 68%,52% 0,76% 71%,88% 44%,100% 100%);opacity:.55}
+.mountain-back{left:-9%;transform:scale(1.15);background:#758078}.mountain-front{right:-20%;bottom:31%;background:#4d5c53;transform:scale(.9)}
+.battlefield-ground{position:absolute;inset:51% -10% -22%;background:linear-gradient(180deg,#7b745b,#393c30 75%);clip-path:polygon(12% 0,88% 0,100% 100%,0 100%);transform:perspective(420px) rotateX(8deg)}
+.battlefield-road{position:absolute;inset:0 37%;background:linear-gradient(90deg,transparent,#c0a47a55 28%,#d1b68a88 50%,#c0a47a55 72%,transparent);clip-path:polygon(42% 0,58% 0,100% 100%,0 100%)}
+.battlefield-wall{position:absolute;top:42%;width:24%;height:80px;background:linear-gradient(180deg,#b6a58a,#655e50);border:5px solid #514d43;box-shadow:0 13px 18px #15181188;z-index:2;display:flex;justify-content:space-around;padding-top:8px}
+.battlefield-wall:before{content:"";position:absolute;left:-5px;right:-5px;top:-22px;height:24px;background:repeating-linear-gradient(90deg,#827762 0 23px,#b6a58a 23px 34px);clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}
+.battlefield-wall i{width:12px;height:25px;background:#514d43;opacity:.45}.wall-left{left:-2%;transform:skewY(7deg)}.wall-right{right:-2%;transform:skewY(-7deg)}
+.battlefield-banner{position:absolute;top:20%;z-index:3;width:38px;height:100px;background:#6e2520;clip-path:polygon(0 0,100% 0,100% 78%,50% 100%,0 78%);box-shadow:4px 5px 8px #16130f88;color:#e7d4a5;text-align:center;font-family:serif;font-size:24px;padding-top:15px;animation:banner-wave 3s ease-in-out infinite alternate}
+.banner-left{left:22%}.banner-right{right:22%;background:#263b4c;animation-delay:-1.2s}
+@keyframes banner-wave{from{transform:skewY(-3deg)}to{transform:skewY(4deg)}}
+.battlefield-army{position:absolute;top:14%;display:grid;grid-template-columns:repeat(3,54px);gap:20px 12px;z-index:4}
+.army-a{left:12%}.army-b{right:12%}
+.battlefield-soldier{width:54px;height:76px;position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column;transform:translateY(calc(var(--soldier-index)*3px));transition:filter .25s,transform .25s}
+.soldier-shadow{position:absolute;bottom:5px;width:43px;height:13px;border-radius:50%;background:#171a14aa;filter:blur(4px)}
+.soldier-body{position:relative;width:34px;height:57px;display:block;filter:drop-shadow(2px 3px 2px #17130e88)}
+.soldier-body:before{content:"";position:absolute;top:0;left:8px;width:19px;height:18px;border-radius:50% 50% 38% 38%;background:linear-gradient(90deg,#ad9470,#e0c49a 48%,#796447)}
+.soldier-body:after{content:"";position:absolute;top:15px;left:3px;width:29px;height:34px;background:linear-gradient(90deg,#303c49,#9c3f2d 50%,#4e2020);clip-path:polygon(15% 0,85% 0,100% 100%,0 100%)}
+.army-b .soldier-body:after{background:linear-gradient(90deg,#343d48,#405b70 50%,#1d2b39)}
+.soldier-body i{position:absolute;z-index:2;top:-3px;left:4px;width:27px;height:8px;background:#b89a68;clip-path:polygon(0 0,100% 0,75% 100%,25% 100%)}
+.soldier-body b{position:absolute;z-index:3;top:13px;left:15px;width:4px;height:30px;background:#c7b58f;transform:rotate(16deg)}
+.soldier-body em{position:absolute;z-index:3;top:18px;left:26px;width:13px;height:18px;background:#b18b55;clip-path:polygon(0 0,100% 0,75% 100%,0 72%)}
+.soldier-label{position:absolute;bottom:-9px;max-width:80px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff2d8;font-size:8px;text-shadow:0 2px 3px #17130e}
+.soldier-health{position:absolute;bottom:-17px;width:38px;height:4px;background:#25251f;border:1px solid #c1ad86}
+.soldier-health i{display:block;height:100%;background:#a6bd75}
+.battlefield-soldier.acting{filter:drop-shadow(0 0 9px #f8d58a);transform:translateY(-8px) scale(1.16);z-index:8}
+.battlefield-soldier.targeted{filter:drop-shadow(0 0 8px #e15d46);animation:target-flash .5s ease-in-out 2}
+@keyframes target-flash{50%{filter:brightness(1.8) drop-shadow(0 0 12px #ff674f)}}
+.battlefield-soldier.down{opacity:.28;filter:grayscale(1)}
+.battlefield-clash{position:absolute;left:50%;top:36%;transform:translate(-50%,-50%);display:grid;justify-items:center;color:#f7d28c;text-shadow:0 3px 8px #21180e;opacity:.8}
+.battlefield-clash span{font-size:38px}.battlefield-clash small{font-size:8px;letter-spacing:2px}
+.battlefield-caption{position:absolute;left:50%;bottom:13px;transform:translateX(-50%);width:min(92%,650px);z-index:7;padding:10px 16px;background:#171b19d9;border:1px solid #b89c6a;border-radius:8px;text-align:center;color:#f2e3c6;display:grid;gap:4px}
+.battlefield-caption span,.battlefield-caption small{font-size:9px;letter-spacing:1.5px;color:#c8ae7e}.battlefield-caption strong{font-size:13px;font-weight:600}
+.battlefield-replay-toolbar{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:12px 14px;background:#171c1a;border:1px solid #66563d;border-radius:9px;color:#e8d7b5}
+.battlefield-replay-toolbar>div{display:flex;align-items:center;gap:12px}.battlefield-replay-toolbar strong{font-size:12px}
+.battlefield-replay-toolbar button{background:#a88a55;color:#171713;border:0;border-radius:5px;padding:8px 13px;font-size:10px;font-weight:800;cursor:pointer}
+.battlefield-replay-toolbar input{grid-column:1/-1;width:100%;accent-color:#c5a36a}
+.battlefield-unit-rosters{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.battlefield-roster{padding:12px;background:#171c1a;border:1px solid #514632;border-radius:9px}
+.battlefield-roster-heading{display:flex;justify-content:space-between;gap:8px;color:#e9d9b9;font-size:11px;margin-bottom:10px}.battlefield-roster-heading small{color:#b9a47c;font-size:9px}
+.battlefield-roster-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.battlefield-roster-unit{min-width:0;padding:8px;background:#282d28;border:1px solid #56513f;border-radius:5px;display:grid;gap:4px;color:#e5d8bf}
+.battlefield-roster-unit>span{font-size:8px;color:#b9a47c}.battlefield-roster-unit strong{font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.battlefield-roster-unit small{font-size:8px;color:#c3b89f}
+.battlefield-roster-unit>i{height:4px;background:#49473b}.battlefield-roster-unit>i b{display:block;height:100%;background:#9eaf70}
+.battlefield-roster-unit em{font-size:7px;color:#e4a56c;font-style:normal}.battlefield-roster-unit.active{border-color:#e6c17b;box-shadow:inset 0 0 0 1px #e6c17b66}.battlefield-roster-unit.aimed{background:#49302a;border-color:#d66b55}
+.battlefield-roster-unit.fallen{opacity:.45;filter:grayscale(1)}.battlefield-roster-unit.vacant{opacity:.35}
+.battlefield-current-event{padding:13px 16px;background:#24251f;border-left:3px solid #b99a63;color:#e9d9bb}.battlefield-current-event span{font-size:9px;color:#c5a879;letter-spacing:1px}.battlefield-current-event p{margin:6px 0;font-size:13px}.battlefield-current-event small{font-size:9px;color:#d4ad72}
+@media(max-width:700px){.battlefield-sky{height:360px}.battlefield-army{grid-template-columns:repeat(3,39px);gap:18px 5px;top:18%}.battlefield-soldier{transform:scale(.78) translateY(calc(var(--soldier-index)*2px));transform-origin:top center}.army-a{left:4%}.army-b{right:4%}.battlefield-banner{top:16%;transform:scale(.8)}.battlefield-wall{top:48%;width:22%;height:58px}.battlefield-caption{bottom:8px;padding:8px}.battlefield-caption strong{font-size:11px}.battlefield-unit-rosters{grid-template-columns:1fr}.battlefield-roster-list{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.battlefield-banner,.battlefield-soldier.targeted{animation:none}.battlefield-soldier{transition:none}}

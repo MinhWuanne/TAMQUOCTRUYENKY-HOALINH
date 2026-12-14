@@ -79,3 +79,28 @@ button{cursor:pointer}
 .hero-ownership{border-top:1px solid #ffffff16;margin-top:15px;padding-top:12px;font-size:8px;letter-spacing:.12em;color:#aebc91}
 @media(max-width:760px){.hero-gallery-heading{flex-direction:column}.hero-filter-bar{grid-template-columns:1fr}.hero-gallery-layout{grid-template-columns:1fr}.hero-card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hero-detail-panel{order:-1}}
 @media(max-width:420px){.hero-card-grid{grid-template-columns:1fr 1fr}.hero-card{min-height:175px;padding:12px 7px}.hero-gallery-meta{font-size:8px}}
+
+
+/* Phase 4.2 – PvE battle arena */
+.battle-screen{min-height:520px}
+.battle-arena{display:grid;grid-template-columns:minmax(0,1fr) 54px minmax(0,1fr);gap:15px;align-items:center;padding:28px 20px;background:radial-gradient(ellipse at 50% 50%,#b58a3d16,transparent 68%),#0c121c;border:1px solid #b9945d55}
+.battle-unit{min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:18px 12px;background:linear-gradient(160deg,#1b2533,#101722);border:1px solid #ffffff18}
+.battle-unit-seal{width:76px;height:76px;display:grid;place-items:center;border:1px solid #b9945d;color:#d3b477;font:600 35px "Noto Serif SC",serif;margin-bottom:15px;background:radial-gradient(circle,#b9945d20,transparent 70%)}
+.enemy-unit .battle-unit-seal{border-color:#b96c5c;color:#d38b79}
+.battle-unit h4{font:600 19px "Noto Serif SC",serif;margin:8px 0 3px}
+.battle-unit p{font-size:9px;color:#929ba8;margin:0 0 17px}
+.battle-hp{width:100%;height:9px;background:#303743;border:1px solid #ffffff16;overflow:hidden;margin-bottom:8px}
+.battle-hp span{display:block;height:100%;background:linear-gradient(90deg,#718d61,#b4c48a);transition:width .25s}
+.enemy-hp span{background:linear-gradient(90deg,#8b453f,#d27c68)}
+.battle-unit>small{font-size:8px;color:#aeb7c2;letter-spacing:.05em}
+.battle-versus{font:700 18px Cinzel,serif;color:#c5a36c;text-align:center}
+.battle-status-line{display:flex;justify-content:space-between;padding:13px 2px;border-bottom:1px solid #ffffff18;color:#c6a36b;font-size:9px;letter-spacing:.15em}
+.battle-log{padding:17px;margin:17px 0;background:#ffffff06;border:1px solid #ffffff12}
+.battle-log p{font-size:11px;line-height:1.8;color:#e2d7c5;margin:8px 0 0}
+.battle-action{width:100%;justify-content:center;font-size:11px}
+.battle-result{text-align:center;padding:18px;border:1px solid #b9945d55;background:#b9945d0c}
+.battle-result h4{font:600 21px "Noto Serif SC",serif;margin:0 0 8px;color:#d8bd8c}
+.battle-result p{font-size:10px;color:#9da5b1;margin:0 0 15px}
+.battle-result .primary-button{width:min(300px,100%);margin:auto}
+.battle-entry-button{margin-bottom:10px}
+@media(max-width:620px){.battle-arena{grid-template-columns:1fr;gap:10px;padding:15px}.battle-versus{font-size:14px;padding:2px}.battle-unit{padding:14px}.battle-unit-seal{width:58px;height:58px;font-size:28px;margin-bottom:10px}.battle-unit h4{font-size:16px}}

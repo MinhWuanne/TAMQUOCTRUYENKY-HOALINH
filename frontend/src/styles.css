@@ -323,3 +323,8 @@ button{cursor:pointer}
 .pvp-opponent-card p{font-size:9px;color:#8994a2;margin:0}
 .pvp-opponent-card .primary-button{min-width:145px}
 @media(max-width:520px){.pvp-opponent-card{align-items:stretch;flex-direction:column}.pvp-opponent-card .primary-button{width:100%}}
+
+.battle-team-selector{display:flex;justify-content:flex-end;margin:0 0 14px}
+.battle-team-selector label{display:flex;align-items:center;gap:12px;font-size:8px;letter-spacing:.14em;color:#c4a36a}
+.battle-team-selector select{min-width:210px;height:38px;padding:0 12px;border:1px solid #b9945d66;background:#0d131e;color:#e8dfd0;font-size:10px}
+@media(max-width:520px){.battle-team-selector label{width:100%;align-items:stretch;flex-direction:column}.battle-team-selector select{width:100%}}

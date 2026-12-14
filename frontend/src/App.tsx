@@ -813,9 +813,31 @@ export default function App() {
 
         {step === "complete" && completeView === "battle" && battle && <div className="step-content battle-screen">
           <div className="hero-gallery-heading">
-            <div><span className="section-kicker">{battle.territoryCode ? "CHIẾN DỊCH · CÔNG THÀNH" : "ẢI ĐẦU · NGOẠI Ô HOA LINH"}</span><h3>{battle.territoryCode ? "Công Thành Chiến" : "Chiến Trường PvE"}</h3><p>Trận đánh theo lượt · Kết quả và tài nguyên do máy chủ xử lý.</p></div>
+            <div><span className="section-kicker">{battle.territoryCode ? "CHIẾN DỊCH · CÔNG THÀNH" : "ẢI ĐẦU · NGOẠI Ô HOA LINH"}</span><h3>{battle.territoryCode ? "Công Thành Chiến" : "Chiến Trường PvE"}</h3><p>{battle.auto ? "Chiến đấu tự động · Nhật ký được máy chủ xác thực và lưu lại." : "Trận đánh theo lượt · Kết quả và tài nguyên do máy chủ xử lý."}</p></div>
             <button className="text-button" onClick={battle.territoryCode ? openWorldMap : openCampaign}>← {battle.territoryCode ? "Bản đồ thiên hạ" : "Danh sách chiến dịch"}</button>
           </div>
+          {battle.auto ? (
+            <section className="auto-battle-result">
+              <div className="auto-battle-summary">
+                <div><span className="section-kicker">KẾT QUẢ · {battle.auto.mode === "CAMPAIGN" ? "CHIẾN DỊCH" : battle.auto.mode === "SIEGE" ? "CÔNG THÀNH" : "PVP"}</span><h4>{battle.auto.status === "VICTORY" ? "Đại thắng" : battle.auto.status === "DEFEAT" ? "Thất trận" : "Bất phân thắng bại"}</h4><p>{battle.auto.name} · {battle.auto.cycles} chu kỳ hành động</p></div>
+                <div className="auto-battle-power"><span>CHIẾN LỰC ĐỘI TA</span><strong>{battle.auto.attackerPower.toLocaleString("vi-VN")}</strong><small>ĐỐI PHƯƠNG · {battle.auto.defenderPower.toLocaleString("vi-VN")}</small></div>
+              </div>
+              <div className="auto-battle-boards">
+                {(["A","B"] as const).map((side) => <div className={`auto-battle-side side-${side.toLowerCase()}`} key={side}>
+                  <div className="auto-battle-side-heading"><strong>{side === "A" ? "QUÂN TA" : "ĐỐI PHƯƠNG"}</strong><small>{side === battle.auto?.firstSide ? "GIÀNH QUYỀN XUẤT THỦ" : "XUẤT THỦ SAU"}</small></div>
+                  <div className="auto-battle-grid">{(side === "A" ? battle.auto.sideA : battle.auto.sideB).map((unit,index) => <div className={`auto-battle-unit ${unit ? unit.hp > 0 ? "alive" : "fallen" : "empty"}`} key={index}>
+                    <span>VỊ TRÍ {index+1}</span><strong>{unit?.name ?? "Trống"}</strong>
+                    {unit && <><div className="auto-battle-hp"><i style={{width:`${Math.max(0,unit.hp/unit.maxHp*100)}%`}} /></div><small>HP {unit.hp.toLocaleString("vi-VN")} / {unit.maxHp.toLocaleString("vi-VN")}</small><small>NỘ {unit.rage}/200</small></>}
+                  </div>)}</div>
+                </div>)}
+              </div>
+              <div className="auto-battle-log"><div className="section-kicker">NHẬT KÝ CHIẾN ĐẤU · {battle.auto.log.length} DIỄN BIẾN</div>
+                {battle.auto.log.map((entry) => <div className={`auto-battle-log-entry ${entry.action.toLowerCase()}`} key={entry.sequence}><span>#{entry.sequence} · VÒNG {entry.cycle} · {entry.side === "A" ? "QUÂN TA" : "ĐỊCH"} · Ô {entry.slot}</span><p>{entry.message}</p></div>)}
+              </div>
+              <div className="auto-battle-result-footer"><p>{battle.auto.powerFormula}</p><button className="primary-button" onClick={battle.auto.mode === "SIEGE" ? openWorldMap : battle.auto.mode === "CAMPAIGN" ? openCampaign : () => setCompleteView("profile")}>{battle.auto.mode === "SIEGE" ? "TRỞ LẠI BẢN ĐỒ" : battle.auto.mode === "CAMPAIGN" ? "TRỞ LẠI CHIẾN DỊCH" : "TRỞ LẠI HỒ SƠ"} <span>↻</span></button></div>
+            </section>
+          ) : (
+            <>
           <div className="battle-arena">
             <div className="battle-unit player-unit">
               <span className="battle-unit-seal">{battle.hero.name?.slice(0, 1) ?? "將"}</span>
@@ -845,6 +867,9 @@ export default function App() {
             <p>{battle.status === "VICTORY" ? `Nhận ${battle.rewardExp} EXP cho nhân vật.` : "Hãy chuẩn bị đội hình và thử lại khi sẵn sàng."}</p>
             <button className="primary-button" onClick={battle.territoryCode ? openWorldMap : openCampaign} disabled={battleBusy}>{battle.territoryCode ? "TRỞ LẠI BẢN ĐỒ" : "TRỞ LẠI CHIẾN DỊCH"} <span>↻</span></button>
           </div>}
+
+            </>
+          )}
           {error && <p className="inline-error">{error}</p>}
         </div>}
       </section>

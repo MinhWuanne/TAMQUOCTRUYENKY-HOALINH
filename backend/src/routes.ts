@@ -1227,18 +1227,19 @@ apiRouter.get("/world/territories", requireAuth, async (req,res) => {
     "SELECT territory_code,GREATEST(0,TIMESTAMPDIFF(SECOND,CURRENT_TIMESTAMP(3),next_attack_at)) AS remaining_seconds FROM character_territory_cooldowns WHERE character_id=? AND next_attack_at>CURRENT_TIMESTAMP(3)",
     [character.id],
   );
-  const influenceMap=new Map<string,{WEI:number;SHU:number;WU:number}>();
+  const influenceMap=new Map<string,{WEI:number;SHU:number;WU:number;QUN:number}>();
   for(const row of influences){
-    const current=influenceMap.get(row.territory_code)??{WEI:0,SHU:0,WU:0};
-    if(row.nation==="WEI"||row.nation==="SHU"||row.nation==="WU") current[row.nation]=row.influence;
+    const current=influenceMap.get(row.territory_code)??{WEI:0,SHU:0,WU:0,QUN:0};
+    if(row.nation==="WEI"||row.nation==="SHU"||row.nation==="WU"||row.nation==="QUN") current[row.nation]=row.influence;
     influenceMap.set(row.territory_code,current);
   }
   const cooldownMap=new Map(cooldowns.map((row)=>[row.territory_code,row.remaining_seconds]));
-  const counts={WEI:0,SHU:0,WU:0,NEUTRAL:0};
+  const counts={WEI:0,SHU:0,WU:0,QUN:0,NEUTRAL:0};
   for(const territory of territories){
     if(territory.owner_nation==="WEI") counts.WEI+=1;
     else if(territory.owner_nation==="SHU") counts.SHU+=1;
     else if(territory.owner_nation==="WU") counts.WU+=1;
+    else if(territory.owner_nation==="QUN") counts.QUN+=1;
     else counts.NEUTRAL+=1;
   }
   res.json({playerNation:character.nation,territories:territories.map((t)=>({

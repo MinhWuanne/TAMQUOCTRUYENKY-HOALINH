@@ -101,3 +101,10 @@ The authenticated character profile links to a read-only Hero Gallery. The front
 - Campaign stage first-clear rewards grant the stage's unique gear; each PvE victory grants one smithing stone.
 - Equip/enhance APIs scope ownership to the authenticated character. Enhancement consumes inventory material under a transaction and is capped at +10.
 - Battle start snapshots aggregate equipped gear bonuses into battle stats; active sessions are not changed by later equipment updates.
+
+
+## Personal quests (Phase 5.3)
+- `game_quests` defines persistent milestone goals and rewards; `character_quest_progress` isolates progress/claim state per character.
+- Server-side victory, first-stage-clear, equip and enhancement events update capped quest progress.
+- Claiming validates completion and unclaimed status under a transaction, then grants character EXP and smithing materials exactly once.
+- The initial implementation is persistent progression, not a daily/weekly reset schedule.

@@ -1243,8 +1243,9 @@ apiRouter.get("/world/nation-offices", requireAuth, async (req,res) => {
      FROM game_nation_office_catalog o
      LEFT JOIN server_nation_office_holders h
        ON h.office_code=o.office_code AND h.server_id=? AND h.nation=? AND h.status='ACTIVE'
+        AND (h.term_ends_at IS NULL OR h.term_ends_at>CURRENT_TIMESTAMP(3))
      LEFT JOIN player_characters c
-       ON c.id=h.character_id AND c.server_id=h.server_id
+       ON c.id=h.character_id AND c.server_id=h.server_id AND c.nation=h.nation
      WHERE o.is_active=1
      ORDER BY o.rank_order ASC,o.office_code ASC,h.seat_no ASC`,
     [character.server_id,character.nation],

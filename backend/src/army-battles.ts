@@ -322,12 +322,30 @@ armyBattleRouter.post("/start", requireAuth, async (req, res) => {
           [character.id],
         );
       }
+      const [previousClear] = await connection.execute<(RowDataPacket & { stage_code: string })[]>(
+        "SELECT stage_code FROM character_campaign_progress WHERE character_id=? AND stage_code=? LIMIT 1",
+        [character.id,stageCode],
+      );
       await connection.execute(
         `INSERT INTO character_campaign_progress (character_id,stage_code,best_turn,clear_count)
          VALUES (?,?,?,1)
          ON DUPLICATE KEY UPDATE best_turn=LEAST(best_turn,VALUES(best_turn)),clear_count=clear_count+1,last_cleared_at=CURRENT_TIMESTAMP(3)`,
         [character.id,stageCode,result.cycles],
       );
+      await connection.execute(
+        "INSERT INTO character_inventory (character_id,item_id,quantity) SELECT ?,id,1 FROM game_items WHERE code='SMITHING_STONE' ON DUPLICATE KEY UPDATE quantity=quantity+1",
+        [character.id],
+      );
+      if (!previousClear[0]) {
+        await connection.execute(
+          "INSERT IGNORE INTO character_quest_progress (character_id,quest_code,progress) SELECT ?,code,0 FROM game_quests WHERE event_code='CLEAR_STAGE' AND is_active=1",
+          [character.id],
+        );
+        await connection.execute(
+          "UPDATE character_quest_progress p INNER JOIN game_quests q ON q.code=p.quest_code SET p.progress=LEAST(q.target_count,p.progress+1) WHERE p.character_id=? AND q.event_code='CLEAR_STAGE' AND p.claimed_at IS NULL",
+          [character.id],
+        );
+      }
       const deployedIds = attacker.deployed.map((unit) => unit.instanceId);
       const share = deployedIds.length ? Math.floor(rewardExp / deployedIds.length) : 0;
       for (const heroId of deployedIds) {

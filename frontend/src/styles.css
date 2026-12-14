@@ -531,3 +531,62 @@ button{cursor:pointer}
 .world-map-board-phaser .territory-node{z-index:3}
 .world-map-board-phaser .territory-node.selected{z-index:4}
 @media(max-width:620px){.world-map-board-phaser{height:420px;min-height:420px}.world-map-board-phaser .territory-node{min-width:62px}}
+
+
+/* Phase 10.3 – immersive player-first 2.5D world shell */
+.game-shell-live{min-height:100vh;height:100vh;overflow:hidden;padding:0 24px 18px;display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 45%,#27352e 0%,#111a17 58%,#080d0b 100%)}
+.game-shell-live:before{opacity:.05}
+.game-shell-live .site-header{width:100%;max-width:none;height:62px;flex:0 0 62px;border-bottom-color:#d3b77a30}
+.game-shell-live .intro{display:none}
+.game-shell-live .onboarding-panel.player-world-panel{width:100%;max-width:none;min-height:0;flex:1;margin:12px auto 0;display:flex;flex-direction:column;overflow:hidden;border:1px solid #c7a66a55;background:#0d1511;box-shadow:0 18px 70px #0009}
+.game-shell-live .player-world-panel:before,.game-shell-live .player-world-panel:after{display:none}
+.game-shell-live .player-capital-screen{padding:0;min-height:0;flex:1;display:flex;overflow:hidden}
+.game-shell-live .capital-scene-wrap{position:relative;width:100%;height:100%;min-height:0;flex:1;overflow:hidden;background:#343e35}
+.game-shell-live .capital-scene-wrap .game-scene{position:absolute;inset:0;width:100%;height:100%;min-height:0}
+.game-shell-live .phaser-fortress-canvas canvas{object-fit:cover}
+.game-shell-live .capital-scene-overlay{position:absolute;left:22px;top:18px;display:flex;flex-direction:column;gap:7px;padding:11px 15px;background:linear-gradient(100deg,#101813df,#10181388);border-left:2px solid #c4a36b;box-shadow:0 8px 26px #0005}
+.game-shell-live .capital-scene-overlay strong{font:600 14px "Noto Serif SC",serif;color:#f0e2c6;letter-spacing:.08em}
+.game-shell-live .capital-scene-overlay small{font-size:9px;color:#c3b18d;letter-spacing:.06em}
+.capital-player-status{position:absolute;right:18px;top:18px;z-index:5;display:flex;align-items:center;gap:12px;padding:10px 13px;background:#101813dc;border:1px solid #c4a36b55;color:#d9c49b;font-size:9px;letter-spacing:.1em;box-shadow:0 8px 24px #0006}
+.capital-player-status strong{color:#f1e4c9;font:600 12px Cinzel,serif}
+.capital-player-status i{font-style:normal;color:#a9c28a;font-size:8px}
+.game-world-dock{position:absolute;left:50%;bottom:15px;z-index:10;transform:translateX(-50%);display:flex;align-items:stretch;gap:5px;padding:7px;background:linear-gradient(180deg,#121b16ee,#090f0cee);border:1px solid #c6a36c66;box-shadow:0 12px 35px #0009,inset 0 1px #ffffff18;backdrop-filter:blur(12px)}
+.game-world-dock button{min-width:66px;min-height:53px;padding:5px 8px;border:1px solid transparent;background:transparent;color:#c8b994;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.game-world-dock button span{font:600 18px "Noto Serif SC",serif;color:#d9bd88}
+.game-world-dock button small{font-size:8px;letter-spacing:.06em;white-space:nowrap}
+.game-world-dock button:hover,.game-world-dock button.active{border-color:#c4a36b88;background:#c4a36b18;color:#f3e2bf}
+.game-world-dock button.active span{color:#f0d49d}
+.game-shell-live .site-footer{display:none}
+.game-shell-live .game-hud{flex:0 0 auto;margin-top:9px;z-index:11}
+.game-shell-live .capital-hotspot{padding:7px 11px 7px 7px}
+.game-shell-live .capital-hotspot-seal{width:34px;height:34px}
+.game-shell-live .capital-hotspot-copy strong{font-size:10px}
+.game-shell-live .capital-hotspot-copy small{font-size:8px}
+.game-shell-live .capital-scene-hint{bottom:84px}
+@media(max-width:760px){
+  .game-shell-live{padding:0 9px 9px}
+  .game-shell-live .site-header{height:54px;flex-basis:54px}
+  .game-shell-live .header-right{gap:8px}
+  .game-shell-live .api-indicator{font-size:7px}
+  .game-shell-live .game-hud{gap:8px;padding:8px}
+  .game-shell-live .game-hud-player{min-width:0}
+  .game-shell-live .game-hud-stat{display:none}
+  .game-shell-live .onboarding-panel.player-world-panel{margin-top:8px}
+  .game-world-dock{bottom:8px;width:calc(100% - 16px);justify-content:space-around;gap:1px;padding:4px}
+  .game-world-dock button{min-width:0;flex:1;padding:4px 2px;min-height:47px}
+  .game-world-dock button span{font-size:16px}
+  .game-world-dock button small{font-size:7px}
+  .game-shell-live .capital-scene-overlay{left:8px;top:8px;padding:7px 9px;max-width:58%}
+  .game-shell-live .capital-scene-overlay strong{font-size:10px}
+  .game-shell-live .capital-scene-overlay small{font-size:7px}
+  .capital-player-status{right:7px;top:8px;padding:7px;gap:5px;font-size:7px}
+  .capital-player-status i{display:none}
+  .game-shell-live .capital-hotspot{transform:translate(-50%,-50%) scale(.78);transform-origin:center}
+  .game-shell-live .capital-hotspot:hover{transform:translate(-50%,-54%) scale(.8)}
+  .game-shell-live .capital-scene-hint{bottom:64px}
+}
+@media(max-width:430px){
+  .game-shell-live .game-hud-status{display:none}
+  .game-shell-live .capital-hotspot-copy small{display:none}
+  .game-world-dock button small{letter-spacing:0}
+}

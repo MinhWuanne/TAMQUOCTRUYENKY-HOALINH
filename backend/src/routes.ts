@@ -988,8 +988,8 @@ apiRouter.post("/quests/:questCode/claim", requireAuth, async (req,res) => {
 apiRouter.get("/world/territories", requireAuth, async (req,res) => {
   const serverCode=typeof req.query.serverCode==="string"?req.query.serverCode:"";
   if(!serverCode){res.status(400).json({error:"SERVER_REQUIRED",message:"Vui lòng chọn máy chủ."});return;}
-  const [characters]=await db.execute<(RowDataPacket & {id:string;nation:string})[]>(
-    "SELECT c.id,c.nation FROM player_characters c INNER JOIN game_servers s ON s.id=c.server_id WHERE c.account_id=? AND s.code=? LIMIT 1",
+  const [characters]=await db.execute<(RowDataPacket & {id:string;server_id:string;nation:string})[]>(
+    "SELECT c.id,c.server_id,c.nation FROM player_characters c INNER JOIN game_servers s ON s.id=c.server_id WHERE c.account_id=? AND s.code=? LIMIT 1",
     [req.account!.id,serverCode],
   );
   const character=characters[0];
@@ -1005,7 +1005,7 @@ apiRouter.get("/world/territories", requireAuth, async (req,res) => {
   );
   const [influences]=await db.execute<(RowDataPacket & {territory_code:string;nation:string;influence:number})[]>(
     "SELECT territory_code,nation,influence FROM territory_nation_influence WHERE server_id=?",
-    [(await db.execute<(RowDataPacket & {id:string})[]>("SELECT id FROM game_servers WHERE code=? LIMIT 1",[serverCode]))[0][0]?.id],
+    [character.server_id],
   );
   const [cooldowns]=await db.execute<(RowDataPacket & {territory_code:string;remaining_seconds:number})[]>(
     "SELECT territory_code,GREATEST(0,TIMESTAMPDIFF(SECOND,CURRENT_TIMESTAMP(3),next_attack_at)) AS remaining_seconds FROM character_territory_cooldowns WHERE character_id=? AND next_attack_at>CURRENT_TIMESTAMP(3)",

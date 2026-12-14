@@ -505,11 +505,11 @@ apiRouter.post("/battles/start", requireAuth, async (req, res) => {
 
   await db.execute(
     `INSERT INTO pve_battle_sessions
-      (id, character_id, hero_instance_id, enemy_code, enemy_name, player_hp, player_max_hp,
+      (id, character_id, hero_instance_id, stage_code, enemy_code, enemy_name, player_hp, player_max_hp,
        enemy_hp, enemy_max_hp, enemy_attack, enemy_defense, player_attack, player_defense,
        turn_no, status, last_log, reward_exp)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'ACTIVE', ?, 0)`,
-    [battleId, characterId, hero.instance_id, enemy.code, enemy.name, playerMaxHp, playerMaxHp,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'ACTIVE', ?, 0)`,
+    [battleId, characterId, hero.instance_id, stage.code, enemy.code, enemy.name, playerMaxHp, playerMaxHp,
       enemy.hp, enemy.hp, enemy.attack, enemy.defense, playerAttack, playerDefense, openingLog]);
 
   res.status(201).json({ battle: {

@@ -4,7 +4,7 @@ import type { RowDataPacket } from "mysql2";
 import type { PoolConnection } from "mysql2/promise";
 import { requireAuth } from "./auth.js";
 import { db } from "./db.js";
-import { simulateBattle, type BattleUnit } from "./battle-engine.js";
+import { simulateBattle, type BattleSkill, type BattleUnit } from "./battle-engine.js";
 
 type CharacterRecord = RowDataPacket & { id: string; server_id: string; nation: string; level: number };
 type HeroRecord = RowDataPacket & {
@@ -48,11 +48,28 @@ async function loadArmy(executor: PoolConnection, characterId: string, teamNo: n
   for (const hero of heroes) {
     if (!activeSlots.includes(hero.slot_no)) continue;
     const level = Math.max(1, Number(hero.level));
-    const [skillRows] = await executor.execute<(RowDataPacket & { name: string; power_percent: number })[]>(
-      "SELECT name,power_percent FROM hero_skills WHERE hero_id=? AND skill_type='ACTIVE' AND unlock_level<=? ORDER BY sort_order ASC LIMIT 1",
+    const [skillRows] = await executor.execute<(RowDataPacket & { id: string; name: string; power_percent: number })[]>(
+      "SELECT id,name,power_percent FROM hero_skills WHERE hero_id=? AND skill_type='ACTIVE' AND unlock_level<=? ORDER BY sort_order ASC LIMIT 1",
       [hero.hero_id, level],
     );
     const skill = skillRows[0];
+    let skillDefinition: BattleSkill | null = null;
+    if (skill) {
+      const [effectRows] = await executor.execute<(RowDataPacket & { effect_code: BattleSkill["effect"]; target_code: BattleSkill["target"]; effect_value: number; duration_actions: number })[]>(
+        "SELECT effect_code,target_code,effect_value,duration_actions FROM hero_skill_effects WHERE skill_id=? LIMIT 1",
+        [skill.id],
+      );
+      const configured = effectRows[0];
+      skillDefinition = {
+        name: skill.name,
+        powerPercent: Number(skill.power_percent),
+        rageCost: 100,
+        effect: configured?.effect_code ?? "DAMAGE",
+        target: configured?.target_code ?? "ENEMY_FRONT",
+        effectValue: configured ? Number(configured.effect_value) : undefined,
+        durationActions: configured ? Number(configured.duration_actions) : undefined,
+      };
+    }
     const maxHp = Math.max(1, Number(hero.base_hp) + (level - 1) * 35);
     units[hero.slot_no - 1] = {
       instanceId: hero.instance_id,
@@ -64,7 +81,7 @@ async function loadArmy(executor: PoolConnection, characterId: string, teamNo: n
       defense: Math.max(0, Number(hero.base_defense) + (level - 1) * 2),
       speed: Number(hero.base_speed),
       rage: 0,
-      skill: skill ? { name: skill.name, powerPercent: Number(skill.power_percent), rageCost: 100 } : null,
+      skill: skillDefinition,
       effects: [],
       revived: false,
     };

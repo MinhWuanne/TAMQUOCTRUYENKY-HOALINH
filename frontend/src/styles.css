@@ -836,7 +836,7 @@ body{overscroll-behavior:none}
 @media(max-width:760px){
   .game-shell-live{
     height:100vh;height:100dvh;
-    padding:0 max(7px,env(safe-area-inset-left)) max(7px,env(safe-area-inset-bottom)) max(7px,env(safe-area-inset-right));
+    padding:env(safe-area-inset-top) max(7px,env(safe-area-inset-left)) max(7px,env(safe-area-inset-bottom)) max(7px,env(safe-area-inset-right));
     overflow:hidden;
   }
   .game-shell-live .site-header{
@@ -885,11 +885,13 @@ body{overscroll-behavior:none}
   .game-shell-live .game-world-dock{
     position:fixed;left:50%;right:auto;bottom:max(5px,env(safe-area-inset-bottom));
     width:calc(100vw - 14px);max-width:560px;min-height:51px;
-    display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:2px;
-    padding:4px;transform:translateX(-50%);border-radius:5px;
+    display:grid;grid-template-columns:repeat(9,minmax(44px,1fr));gap:2px;
+    padding:4px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;
+    transform:translateX(-50%);border-radius:5px;
     background:linear-gradient(180deg,#18231deF,#080e0cee);
   }
-  .game-shell-live .game-world-dock button{min-width:0;width:100%;min-height:43px;padding:3px 1px;gap:3px}
+  .game-shell-live .game-world-dock::-webkit-scrollbar{display:none}
+  .game-shell-live .game-world-dock button{min-width:44px;width:100%;min-height:43px;padding:3px 1px;gap:3px}
   .game-shell-live .game-world-dock button span{font-size:15px;line-height:1}
   .game-shell-live .game-world-dock button small{font-size:6px;letter-spacing:0;white-space:nowrap}
   .game-shell-live .notification-dock-count{top:0;right:0;min-width:13px;height:13px;font-size:7px}

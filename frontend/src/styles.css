@@ -564,6 +564,16 @@ button{cursor:pointer}
 .game-world-dock button:hover,.game-world-dock button.active{border-color:#c4a36b88;background:#c4a36b18;color:#f3e2bf}
 .game-world-dock button.active span{color:#f0d49d}
 .game-shell-live .site-footer{display:none}
+.game-loading-overlay{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:11px;background:radial-gradient(ellipse at 50% 45%,#28362def 0%,#101813f5 68%,#080d0bf7 100%);backdrop-filter:blur(9px);animation:game-loading-in .18s ease-out}
+.game-loading-seal{display:grid;place-items:center;width:54px;height:54px;border:1px solid #d2b47a88;color:#e8cb91;font:30px "Noto Serif SC",serif;box-shadow:0 0 28px #c49b5233,inset 0 0 18px #c49b5222}
+.game-loading-overlay strong{font:600 11px "Noto Serif SC",serif;letter-spacing:.2em;color:#ead8b5}
+.game-loading-overlay small{font-size:9px;letter-spacing:.06em;color:#b6aa91;text-align:center;padding:0 18px}
+.game-loading-overlay>i{width:100px;height:2px;margin-top:7px;overflow:hidden;background:#c7ad7950;position:relative}
+.game-loading-overlay>i:after{content:"";position:absolute;inset:0;width:42%;background:#e0c18b;box-shadow:0 0 10px #e0c18b;animation:game-loading-progress 1.15s ease-in-out infinite}
+@keyframes game-loading-progress{from{transform:translateX(-110%)}to{transform:translateX(250%)}}
+@keyframes game-loading-in{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.game-loading-overlay,.game-loading-overlay>i:after{animation:none}}
+
 .game-shell-live .game-hud{flex:0 0 auto;margin-top:9px;z-index:11}
 .game-shell-live .capital-hotspot{padding:7px 11px 7px 7px}
 .game-shell-live .capital-hotspot-seal{width:34px;height:34px}

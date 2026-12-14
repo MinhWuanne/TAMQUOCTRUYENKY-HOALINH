@@ -676,3 +676,11 @@ button{cursor:pointer}
 .battlefield-replay-controls select{padding:6px 8px;border:1px solid #786746;background:#211f1a;color:#ead9b7;font:inherit;font-size:10px}
 .battlefield-replay-toolbar>input[type=range]{min-width:100%;accent-color:#c5a36d}
 @media(max-width:700px){.battlefield-replay-controls{gap:4px}.battlefield-replay-controls label{font-size:7px}.battlefield-replay-controls select{padding:5px}}
+
+/* Side-specific formation silhouettes and short forward strike motion. */
+.army-a .soldier-body b{height:34px;top:12px;transform:rotate(19deg);background:linear-gradient(90deg,#8c7959,#e0c58d)}
+.army-b .soldier-body b{height:42px;top:7px;left:17px;transform:rotate(-8deg);width:3px;background:linear-gradient(90deg,#776b56,#d2c29a)}
+.army-b .soldier-body em{top:23px;left:25px;width:16px;height:14px;background:#718397;clip-path:polygon(0 0,100% 0,100% 100%,0 75%)}
+.army-a .battlefield-soldier.acting{transform:translate(13px,-8px) scale(1.16)}
+.army-b .battlefield-soldier.acting{transform:translate(-13px,-8px) scale(1.16)}
+@media(prefers-reduced-motion:reduce){.army-a .battlefield-soldier.acting,.army-b .battlefield-soldier.acting{transform:translateY(-4px) scale(1.06)}}

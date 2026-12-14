@@ -6,6 +6,7 @@ type Nation = { code: NationCode; name: string; title: string; motto: string; de
 type GameServer = { id: string; code: string; name: string; status: "OPEN" | "MAINTENANCE" | "CLOSED" };
 type CharacterProfile = { id: string; serverId: string; displayName: string; nation: NationCode };
 type CharacterDetail = CharacterProfile & { serverCode: string; serverName: string; level: number; experience: number; createdAt: string; inventory: { code: string; name: string; quantity: number }[] };
+type QuestEntry = { code: string; title: string; description: string; target: number; progress: number; rewardExp: number; rewardStones: number; claimed: boolean; completed: boolean };
 type EquipmentEntry = { code: string; name: string; slot_code: "WEAPON" | "ARMOR" | "ACCESSORY"; description: string; hp_bonus: number; attack_bonus: number; defense_bonus: number; instance_id: string | null; enhancement_level: number | null; equipped_slot: string | null };
 type FormationHero = { instanceId: string; name: string; title: string; level: number; stars: number };
 type FormationSlot = { slot: number; hero: FormationHero | null };
@@ -60,7 +61,7 @@ export default function App() {
   const [accountEmail, setAccountEmail] = useState("");
   const [profile, setProfile] = useState<CharacterDetail | null>(null);
   const [renameName, setRenameName] = useState("");
-  const [completeView, setCompleteView] = useState<"profile" | "heroes" | "battle" | "campaign" | "formation" | "equipment">("profile");
+  const [completeView, setCompleteView] = useState<"profile" | "heroes" | "battle" | "campaign" | "formation" | "equipment" | "quests">("profile");
   const [heroCatalog, setHeroCatalog] = useState<HeroCatalogEntry[]>([]);
   const [ownedHeroes, setOwnedHeroes] = useState<OwnedHero[]>([]);
   const [heroNationFilter, setHeroNationFilter] = useState<"ALL" | NationCode>("ALL");
@@ -74,6 +75,7 @@ export default function App() {
   const [formationRoster, setFormationRoster] = useState<FormationHero[]>([]);
   const [equipmentEntries, setEquipmentEntries] = useState<EquipmentEntry[]>([]);
   const [smithingStones, setSmithingStones] = useState(0);
+  const [questEntries, setQuestEntries] = useState<QuestEntry[]>([]);
   const [selectedStageCode, setSelectedStageCode] = useState("CHAPTER_1_STAGE_1");
   const [battleBusy, setBattleBusy] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -212,6 +214,42 @@ export default function App() {
       setError(requestError instanceof Error ? requestError.message : "Không thể tải danh tướng.");
     } finally {
       setHeroesLoading(false);
+    }
+  }
+
+  async function refreshQuests() {
+    const data = await apiRequest<{ quests: QuestEntry[] }>(`/api/quests?serverCode=${encodeURIComponent(server)}`);
+    setQuestEntries(data.quests);
+  }
+
+  async function openQuests() {
+    setError("");
+    setBattleBusy(true);
+    try {
+      await refreshQuests();
+      setCompleteView("quests");
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Không thể tải nhiệm vụ.");
+    } finally {
+      setBattleBusy(false);
+    }
+  }
+
+  async function claimQuest(questCode: string) {
+    setError("");
+    setBattleBusy(true);
+    try {
+      await apiRequest(`/api/quests/${encodeURIComponent(questCode)}/claim`, {
+        method: "POST",
+        body: JSON.stringify({ serverCode: server }),
+      });
+      await refreshQuests();
+      const detail = await apiRequest<{ character: CharacterDetail }>(`/api/characters/profile?serverCode=${encodeURIComponent(server)}`);
+      setProfile(detail.character);
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Không thể nhận thưởng nhiệm vụ.");
+    } finally {
+      setBattleBusy(false);
     }
   }
 
@@ -458,6 +496,7 @@ export default function App() {
           <button className="primary-button battle-entry-button" onClick={openCampaign} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "CHIẾN DỊCH · PvE"} <span>⚔</span></button>
           <button className="primary-button" onClick={openFormation} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "THIẾT LẬP ĐỘI HÌNH"} <span>⚑</span></button>
           <button className="primary-button" onClick={openEquipment} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "TRANG BỊ & CƯỜNG HÓA"} <span>✦</span></button>
+          <button className="primary-button" onClick={openQuests} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "NHIỆM VỤ & THƯỞNG"} <span>📜</span></button>
           <button className="primary-button" onClick={openHeroGallery} disabled={heroesLoading}>{heroesLoading ? "ĐANG TẢI DANH TƯỚNG..." : "KHÁM PHÁ DANH TƯỚNG"} <span>↗</span></button>
           <button className="text-button" onClick={resetDemo}>ĐĂNG XUẤT <span>↻</span></button>
         </div>}
@@ -496,6 +535,22 @@ export default function App() {
         </div>}
 
 
+
+        {step === "complete" && completeView === "quests" && <div className="step-content quest-screen">
+          <div className="hero-gallery-heading">
+            <div><span className="section-kicker">CÔNG HUÂN · HÀNH TRÌNH</span><h3>Nhiệm Vụ Cá Nhân</h3><p>Hoàn thành các cột mốc chiến đấu và phát triển để nhận EXP cùng nguyên liệu rèn.</p></div>
+            <button className="text-button" onClick={() => setCompleteView("profile")}>← Hồ sơ nhân vật</button>
+          </div>
+          <div className="quest-list">
+            {questEntries.map((quest) => <article className={`quest-card ${quest.claimed ? "claimed" : quest.completed ? "completed" : ""}`} key={quest.code}>
+              <div className="quest-card-copy"><span>{quest.claimed ? "ĐÃ NHẬN THƯỞNG" : quest.completed ? "HOÀN THÀNH" : "ĐANG TIẾN HÀNH"}</span><strong>{quest.title}</strong><p>{quest.description}</p></div>
+              <div className="quest-progress"><div><span>TIẾN ĐỘ</span><strong>{Math.min(quest.progress, quest.target)} / {quest.target}</strong></div><div className="quest-progress-track"><i style={{width:`${Math.min(100,quest.progress/quest.target*100)}%`}} /></div></div>
+              <div className="quest-reward"><span>PHẦN THƯỞNG</span><strong>{quest.rewardExp} EXP · {quest.rewardStones} Đá Rèn</strong></div>
+              <button className="primary-button quest-claim" disabled={battleBusy || !quest.completed || quest.claimed} onClick={() => claimQuest(quest.code)}>{quest.claimed ? "ĐÃ NHẬN" : quest.completed ? "NHẬN THƯỞNG" : "CHƯA HOÀN THÀNH"} <span>↗</span></button>
+            </article>)}
+          </div>
+          {error && <p className="inline-error">{error}</p>}
+        </div>}
 
         {step === "complete" && completeView === "equipment" && <div className="step-content equipment-screen">
           <div className="hero-gallery-heading">

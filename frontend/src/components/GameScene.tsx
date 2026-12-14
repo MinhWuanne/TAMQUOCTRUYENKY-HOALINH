@@ -1,5 +1,3 @@
-import type { CSSProperties } from "react";
-
 type GameSceneProps = { compact?: boolean };
 
 export default function GameScene({ compact = false }: GameSceneProps) {

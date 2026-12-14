@@ -1255,6 +1255,10 @@ apiRouter.post("/quests/:questCode/claim", requireAuth, async (req,res) => {
         [characterId,quest.reward_stones],
       );
     }
+    await connection.execute(
+      "INSERT INTO character_notifications (id,character_id,notification_type,title,message,payload) VALUES (?,?,?,?,?,?)",
+      [randomUUID(),characterId,"SYSTEM","Đã nhận thưởng nhiệm vụ","Nhiệm vụ " + questCode + ": +" + Number(quest.reward_exp).toLocaleString("vi-VN") + " EXP · +" + Number(quest.reward_stones).toLocaleString("vi-VN") + " Đá Rèn.",JSON.stringify({questCode,rewardExp:quest.reward_exp,rewardStones:quest.reward_stones})],
+    );
     await connection.commit();
     res.json({success:true,reward:{experience:quest.reward_exp,smithingStones:quest.reward_stones}});
   }catch(error){await connection.rollback();throw error;}

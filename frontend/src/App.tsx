@@ -303,7 +303,7 @@ export default function App() {
     setBattleBusy(true);
     try {
       const [data,ranking,events,offices] = await Promise.all([
-        apiRequest<{ territories: WorldTerritory[]; controlCounts: {WEI:number;SHU:number;WU:number;NEUTRAL:number} }>(`/api/world/territories?serverCode=${encodeURIComponent(server)}`),
+        apiRequest<{ territories: WorldTerritory[]; controlCounts: {WEI:number;SHU:number;WU:number;QUN:number;NEUTRAL:number} }>(`/api/world/territories?serverCode=${encodeURIComponent(server)}`),
         apiRequest<NationRankingData>(`/api/world/nation-ranking?serverCode=${encodeURIComponent(server)}`),
         apiRequest<NationEventData>(`/api/world/nation-events?serverCode=${encodeURIComponent(server)}`),
         apiRequest<NationOfficeData>(`/api/world/nation-offices?serverCode=${encodeURIComponent(server)}`),
@@ -881,7 +881,7 @@ export default function App() {
               <div className="auto-battle-boards">
                 {(["A","B"] as const).map((side) => <div className={`auto-battle-side side-${side.toLowerCase()}`} key={side}>
                   <div className="auto-battle-side-heading"><strong>{side === "A" ? "QUÂN TA" : "ĐỐI PHƯƠNG"}</strong><small>{side === battle.auto?.firstSide ? "GIÀNH QUYỀN XUẤT THỦ" : "XUẤT THỦ SAU"}</small></div>
-                  <div className="auto-battle-grid">{(side === "A" ? [...battle.auto.sideA.slice(3,6),...battle.auto.sideA.slice(0,3)] : battle.auto.sideB).map((unit,index) => <div className={`auto-battle-unit ${unit ? unit.hp > 0 ? "alive" : "fallen" : "empty"}`} key={index}>
+                  <div className="auto-battle-grid">{(side === "A" ? [...battle.auto!.sideA.slice(3,6),...battle.auto.sideA.slice(0,3)] : battle.auto!.sideB).map((unit,index) => <div className={`auto-battle-unit ${unit ? unit.hp > 0 ? "alive" : "fallen" : "empty"}`} key={index}>
                     <span>VỊ TRÍ {side === "A" ? (index < 3 ? index+4 : index-2) : index+1}</span><strong>{unit?.name ?? "Trống"}</strong>
                     {unit && <><div className="auto-battle-hp"><i style={{width:`${Math.max(0,unit.hp/unit.maxHp*100)}%`}} /></div><small>HP {unit.hp.toLocaleString("vi-VN")} / {unit.maxHp.toLocaleString("vi-VN")}</small><small>NỘ {unit.rage}/200</small></>}
                   </div>)}</div>

@@ -211,3 +211,23 @@ Authenticated API:
 The profile now exposes **BẢN ĐỒ THIÊN HẠ**. The map is server-specific; each server has independent ownership state. Ownership is persistent and has no daily reset. This subphase is the read/map foundation only; live siege, capture contribution, defense and cooldown rules are added in Phase 6.2.
 
 Verification: apply migration 011 once, open the world map, verify six territory markers, three nation capitals and three neutral cities. Create/select a character on another server and confirm its territory state is independent. Apply migration 011 once only.
+
+
+## Phase 6.2 – Continuous territory siege and capture
+
+Apply `backend/migrations/012_territory_siege_rules.sql` once after migration 011. It adds per-nation influence, per-character/per-city attack cooldowns and siege settings. It does not reset existing territory ownership.
+
+Territory rules in this prototype:
+- A character can attack a neutral city or a city controlled by another nation, but cannot attack a city already controlled by their own nation.
+- Each city victory contributes the configured influence amount (initially 25) to the attacker's nation.
+- When one nation's influence reaches that city's capture threshold (initially 100; Lạc Dương uses 150), ownership changes immediately and all competing influence on that city is cleared.
+- Each character has a per-city attack cooldown (initially 60 seconds) and cannot start another siege battle for the same city while an earlier one remains active.
+- City ownership is continuous and persists until another nation captures it. There is no daily reset.
+- Siege battles reuse the server-authoritative PvE combat engine, hero level, equipped gear and active skill. A territory victory also grants normal prototype PvE EXP/material rewards.
+
+Authenticated API:
+- `POST /api/territories/:territoryCode/start` with `{ "serverCode":"hoa-linh-01" }` starts a siege battle after server-side ownership/cooldown checks.
+- `GET /api/world/territories?serverCode=hoa-linh-01` returns current owners, influence by nation and the current character's remaining cooldown.
+- The existing battle attack endpoint resolves the siege and applies influence/capture inside the battle transaction.
+
+These influence amounts and cooldowns are initial tuning values and can be balanced later. Verification: attack a neutral/hostile city, win enough times to reach the influence threshold, confirm ownership changes, confirm competing influence clears, confirm the city remains owned after reload, and confirm a second server has independent ownership. Apply migration 012 once only.

@@ -70,7 +70,7 @@ test("passive stat bonuses affect initiative and passive triggers affect rage an
   assert.equal(result.firstSide, "A");
   assert.equal(result.sideA[0]!.attack, 120);
   assert.equal(result.sideA[0]!.rage, 35);
-  assert.equal(result.sideB[0]!.hp, 50);
+  assert.equal(result.sideB[0]!.hp, 40);
 });
 
 test("configured stun effect makes the target skip its next position check", () => {

@@ -693,6 +693,7 @@ export default function App() {
           <button className={completeView === "formation" ? "active" : ""} onClick={openFormation}><span>陣</span><small>Bố trận</small></button>
           <button className={completeView === "campaign" ? "active" : ""} onClick={openCampaign}><span>⚔</span><small>Xuất chinh</small></button>
           <button className={completeView === "quests" ? "active" : ""} onClick={openQuests}><span>令</span><small>Nhiệm vụ</small></button>
+          <button className={completeView === "notifications" ? "active" : ""} onClick={openNotifications} aria-label="Hộp thư thông báo"><span>鈴</span><small>Thông báo</small>{unreadNotificationCount > 0 && <i className="notification-dock-count">{unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}</i>}</button>
           <button className={completeView === "inventory" ? "active" : ""} onClick={() => setCompleteView("inventory")}><span>庫</span><small>Quân nhu</small></button>
           <button onClick={resetDemo}><span>↪</span><small>Thoát</small></button>
         </nav>
@@ -999,6 +1000,24 @@ export default function App() {
             </button>)}
           </div>
           {campaignStages.some((stage) => stage.unlocked) && <button className="primary-button battle-action" disabled={battleBusy || !campaignStages.find((stage) => stage.code === selectedStageCode)?.unlocked} onClick={startBattle}>{battleBusy ? "ĐANG CHUẨN BỊ..." : "KHIÊU CHIẾN ẢI ĐÃ CHỌN"} <span>⚔</span></button>}
+          {error && <p className="inline-error">{error}</p>}
+        </div>}
+
+        {step === "complete" && completeView === "notifications" && <div className="step-content notification-screen">
+          <div className="hero-gallery-heading">
+            <div><span className="section-kicker">TIN TỨC · CHIẾN SỰ · PHẦN THƯỞNG</span><h3>Hộp Thư Thiên Hạ</h3><p>Thông báo kết quả chiến đấu và phần thưởng được lưu trên máy chủ.</p></div>
+            <div className="notification-heading-actions">
+              {unreadNotificationCount > 0 && <button className="text-button" onClick={markAllNotificationsRead}>ĐÁNH DẤU TẤT CẢ ĐÃ ĐỌC</button>}
+              <button className="text-button" onClick={() => setCompleteView("profile")}>← Trở về thành trì</button>
+            </div>
+          </div>
+          {notifications.length > 0 ? <div className="notification-list">
+            {notifications.map((item) => <article className={`notification-card ${item.readAt ? "read" : "unread"}`} key={item.id}>
+              <span className="notification-seal">{item.type === "CAMPAIGN_REWARD" ? "功" : item.type === "SIEGE_RESULT" ? "城" : item.type === "PVP_RESULT" ? "戰" : "令"}</span>
+              <div className="notification-copy"><div><strong>{item.title}</strong>{!item.readAt && <i>CHƯA ĐỌC</i>}</div><p>{item.message}</p><small>{new Date(item.createdAt).toLocaleString("vi-VN")}</small></div>
+              <button className="notification-open-button" onClick={() => openNotificationBattle(item)}>{item.payload?.battleId ? "XEM KẾT QUẢ" : item.readAt ? "ĐÃ ĐỌC" : "ĐÁNH DẤU ĐÃ ĐỌC"}</button>
+            </article>)}
+          </div> : <div className="hero-empty-state"><span className="hero-empty-seal">鈴</span><h4>Hộp thư đang trống</h4><p>Kết quả chiến dịch, công thành và đối chiến sẽ được gửi về đây.</p></div>}
           {error && <p className="inline-error">{error}</p>}
         </div>}
 

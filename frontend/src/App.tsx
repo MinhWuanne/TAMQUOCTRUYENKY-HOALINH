@@ -123,7 +123,8 @@ export default function App() {
   const [heroesLoading, setHeroesLoading] = useState(false);
   const [battle, setBattle] = useState<BattleState | null>(null);
   const [campaignStages, setCampaignStages] = useState<CampaignStage[]>([]);
-  const [pvpOpponents, setPvpOpponents] = useState<PvPOpponent[]>([]);\n  const [battleHistory, setBattleHistory] = useState<BattleHistoryEntry[]>([]);
+  const [pvpOpponents, setPvpOpponents] = useState<PvPOpponent[]>([]);
+  const [battleHistory, setBattleHistory] = useState<BattleHistoryEntry[]>([]);
   const [formationSlots, setFormationSlots] = useState<FormationSlot[]>([]);
   const [formationRoster, setFormationRoster] = useState<FormationHero[]>([]);
   const [armies, setArmies] = useState<ArmyView[]>([]);
@@ -686,7 +687,8 @@ export default function App() {
           <button className="primary-button" onClick={openEquipment} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "TRANG BỊ & CƯỜNG HÓA"} <span>✦</span></button>
           <button className="primary-button" onClick={openQuests} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "NHIỆM VỤ & THƯỞNG"} <span>📜</span></button>
           <button className="primary-button" onClick={openWorldMap} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "BẢN ĐỒ THIÊN HẠ"} <span>🗺</span></button>
-          <button className="primary-button" onClick={openPvp} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "ĐỐI CHIẾN NGƯỜI CHƠI · PvP"} <span>⚔</span></button>\n          <button className="primary-button" onClick={openBattleHistory} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "LỊCH SỬ CHIẾN ĐẤU"} <span>📜</span></button>
+          <button className="primary-button" onClick={openPvp} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "ĐỐI CHIẾN NGƯỜI CHƠI · PvP"} <span>⚔</span></button>
+          <button className="primary-button" onClick={openBattleHistory} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "LỊCH SỬ CHIẾN ĐẤU"} <span>📜</span></button>
           <button className="primary-button" onClick={openHeroGallery} disabled={heroesLoading}>{heroesLoading ? "ĐANG TẢI DANH TƯỚNG..." : "KHÁM PHÁ DANH TƯỚNG"} <span>↗</span></button>
           <button className="text-button" onClick={resetDemo}>ĐĂNG XUẤT <span>↻</span></button>
         </div>}

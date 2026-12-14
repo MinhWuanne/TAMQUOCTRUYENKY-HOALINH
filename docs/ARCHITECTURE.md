@@ -80,3 +80,9 @@ The authenticated character profile links to a read-only Hero Gallery. The front
 - `character_formations` stores up to five unique owned hero instances per character.
 - Assignment APIs scope the character by authenticated account and server, then verify the hero belongs to that character.
 - The formation manager is a roster-management feature only. It does not yet define row targeting, speed order, turn resolution, or multi-hero battle math.
+
+
+## Hero progression (Phase 5.1)
+- PvE victory grants the stage EXP reward to the character and participating hero.
+- Hero EXP and level use the existing `character_heroes` fields; level-up calculations run server-side in the battle transaction.
+- Current threshold and cap are prototype values and must be balanced before release.

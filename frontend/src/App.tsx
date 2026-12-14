@@ -32,10 +32,14 @@ type AutoBattleUnit = {
   skill: { name: string; powerPercent: number; rageCost?: number } | null;
   effects: { type: string; remainingActions: number }[]; revived: boolean;
 };
+type AutoBattleReplayState = {
+  sideA: ({ instanceId: string; hp: number; rage: number; effects: { type: string; remainingActions: number }[]; revived: boolean } | null)[];
+  sideB: ({ instanceId: string; hp: number; rage: number; effects: { type: string; remainingActions: number }[]; revived: boolean } | null)[];
+};
 type AutoBattleLog = {
   sequence: number; cycle: number; side: "A" | "B"; slot: number; actor: string;
   action: "NORMAL" | "SKILL" | "SKIP" | "DEFEAT" | "REVIVE"; target: string | null; damage: number; healing: number;
-  rageAfter: number | null; message: string;
+  rageAfter: number | null; message: string; state: AutoBattleReplayState;
 };
 type AutoBattleResult = {
   battleId: string; mode: "CAMPAIGN" | "SIEGE" | "PVP"; name: string;
@@ -43,6 +47,7 @@ type AutoBattleResult = {
   winner: "A" | "B" | null; firstSide: "A" | "B"; cycles: number;
   attackerPower: number; defenderPower: number;
   sideA: (AutoBattleUnit | null)[]; sideB: (AutoBattleUnit | null)[];
+  initialState: AutoBattleReplayState;
   log: AutoBattleLog[]; rewardExp: number; powerFormula: string;
 };
 type BattleState = {

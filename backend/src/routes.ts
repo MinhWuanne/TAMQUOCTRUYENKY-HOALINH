@@ -445,3 +445,107 @@ apiRouter.get("/heroes/roster", requireAuth, async (req, res) => {
     })),
   });
 });
+
+
+type BattleHeroRow = RowDataPacket & {
+  instance_id: string; hero_name: string; hero_title: string; hero_level: number;
+  base_hp: number; base_attack: number; base_defense: number;
+};
+type BattleSessionRow = RowDataPacket & {
+  id: string; character_id: string; hero_instance_id: string; enemy_name: string;
+  player_hp: number; player_max_hp: number; enemy_hp: number; enemy_max_hp: number;
+  enemy_attack: number; enemy_defense: number; player_attack: number; player_defense: number;
+  turn_no: number; status: "ACTIVE" | "VICTORY" | "DEFEAT"; last_log: string; reward_exp: number;
+};
+
+apiRouter.post("/battles/start", requireAuth, async (req, res) => {
+  const serverCode = typeof req.body?.serverCode === "string" ? req.body.serverCode : "";
+  if (!serverCode) { res.status(400).json({ error: "SERVER_REQUIRED", message: "Vui lòng chọn máy chủ." }); return; }
+
+  const [characters] = await db.execute<(RowDataPacket & { id: string })[]>(
+    `SELECT c.id FROM player_characters c INNER JOIN game_servers s ON s.id = c.server_id
+     WHERE c.account_id = ? AND s.code = ? LIMIT 1`, [req.account!.id, serverCode]);
+  const characterId = characters[0]?.id;
+  if (!characterId) { res.status(404).json({ error: "CHARACTER_NOT_FOUND", message: "Không tìm thấy nhân vật." }); return; }
+
+  const [heroes] = await db.execute<BattleHeroRow[]>(
+    `SELECT ch.id AS instance_id, h.name AS hero_name, h.title AS hero_title,
+            ch.level AS hero_level, h.base_hp, h.base_attack, h.base_defense
+     FROM character_heroes ch INNER JOIN game_heroes h ON h.id = ch.hero_id
+     WHERE ch.character_id = ? AND h.is_active = 1
+     ORDER BY ch.level DESC, ch.stars DESC, ch.acquired_at ASC LIMIT 1`, [characterId]);
+  const hero = heroes[0];
+  if (!hero) { res.status(409).json({ error: "HERO_REQUIRED", message: "Nhân vật chưa có danh tướng." }); return; }
+
+  const battleId = randomUUID();
+  const playerMaxHp = Math.max(1, hero.base_hp + (hero.hero_level - 1) * 35);
+  const playerAttack = Math.max(1, hero.base_attack + (hero.hero_level - 1) * 4);
+  const playerDefense = Math.max(0, hero.base_defense + (hero.hero_level - 1) * 2);
+  const enemy = { code: "BANDIT_SCOUT", name: "Sơn Tặc Tiền Quân", hp: 720, attack: 68, defense: 24 };
+  const openingLog = `${hero.hero_name} xuất trận đối đầu ${enemy.name}!`;
+
+  await db.execute(
+    `INSERT INTO pve_battle_sessions
+      (id, character_id, hero_instance_id, enemy_code, enemy_name, player_hp, player_max_hp,
+       enemy_hp, enemy_max_hp, enemy_attack, enemy_defense, player_attack, player_defense,
+       turn_no, status, last_log, reward_exp)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'ACTIVE', ?, 0)`,
+    [battleId, characterId, hero.instance_id, enemy.code, enemy.name, playerMaxHp, playerMaxHp,
+      enemy.hp, enemy.hp, enemy.attack, enemy.defense, playerAttack, playerDefense, openingLog]);
+
+  res.status(201).json({ battle: {
+    battleId, status: "ACTIVE", turn: 1,
+    hero: { name: hero.hero_name, title: hero.hero_title, hp: playerMaxHp, maxHp: playerMaxHp },
+    enemy: { name: enemy.name, hp: enemy.hp, maxHp: enemy.hp },
+    lastLog: openingLog, rewardExp: 0,
+  }});
+});
+
+apiRouter.post("/battles/:battleId/attack", requireAuth, async (req, res) => {
+  const battleId = typeof req.params.battleId === "string" ? req.params.battleId : "";
+  if (!battleId) { res.status(400).json({ error: "BATTLE_REQUIRED", message: "Thiếu mã trận chiến." }); return; }
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [rows] = await connection.execute<BattleSessionRow[]>(
+      `SELECT b.* FROM pve_battle_sessions b
+       INNER JOIN player_characters c ON c.id = b.character_id
+       WHERE b.id = ? AND c.account_id = ? LIMIT 1 FOR UPDATE`, [battleId, req.account!.id]);
+    const battle = rows[0];
+    if (!battle) { await connection.rollback(); res.status(404).json({ error: "BATTLE_NOT_FOUND", message: "Không tìm thấy trận chiến." }); return; }
+    if (battle.status !== "ACTIVE") { await connection.rollback(); res.status(409).json({ error: "BATTLE_FINISHED", message: "Trận chiến đã kết thúc." }); return; }
+
+    const playerDamage = Math.max(1, battle.player_attack - Math.floor(battle.enemy_defense * 0.35));
+    const enemyHp = Math.max(0, battle.enemy_hp - playerDamage);
+    let playerHp = battle.player_hp;
+    let status: "ACTIVE" | "VICTORY" | "DEFEAT" = "ACTIVE";
+    let log = `Bạn gây ${playerDamage} sát thương lên ${battle.enemy_name}.`;
+    let rewardExp = 0;
+
+    if (enemyHp === 0) {
+      status = "VICTORY"; rewardExp = 50;
+      log += " Địch đã bị đánh bại! Chiến thắng.";
+      await connection.execute("UPDATE player_characters SET experience = experience + ? WHERE id = ?", [rewardExp, battle.character_id]);
+    } else {
+      const enemyDamage = Math.max(1, battle.enemy_attack - Math.floor(battle.player_defense * 0.35));
+      playerHp = Math.max(0, playerHp - enemyDamage);
+      log += ` ${battle.enemy_name} phản công, gây ${enemyDamage} sát thương.`;
+      if (playerHp === 0) { status = "DEFEAT"; log += " Tướng của bạn đã gục ngã."; }
+    }
+
+    const nextTurn = battle.turn_no + 1;
+    await connection.execute(
+      `UPDATE pve_battle_sessions SET player_hp = ?, enemy_hp = ?, turn_no = ?, status = ?,
+       last_log = ?, reward_exp = ? WHERE id = ?`,
+      [playerHp, enemyHp, nextTurn, status, log, rewardExp, battleId]);
+    await connection.commit();
+    res.json({ battle: {
+      battleId, status, turn: nextTurn,
+      hero: { hp: playerHp, maxHp: battle.player_max_hp },
+      enemy: { name: battle.enemy_name, hp: enemyHp, maxHp: battle.enemy_max_hp },
+      lastLog: log, rewardExp,
+    }});
+  } catch (error) {
+    await connection.rollback(); throw error;
+  } finally { connection.release(); }
+});

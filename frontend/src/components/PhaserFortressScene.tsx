@@ -142,6 +142,26 @@ export default function PhaserFortressScene({ compact = false }: Props) {
           this.rect(g, x, y, 5, 34, 0x2c3028);
           g.fillStyle(0xd5a85f, 0.9); g.fillCircle(x + 2, y + 9, 5);
           g.fillStyle(0xf2d28e, 0.22); g.fillCircle(x + 2, y + 9, 11);
+          const lanternGlow = this.add.ellipse(x + 2, y + 9, 28, 28, 0xf2c875, 0.13).setDepth(3);
+          const lanternFlame = this.add.ellipse(x + 2, y + 9, 5, 9, 0xffdf91, 0.82).setDepth(4);
+          this.tweens.add({
+            targets: lanternGlow,
+            alpha: { from: 0.08, to: 0.22 },
+            scale: { from: 0.88, to: 1.18 },
+            duration: 820 + x % 4 * 170,
+            yoyo: true,
+            repeat: -1,
+            ease: "Sine.inOut",
+          });
+          this.tweens.add({
+            targets: lanternFlame,
+            alpha: { from: 0.62, to: 0.96 },
+            scaleY: { from: 0.82, to: 1.16 },
+            duration: 430 + x % 3 * 130,
+            yoyo: true,
+            repeat: -1,
+            ease: "Sine.inOut",
+          });
         }
 
         // Banners on tall poles; cloth is gently animated by a low-amplitude tween.

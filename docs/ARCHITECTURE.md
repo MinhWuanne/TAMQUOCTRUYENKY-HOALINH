@@ -66,3 +66,11 @@ The authenticated character profile links to a read-only Hero Gallery. The front
 - `POST /api/battles/start` validates the authenticated account's character on the requested server and selects an owned active general.
 - `POST /api/battles/:battleId/attack` locks the session row, calculates both sides' damage on the backend, persists HP/turn/status, and grants 50 character EXP only on the first transition to victory.
 - The current one-general-versus-one-scout encounter is a vertical-slice prototype. It does not define final formation, speed, mana, targeting, skill, or balance rules.
+
+
+## PvE campaign (Phase 4.3)
+- Campaign stage definitions live in `pve_campaign_stages`; each character's clears are isolated in `character_campaign_progress`.
+- Stage unlocks are calculated server-side from the immediately preceding stage clear.
+- Battle sessions store their stage code. Enemy stats and EXP rewards are loaded from the stage catalog rather than trusted from the browser.
+- A victory updates character EXP and campaign progress in the same locked battle transaction.
+- The initial three-stage chapter is prototype content; encounter balance is not final.

@@ -146,3 +146,18 @@ Verification: run typecheck/build, open formation, assign the starter general to
 PvE victory now grants the stage EXP reward to both the character and the participating general. General EXP is stored in the existing `character_heroes.experience` field; no migration is required. Prototype progression uses a threshold of current level × 100 EXP and a prototype level cap of 60. The server performs the level-up loop and persists the resulting level/remaining EXP inside the locked battle transaction. Existing roster APIs already expose each general's level and EXP.
 
 These progression numbers are initial test values, not final economy or level-cap decisions. Verify by clearing a campaign stage and checking the general's level/EXP in the roster; confirm a general levels up when accumulated EXP reaches its next threshold. No database migration is required for this subphase.
+
+
+## Phase 4.5 – Active skills and mana (prototype combat rules)
+
+Apply `backend/migrations/008_active_skills_and_mana.sql` once after migration 007. It adds skill mana cost/power metadata and persistent mana/skill snapshots to battle sessions. It does not delete player data.
+
+The battle arena now offers:
+- Normal attack: gains 25 mana.
+- Enemy counterattack: grants 10 mana to the player when the enemy survives the action.
+- Active skill: consumes 100 mana and deals the skill's configured power percentage (starter skills currently use 180% of base attack before defense mitigation).
+- Mana is capped at 100; the server validates skill readiness and resolves all damage/resource changes under the battle row lock.
+
+Starter active skills use the existing `hero_skills` catalog records. The selected skill is snapshotted into the battle session so later catalog edits do not alter an ongoing battle. If the hero has no unlocked active skill, the skill action is unavailable.
+
+These are prototype values only. Shared/individual team mana, skill targeting, cooldowns, status effects, passive skills, and final turn-order rules remain undecided. Verify that normal attacks build mana, skill use is rejected before the cost is met, a ready skill spends mana and deals increased damage, and refresh/reload does not reset battle mana. Apply migration 008 once only.

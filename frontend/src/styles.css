@@ -335,3 +335,85 @@ button{cursor:pointer}
 .battle-history-card p{font-size:9px;color:#8994a2;margin:0}
 .battle-history-card .primary-button{min-width:145px}
 @media(max-width:520px){.battle-history-card{align-items:stretch;flex-direction:column}.battle-history-card .primary-button{width:100%}}
+
+/* UI Phase 1 – realistic 2.5D side-view game shell */
+.game-shell-live{padding:0 4.2%;background:linear-gradient(180deg,#151b20 0%,#101512 52%,#0b0f0d 100%)}
+.game-shell-live:before{opacity:.045;background-size:120px 120px}
+.game-shell-live .site-header{max-width:1440px;height:76px;padding:0 4px;border-bottom-color:#b59b7040}
+.game-shell-live .intro{display:none}
+.game-hud{max-width:1440px;margin:14px auto 0;min-height:76px;padding:10px 18px;display:flex;align-items:center;gap:28px;border:1px solid #b29a6c42;background:linear-gradient(105deg,#242a28f2,#171d1bf2 55%,#20221df2);box-shadow:0 12px 35px #0005,inset 0 1px #ffffff0b}
+.game-hud-player{display:flex;align-items:center;gap:12px;min-width:235px}
+.hud-avatar{width:44px;height:44px;display:grid;place-items:center;border:1px solid #b89b67;color:#d9c49a;background:linear-gradient(145deg,#5a5141,#252b29);font:600 22px "Noto Serif SC",serif}
+.game-hud-player>div{display:flex;flex-direction:column;gap:3px}
+.game-hud-player small,.game-hud-stat small{font-size:7px;letter-spacing:.19em;color:#b49a6a}
+.game-hud-player strong{font:600 14px "Noto Serif SC",serif;color:#e8dfcd}
+.game-hud-player span:not(.hud-avatar){font-size:8px;color:#92978e}
+.game-hud-stat{min-width:105px;padding-left:22px;border-left:1px solid #ffffff17;display:flex;flex-direction:column;gap:5px}
+.game-hud-stat strong{font:600 16px Cinzel,serif;color:#e1d0ad}
+.game-hud-stat strong i{font:normal 8px "Be Vietnam Pro",sans-serif;color:#92978e}
+.game-hud-status{margin-left:auto;display:flex;align-items:center;gap:8px;color:#9b9b86;font-size:7px;letter-spacing:.14em;white-space:nowrap}
+.game-hud-status i{width:6px;height:6px;border-radius:50%;background:#8e9b73;box-shadow:0 0 9px #8e9b73}
+.game-sidebar{position:fixed;z-index:10;top:178px;left:max(18px,calc((100vw - 1440px)/2 + 18px));width:184px;padding:14px 10px 12px;border:1px solid #b29a6c38;background:linear-gradient(180deg,#202622f5,#121815f7);box-shadow:0 18px 55px #0007;display:flex;flex-direction:column;gap:4px}
+.game-sidebar-label{padding:4px 10px 8px;color:#b49a6a;font:600 8px Cinzel,serif;letter-spacing:.2em}
+.game-sidebar-label.secondary{padding-top:16px}
+.game-sidebar>button{height:39px;padding:0 10px;display:flex;align-items:center;gap:12px;border:1px solid transparent;background:transparent;text-align:left;color:#9ea49a;font-size:10px;transition:background .18s,border-color .18s,color .18s}
+.game-sidebar>button span{width:20px;text-align:center;color:#b59a68;font:600 14px "Noto Serif SC",serif}
+.game-sidebar>button:hover,.game-sidebar>button.active{border-color:#b49a6a45;background:linear-gradient(90deg,#b49a6a1b,transparent);color:#eee1c6}
+.game-sidebar>button.active{box-shadow:inset 2px 0 #c2a36d}
+.game-sidebar-bottom{display:flex;flex-direction:column;gap:5px;margin-top:16px;padding:14px 10px 4px;border-top:1px solid #ffffff16}
+.game-sidebar-bottom>span{font:600 10px Cinzel,serif;letter-spacing:.18em;color:#c2a36d}
+.game-sidebar-bottom small{font-size:7px;letter-spacing:.1em;color:#778077}
+.game-sidebar-bottom button{align-self:flex-start;margin-top:8px;padding:0;border:0;background:none;color:#858b80;font-size:8px;letter-spacing:.12em}
+.game-shell-live .onboarding-panel{width:auto;max-width:none;margin:22px 0 30px 210px;border:0;background:transparent;box-shadow:none}
+.game-shell-live .onboarding-panel:before,.game-shell-live .onboarding-panel:after{display:none}
+.game-shell-live .panel-heading,.game-shell-live .stepper{display:none}
+.game-shell-live .step-content{padding:0}
+.game-shell-live .site-footer{max-width:1440px;margin-left:210px;padding-bottom:24px}
+.game-scene{position:relative;width:100%;height:100%;overflow:hidden;background:#55594f}
+.game-scene svg{display:block;width:100%;height:100%;object-fit:cover}
+.game-scene-vignette{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#10151244,transparent 25%,transparent 75%,#10151255),linear-gradient(0deg,#0b0f0dcc,transparent 40%,#0b0f0d18)}
+.capital-scene-wrap{position:relative;width:100%;height:clamp(210px,25vw,310px);overflow:hidden;border:1px solid #b49a6a52;box-shadow:0 18px 50px #0007;margin-bottom:24px}
+.capital-scene-overlay{position:absolute;left:24px;bottom:22px;display:flex;flex-direction:column;gap:7px;text-shadow:0 2px 8px #000}
+.capital-scene-overlay strong{font:600 clamp(17px,2.3vw,27px) "Noto Serif SC",serif;letter-spacing:.08em;color:#f0e4cd}
+.capital-scene-overlay small{font-size:8px;letter-spacing:.17em;color:#d1c2a2}
+.game-shell-live .complete-state{align-items:stretch;text-align:left;padding-top:0}
+.game-shell-live .complete-state>.complete-seal{align-self:center;margin:0 auto 12px}
+.game-shell-live .complete-state>h3,.game-shell-live .complete-state>.complete-subtitle{align-self:center;text-align:center}
+.game-shell-live .summary-list{width:min(700px,100%);margin:0 auto;display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #ffffff16}
+.game-shell-live .summary-list>div{padding:12px 14px;border-bottom:1px solid #ffffff12}
+.game-shell-live .rename-panel{width:min(700px,100%);margin:20px auto}
+.profile-quick-actions{width:min(900px,100%);margin:22px auto 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.game-shell-live .profile-quick-actions .primary-button{width:100%;min-height:48px;text-align:left;padding:0 16px;display:flex;align-items:center;justify-content:space-between;border:1px solid #a88d5a66;background:linear-gradient(100deg,#594b35,#292c25);color:#e9dfca;font-size:9px;letter-spacing:.1em}
+.game-shell-live .profile-quick-actions .primary-button:hover{background:linear-gradient(100deg,#76603d,#34382d);border-color:#d0b27a}
+.profile-logout{display:block;margin:18px auto 0}
+.game-shell-live .hero-gallery-heading h3,.game-shell-live .step-content>h3{color:#e6ddca}
+.game-shell-live .hero-gallery-heading{padding:8px 0 18px;border-bottom:1px solid #b49a6a28}
+.game-shell-live .step-content:not(.complete-state){min-height:420px;padding:24px;background:linear-gradient(145deg,#1d2420e8,#111713ed);border:1px solid #b49a6a30;box-shadow:0 18px 55px #0004}
+.game-shell-live .complete-state>.complete-note{width:min(700px,100%);max-width:none;text-align:center}
+@media(max-width:1050px){
+  .game-sidebar{position:static;width:auto;max-width:1440px;margin:12px auto 0;padding:8px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+  .game-sidebar-label{grid-column:1/-1;padding:5px 8px}
+  .game-sidebar-label.secondary{padding-top:8px}
+  .game-sidebar>button{height:36px;font-size:9px}
+  .game-sidebar-bottom{display:none}
+  .game-shell-live .onboarding-panel{margin:18px 0 26px;width:100%}
+  .game-shell-live .site-footer{margin-left:0}
+}
+@media(max-width:620px){
+  .game-shell-live{padding:0 12px}
+  .game-shell-live .site-header{height:64px}
+  .game-hud{gap:10px;padding:9px;margin-top:9px;flex-wrap:wrap}
+  .game-hud-player{min-width:0;flex:1}
+  .game-hud-stat{min-width:70px;padding-left:10px}
+  .game-hud-status{width:100%;margin:0;padding:6px 0 0;border-top:1px solid #ffffff12}
+  .game-sidebar{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:9px}
+  .game-sidebar-label.secondary{grid-column:1/-1}
+  .game-sidebar>button{font-size:8px;gap:7px;padding:0 7px}
+  .capital-scene-wrap{height:205px;margin-bottom:18px}
+  .capital-scene-overlay{left:13px;bottom:13px}
+  .game-shell-live .summary-list{grid-template-columns:1fr}
+  .profile-quick-actions{grid-template-columns:1fr}
+  .game-shell-live .step-content:not(.complete-state){padding:15px}
+  .game-shell-live .hero-gallery-heading{flex-direction:column}
+  .game-shell-live .site-footer{gap:12px;flex-direction:column;font-size:7px}
+}

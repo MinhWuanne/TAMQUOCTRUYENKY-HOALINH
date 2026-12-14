@@ -643,3 +643,28 @@ button{cursor:pointer}
 .battlefield-current-event{padding:13px 16px;background:#24251f;border-left:3px solid #b99a63;color:#e9d9bb}.battlefield-current-event span{font-size:9px;color:#c5a879;letter-spacing:1px}.battlefield-current-event p{margin:6px 0;font-size:13px}.battlefield-current-event small{font-size:9px;color:#d4ad72}
 @media(max-width:700px){.battlefield-sky{height:360px}.battlefield-army{grid-template-columns:repeat(3,39px);gap:18px 5px;top:18%}.battlefield-soldier{transform:scale(.78) translateY(calc(var(--soldier-index)*2px));transform-origin:top center}.army-a{left:4%}.army-b{right:4%}.battlefield-banner{top:16%;transform:scale(.8)}.battlefield-wall{top:48%;width:22%;height:58px}.battlefield-caption{bottom:8px;padding:8px}.battlefield-caption strong{font-size:11px}.battlefield-unit-rosters{grid-template-columns:1fr}.battlefield-roster-list{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.battlefield-banner,.battlefield-soldier.targeted{animation:none}.battlefield-soldier{transition:none}}
+
+/* Battle action-specific visual feedback */
+.battlefield-action-vfx{position:absolute;left:50%;top:32%;z-index:7;pointer-events:none;transform:translate(-50%,-50%);font-family:serif;font-size:66px;font-weight:900;text-shadow:0 2px 14px currentColor}
+.battlefield-action-vfx span{display:block;animation:battle-vfx-pop .75s ease-out both}
+.vfx-strike{color:#ffe3a0}.vfx-skill{color:#9fd5ed;text-shadow:0 0 18px #6bc4ff}.vfx-heal,.vfx-revive{color:#a9e6a3;text-shadow:0 0 18px #6ce68c}.vfx-control{color:#d3b5fa;text-shadow:0 0 18px #a16ce6}.vfx-defeat{color:#ee8973}
+@keyframes battle-vfx-pop{0%{opacity:0;transform:scale(.25) rotate(-35deg)}35%{opacity:1;transform:scale(1.25) rotate(8deg)}100%{opacity:0;transform:scale(1.65) translateY(-28px) rotate(18deg)}}
+.soldier-action-mark{position:absolute;top:-15px;white-space:nowrap;font-size:7px;font-weight:900;letter-spacing:.5px;color:#ffdfa0;text-shadow:0 1px 5px #17130e;animation:action-mark .8s ease-out both}
+.soldier-impact{position:absolute;z-index:10;top:-23px;font-size:13px;font-weight:900;color:#ffb58d;text-shadow:0 2px 4px #17130e;animation:impact-float 1s ease-out both}
+.soldier-impact.heal,.soldier-impact.revive{color:#a9f0a6}.soldier-impact.skill{color:#a7e1ff}
+.soldier-fallen-mark{position:absolute;z-index:8;top:7px;color:#e9b5a0;font-size:24px;text-shadow:0 2px 4px #17130e}
+.battlefield-soldier.falling{opacity:.22;filter:grayscale(1);transform:translateY(10px) rotate(12deg)}
+.battlefield-soldier.has-revived .soldier-body{filter:drop-shadow(0 0 7px #a6e7a1)}
+.battlefield-roster-unit.revived{border-color:#80b77c}
+.effect-heal .battlefield-ground:after,.effect-revive .battlefield-ground:after{content:"";position:absolute;left:50%;top:20%;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,#a5e7a344,transparent 70%);transform:translate(-50%,-50%);animation:heal-pulse .9s ease-out}
+.effect-control .battlefield-ground:after{content:"";position:absolute;left:50%;top:20%;width:100px;height:100px;border:2px solid #c7a1ec88;border-radius:50%;animation:control-pulse .9s ease-out}
+.effect-strike .battlefield-ground:after,.effect-skill .battlefield-ground:after{content:"";position:absolute;left:50%;top:22%;width:170px;height:100px;background:radial-gradient(ellipse,#f5d18a55,transparent 68%);animation:impact-pulse .6s ease-out}
+.battlefield-current-event.event-heal,.battlefield-current-event.event-revive{border-color:#83b77a}.battlefield-current-event.event-control{border-color:#a88bd2}.battlefield-current-event.event-defeat{border-color:#bd7562}
+.battlefield-replay-note{margin:0;color:#a99d86;font-size:10px;line-height:1.5}
+@keyframes impact-float{0%{opacity:0;transform:translateY(8px) scale(.7)}25%{opacity:1}100%{opacity:0;transform:translateY(-30px) scale(1.1)}}
+@keyframes action-mark{0%{opacity:0;transform:translateY(7px)}25%,75%{opacity:1}100%{opacity:0;transform:translateY(-8px)}}
+@keyframes heal-pulse{0%{opacity:0;transform:translate(-50%,-50%) scale(.2)}50%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1.7)}}
+@keyframes control-pulse{0%{opacity:0;transform:scale(.2)}45%{opacity:1}100%{opacity:0;transform:scale(1.7)}}
+@keyframes impact-pulse{0%{opacity:0;transform:translateX(-50%) scale(.3)}40%{opacity:1}100%{opacity:0;transform:translateX(-50%) scale(1.5)}}
+.battlefield-replay-toolbar button:disabled{opacity:.4;cursor:not-allowed}
+@media(prefers-reduced-motion:reduce){.battlefield-action-vfx span,.soldier-action-mark,.soldier-impact,.battlefield-ground:after{animation:none!important}}

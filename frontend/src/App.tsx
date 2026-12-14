@@ -13,7 +13,7 @@ type BattleState = {
   battleId: string;
   status: "ACTIVE" | "VICTORY" | "DEFEAT";
   turn: number;
-  hero: { name?: string; title?: string; hp: number; maxHp: number };
+  hero: { name?: string; title?: string; level?: number; hp: number; maxHp: number };
   enemy: { name: string; hp: number; maxHp: number };
   lastLog: string;
   rewardExp: number;
@@ -484,7 +484,7 @@ export default function App() {
             <div className="battle-unit player-unit">
               <span className="battle-unit-seal">{battle.hero.name?.slice(0, 1) ?? "將"}</span>
               <span className="section-kicker">DANH TƯỚNG</span><h4>{battle.hero.name ?? "Tướng tiên phong"}</h4>
-              <p>{battle.hero.title ?? "Tướng lĩnh"}</p>
+              <p>{battle.hero.title ?? "Tướng lĩnh"}{battle.hero.level ? ` · Cấp ${battle.hero.level}` : ""}</p>
               <div className="battle-hp"><span style={{ width: `${Math.max(0, battle.hero.hp / battle.hero.maxHp * 100)}%` }} /></div>
               <small>SINH LỰC · {battle.hero.hp.toLocaleString("vi-VN")} / {battle.hero.maxHp.toLocaleString("vi-VN")}</small>
             </div>

@@ -529,6 +529,60 @@ export default function App() {
     }
   }
 
+  async function refreshNotifications() {
+    const data = await apiRequest<{ notifications: NotificationEntry[]; unreadCount: number }>("/api/notifications?serverCode=" + encodeURIComponent(server));
+    setNotifications(data.notifications);
+    setUnreadNotificationCount(data.unreadCount);
+  }
+
+  async function openNotifications() {
+    setError("");
+    setBattleBusy(true);
+    try {
+      await refreshNotifications();
+      setCompleteView("notifications");
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Không thể tải hộp thư thông báo.");
+    } finally {
+      setBattleBusy(false);
+    }
+  }
+
+  async function markNotificationRead(notificationId: string) {
+    try {
+      await apiRequest("/api/notifications/" + encodeURIComponent(notificationId) + "/read", { method: "POST", body: JSON.stringify({ serverCode: server }) });
+      await refreshNotifications();
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Không thể cập nhật thông báo.");
+    }
+  }
+
+  async function markAllNotificationsRead() {
+    try {
+      await apiRequest("/api/notifications/read-all", { method: "POST", body: JSON.stringify({ serverCode: server }) });
+      await refreshNotifications();
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Không thể đánh dấu đã đọc.");
+    }
+  }
+
+  async function openNotificationBattle(notification: NotificationEntry) {
+    await markNotificationRead(notification.id);
+    if (!notification.payload?.battleId) return;
+    setBattleBusy(true);
+    try {
+      const data = await apiRequest<{ battles: BattleHistoryEntry[] }>("/api/army-battles/history?serverCode=" + encodeURIComponent(server));
+      setBattleHistory(data.battles);
+      const entry = data.battles.find((item) => item.battleId === notification.payload?.battleId);
+      if (entry) { setBattle(toBattleState(entry.result)); setCompleteView("battle"); }
+      else setCompleteView("history");
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Không thể mở lại trận chiến.");
+    } finally {
+      setBattleBusy(false);
+    }
+  }
+
   async function openBattleHistory() {
     setError("");
     setBattleBusy(true);

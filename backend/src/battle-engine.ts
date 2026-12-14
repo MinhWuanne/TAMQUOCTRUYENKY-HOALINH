@@ -33,6 +33,19 @@ export interface BattleUnit {
   revived: boolean;
 }
 
+export interface BattleUnitSnapshot {
+  instanceId: string;
+  hp: number;
+  rage: number;
+  effects: Array<{ type: ControlEffect; remainingActions: number }>;
+  revived: boolean;
+}
+
+export interface BattleStateSnapshot {
+  sideA: Array<BattleUnitSnapshot | null>;
+  sideB: Array<BattleUnitSnapshot | null>;
+}
+
 export interface BattleLogEntry {
   sequence: number;
   cycle: number;
@@ -45,6 +58,7 @@ export interface BattleLogEntry {
   healing?: number;
   rageAfter?: number;
   message: string;
+  state: BattleStateSnapshot;
 }
 
 export interface BattleSimulationInput {
@@ -64,6 +78,7 @@ export interface BattleSimulationResult {
   effectivePowerA: number;
   effectivePowerB: number;
   cycles: number;
+  initialState: BattleStateSnapshot;
   sideA: Array<BattleUnit | null>;
   sideB: Array<BattleUnit | null>;
   log: BattleLogEntry[];
@@ -72,6 +87,17 @@ export interface BattleSimulationResult {
 const MAX_RAGE = 200;
 const SKILL_THRESHOLD = 100;
 const NORMAL_RAGE_GAIN = 25;
+
+function snapshotBattleState(sideA: Array<BattleUnit | null>, sideB: Array<BattleUnit | null>): BattleStateSnapshot {
+  const capture = (units: Array<BattleUnit | null>) => units.map((unit) => unit ? ({
+    instanceId: unit.instanceId,
+    hp: unit.hp,
+    rage: unit.rage,
+    effects: unit.effects.map((effect) => ({ ...effect })),
+    revived: unit.revived,
+  }) : null);
+  return { sideA: capture(sideA), sideB: capture(sideB) };
+}
 
 function living(unit: BattleUnit | null): unit is BattleUnit {
   return Boolean(unit && unit.hp > 0);
@@ -157,6 +183,7 @@ export function simulateBattle(input: BattleSimulationInput): BattleSimulationRe
   const order: BattleSide[] = firstSide === "A" ? ["A", "B"] : ["B", "A"];
   const priority = input.targetPriority ?? defaultTargetPriority;
   const log: BattleLogEntry[] = [];
+  const initialState = snapshotBattleState(sideA, sideB);
   const maxCycles = Math.max(1, input.maxCycles ?? 100);
   let sequence = 0;
   let cycles = 0;
@@ -179,7 +206,7 @@ export function simulateBattle(input: BattleSimulationInput): BattleSimulationRe
         if (control) {
           const effect = actor.effects.find((item) => item.type === control && item.remainingActions > 0);
           if (effect) effect.remainingActions -= 1;
-          log.push({ sequence, cycle, side, slot, actor: actor.name, action: "SKIP", rageAfter: actor.rage, message: `${actor.name} bị ${control} khống chế nên bỏ lượt.` });
+          log.push({ sequence, cycle, side, slot, actor: actor.name, action: "SKIP", rageAfter: actor.rage, message: `${actor.name} bị ${control} khống chế nên bỏ lượt.`, state: snapshotBattleState(sideA, sideB) });
           continue;
         }
 
@@ -197,14 +224,14 @@ export function simulateBattle(input: BattleSimulationInput): BattleSimulationRe
               if (effect === "REVIVE") {
                 target.hp = Math.min(target.maxHp, amount);
                 target.revived = true;
-                log.push({ sequence, cycle, side, slot, actor: actor.name, action: "REVIVE", target: target.name, healing: target.hp, rageAfter: actor.rage, message: `${actor.name} dùng ${skill.name}, hồi sinh ${target.name}.` });
+                log.push({ sequence, cycle, side, slot, actor: actor.name, action: "REVIVE", target: target.name, healing: target.hp, rageAfter: actor.rage, message: `${actor.name} dùng ${skill.name}, hồi sinh ${target.name}.`, state: snapshotBattleState(sideA, sideB) });
               } else {
                 const before = target.hp;
                 target.hp = Math.min(target.maxHp, target.hp + amount);
-                log.push({ sequence, cycle, side, slot, actor: actor.name, action: "SKILL", target: target.name, healing: target.hp - before, rageAfter: actor.rage, message: `${actor.name} dùng ${skill.name}, hồi ${target.hp - before} HP cho ${target.name}.` });
+                log.push({ sequence, cycle, side, slot, actor: actor.name, action: "SKILL", target: target.name, healing: target.hp - before, rageAfter: actor.rage, message: `${actor.name} dùng ${skill.name}, hồi ${target.hp - before} HP cho ${target.name}.`, state: snapshotBattleState(sideA, sideB) });
               }
             } else {
-              log.push({ sequence, cycle, side, slot, actor: actor.name, action: "SKILL", rageAfter: actor.rage, message: `${actor.name} dùng ${skill.name} nhưng không có mục tiêu phù hợp.` });
+              log.push({ sequence, cycle, side, slot, actor: actor.name, action: "SKILL", rageAfter: actor.rage, message: `${actor.name} dùng ${skill.name} nhưng không có mục tiêu phù hợp.`, state: snapshotBattleState(sideA, sideB) });
             }
           } else {
             const targets = skill.target === "ENEMY_ALL"
@@ -217,10 +244,10 @@ export function simulateBattle(input: BattleSimulationInput): BattleSimulationRe
               if ((effect === "STUN" || effect === "SEAL" || effect === "SILENCE") && target.hp > 0) target.effects.push({ type: effect, remainingActions: Math.max(1, skill.durationActions ?? skill.effectValue ?? 1) });
               if (effect === "RAGE_DRAIN") target.rage = Math.max(0, target.rage - Math.max(1, skill.effectValue ?? 25));
             }
-            log.push({ sequence, cycle, side, slot, actor: actor.name, action: "SKILL", target: targets.map((unit) => unit.name).join(", ") || undefined, damage: totalDamage, rageAfter: actor.rage, message: `${actor.name} thi triển ${skill.name}, gây tổng ${totalDamage} sát thương.` });
+            log.push({ sequence, cycle, side, slot, actor: actor.name, action: "SKILL", target: targets.map((unit) => unit.name).join(", ") || undefined, damage: totalDamage, rageAfter: actor.rage, message: `${actor.name} thi triển ${skill.name}, gây tổng ${totalDamage} sát thương.`, state: snapshotBattleState(sideA, sideB) });
             for (const target of targets) {
               if (target.hp === 0) {
-                log.push({ sequence: ++sequence, cycle, side: side === "A" ? "B" : "A", slot: target.slot, actor: target.name, action: "DEFEAT", message: `${target.name} bị đánh bại.` });
+                log.push({ sequence: ++sequence, cycle, side: side === "A" ? "B" : "A", slot: target.slot, actor: target.name, action: "DEFEAT", message: `${target.name} bị đánh bại.`, state: snapshotBattleState(sideA, sideB) });
               }
             }
           }
@@ -232,9 +259,9 @@ export function simulateBattle(input: BattleSimulationInput): BattleSimulationRe
             .filter((passive) => passive.trigger === "ON_ATTACK" && passive.effect === "RAGE_GAIN_UP")
             .reduce((sum, passive) => sum + passive.value, 0);
           actor.rage = Math.min(MAX_RAGE, actor.rage + NORMAL_RAGE_GAIN + rageBonus);
-          log.push({ sequence, cycle, side, slot, actor: actor.name, action: "NORMAL", target: target.name, damage, rageAfter: actor.rage, message: `${actor.name} tấn công ${target.name}, gây ${damage} sát thương.` });
+          log.push({ sequence, cycle, side, slot, actor: actor.name, action: "NORMAL", target: target.name, damage, rageAfter: actor.rage, message: `${actor.name} tấn công ${target.name}, gây ${damage} sát thương.`, state: snapshotBattleState(sideA, sideB) });
           if (target.hp === 0) {
-            log.push({ sequence: ++sequence, cycle, side: side === "A" ? "B" : "A", slot: target.slot, actor: target.name, action: "DEFEAT", message: `${target.name} bị đánh bại.` });
+            log.push({ sequence: ++sequence, cycle, side: side === "A" ? "B" : "A", slot: target.slot, actor: target.name, action: "DEFEAT", message: `${target.name} bị đánh bại.`, state: snapshotBattleState(sideA, sideB) });
           }
         }
       }
@@ -244,7 +271,7 @@ export function simulateBattle(input: BattleSimulationInput): BattleSimulationRe
     const aliveB = livingCount(sideB);
     if (aliveA === 0 || aliveB === 0) {
       const winner = aliveA > 0 ? "A" : aliveB > 0 ? "B" : null;
-      return { status: winner === "A" ? "VICTORY" : winner === "B" ? "DEFEAT" : "DRAW", winner, firstSide, effectivePowerA, effectivePowerB, cycles, sideA, sideB, log };
+      return { status: winner === "A" ? "VICTORY" : winner === "B" ? "DEFEAT" : "DRAW", winner, firstSide, effectivePowerA, effectivePowerB, cycles, initialState, sideA, sideB, log };
     }
   }
 

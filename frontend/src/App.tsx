@@ -22,6 +22,7 @@ type ArmyView = { teamNo: number; teamName: string; formationType: "ODD" | "EVEN
 type ArmyFormationResponse = { characterLevel: number; armies: ArmyView[]; roster: FormationHero[] };
 type CampaignStage = { code: string; name: string; chapterName: string; description: string; enemyName: string; rewardExp: number; cleared: boolean; unlocked: boolean };
 type PvPOpponent = { characterId: string; displayName: string; nation: NationCode; teamNo: number; teamName: string; formationType: "ODD" | "EVEN"; heroCount: number };
+type BattleHistoryEntry = { battleId: string; mode: "CAMPAIGN" | "SIEGE" | "PVP"; status: "VICTORY" | "DEFEAT" | "DRAW"; createdAt: string; result: AutoBattleResult };
 type AutoBattleUnit = {
   instanceId: string; name: string; slot: number; maxHp: number; hp: number;
   attack: number; defense: number; speed: number; rage: number;
@@ -112,7 +113,7 @@ export default function App() {
   const [accountEmail, setAccountEmail] = useState("");
   const [profile, setProfile] = useState<CharacterDetail | null>(null);
   const [renameName, setRenameName] = useState("");
-  const [completeView, setCompleteView] = useState<"profile" | "heroes" | "battle" | "campaign" | "formation" | "equipment" | "quests" | "world" | "pvp">("profile");
+  const [completeView, setCompleteView] = useState<"profile" | "heroes" | "battle" | "campaign" | "formation" | "equipment" | "quests" | "world" | "pvp" | "history">("profile");
   const [heroCatalog, setHeroCatalog] = useState<HeroCatalogEntry[]>([]);
   const [ownedHeroes, setOwnedHeroes] = useState<OwnedHero[]>([]);
   const [heroNationFilter, setHeroNationFilter] = useState<"ALL" | NationCode>("ALL");
@@ -122,7 +123,7 @@ export default function App() {
   const [heroesLoading, setHeroesLoading] = useState(false);
   const [battle, setBattle] = useState<BattleState | null>(null);
   const [campaignStages, setCampaignStages] = useState<CampaignStage[]>([]);
-  const [pvpOpponents, setPvpOpponents] = useState<PvPOpponent[]>([]);
+  const [pvpOpponents, setPvpOpponents] = useState<PvPOpponent[]>([]);\n  const [battleHistory, setBattleHistory] = useState<BattleHistoryEntry[]>([]);
   const [formationSlots, setFormationSlots] = useState<FormationSlot[]>([]);
   const [formationRoster, setFormationRoster] = useState<FormationHero[]>([]);
   const [armies, setArmies] = useState<ArmyView[]>([]);
@@ -504,6 +505,25 @@ export default function App() {
     }
   }
 
+  async function openBattleHistory() {
+    setError("");
+    setBattleBusy(true);
+    try {
+      const data = await apiRequest<{ battles: BattleHistoryEntry[] }>(`/api/army-battles/history?serverCode=${encodeURIComponent(server)}`);
+      setBattleHistory(data.battles);
+      setCompleteView("history");
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Không thể tải lịch sử chiến đấu.");
+    } finally {
+      setBattleBusy(false);
+    }
+  }
+
+  function openHistoryBattle(entry: BattleHistoryEntry) {
+    setBattle(toBattleState(entry.result));
+    setCompleteView("battle");
+  }
+
   async function openPvp() {
     setError("");
     setBattleBusy(true);
@@ -666,7 +686,7 @@ export default function App() {
           <button className="primary-button" onClick={openEquipment} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "TRANG BỊ & CƯỜNG HÓA"} <span>✦</span></button>
           <button className="primary-button" onClick={openQuests} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "NHIỆM VỤ & THƯỞNG"} <span>📜</span></button>
           <button className="primary-button" onClick={openWorldMap} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "BẢN ĐỒ THIÊN HẠ"} <span>🗺</span></button>
-          <button className="primary-button" onClick={openPvp} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "ĐỐI CHIẾN NGƯỜI CHƠI · PvP"} <span>⚔</span></button>
+          <button className="primary-button" onClick={openPvp} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "ĐỐI CHIẾN NGƯỜI CHƠI · PvP"} <span>⚔</span></button>\n          <button className="primary-button" onClick={openBattleHistory} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "LỊCH SỬ CHIẾN ĐẤU"} <span>📜</span></button>
           <button className="primary-button" onClick={openHeroGallery} disabled={heroesLoading}>{heroesLoading ? "ĐANG TẢI DANH TƯỚNG..." : "KHÁM PHÁ DANH TƯỚNG"} <span>↗</span></button>
           <button className="text-button" onClick={resetDemo}>ĐĂNG XUẤT <span>↻</span></button>
         </div>}
@@ -864,6 +884,18 @@ export default function App() {
             </button>)}
           </div>
           {campaignStages.some((stage) => stage.unlocked) && <button className="primary-button battle-action" disabled={battleBusy || !campaignStages.find((stage) => stage.code === selectedStageCode)?.unlocked} onClick={startBattle}>{battleBusy ? "ĐANG CHUẨN BỊ..." : "KHIÊU CHIẾN ẢI ĐÃ CHỌN"} <span>⚔</span></button>}
+          {error && <p className="inline-error">{error}</p>}
+        </div>}
+
+        {step === "complete" && completeView === "history" && <div className="step-content battle-history-screen">
+          <div className="hero-gallery-heading">
+            <div><span className="section-kicker">CHIẾN TRƯỜNG · HỒ SƠ GIAO TRANH</span><h3>Lịch Sử Chiến Đấu</h3><p>30 trận gần nhất mà nhân vật của bạn tham gia, bao gồm cả chiến dịch, công thành và đối chiến.</p></div>
+            <button className="text-button" onClick={() => setCompleteView("profile")}>← Hồ sơ nhân vật</button>
+          </div>
+          {battleHistory.length ? <div className="battle-history-list">{battleHistory.map((entry) => <article className="battle-history-card" key={entry.battleId}>
+            <div><span className="section-kicker">{entry.mode === "CAMPAIGN" ? "CHIẾN DỊCH" : entry.mode === "SIEGE" ? "CÔNG THÀNH" : "PVP"} · {new Date(entry.createdAt).toLocaleString("vi-VN")}</span><h4>{entry.result.name}</h4><p>{entry.status === "VICTORY" ? "Chiến thắng" : entry.status === "DEFEAT" ? "Thất bại" : "Hòa"} · {entry.result.cycles} chu kỳ · {entry.result.log.length} diễn biến</p></div>
+            <button className="primary-button" onClick={() => openHistoryBattle(entry)}>XEM NHẬT KÝ <span>↗</span></button>
+          </article>)}</div> : <div className="hero-empty-state"><span className="hero-empty-seal">錄</span><h4>Chưa có lịch sử giao tranh</h4><p>Kết quả những trận tự động đầu tiên sẽ được lưu tại đây để xem lại.</p></div>}
           {error && <p className="inline-error">{error}</p>}
         </div>}
 

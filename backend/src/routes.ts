@@ -1145,6 +1145,64 @@ apiRouter.post("/equipment/enhance", requireAuth, async (req,res) => {
 });
 
 
+apiRouter.get("/notifications", requireAuth, async (req,res) => {
+  const serverCode=typeof req.query.serverCode==="string"?req.query.serverCode:"";
+  if(!serverCode){res.status(400).json({error:"SERVER_REQUIRED",message:"Vui lòng chọn máy chủ."});return;}
+  const [characters]=await db.execute<(RowDataPacket & {id:string})[]>(
+    "SELECT c.id FROM player_characters c INNER JOIN game_servers s ON s.id=c.server_id WHERE c.account_id=? AND s.code=? LIMIT 1",
+    [req.account!.id,serverCode],
+  );
+  const characterId=characters[0]?.id;
+  if(!characterId){res.status(404).json({error:"CHARACTER_NOT_FOUND",message:"Không tìm thấy nhân vật."});return;}
+  const [rows]=await db.execute<(RowDataPacket & {id:string;notification_type:string;title:string;message:string;payload:unknown;read_at:Date|string|null;created_at:Date|string})[]>(
+    "SELECT id,notification_type,title,message,payload,read_at,created_at FROM character_notifications WHERE character_id=? ORDER BY created_at DESC LIMIT 50",
+    [characterId],
+  );
+  const [counts]=await db.execute<(RowDataPacket & {unread_count:number})[]>(
+    "SELECT COUNT(*) AS unread_count FROM character_notifications WHERE character_id=? AND read_at IS NULL",
+    [characterId],
+  );
+  res.json({notifications:rows.map((row)=>({
+    id:row.id,type:row.notification_type,title:row.title,message:row.message,
+    payload:typeof row.payload==="string"?JSON.parse(row.payload):row.payload,
+    readAt:row.read_at?new Date(row.read_at).toISOString():null,
+    createdAt:new Date(row.created_at).toISOString(),
+  })),unreadCount:Number(counts[0]?.unread_count??0)});
+});
+
+apiRouter.post("/notifications/:notificationId/read", requireAuth, async (req,res) => {
+  const serverCode=typeof req.body?.serverCode==="string"?req.body.serverCode:"";
+  const notificationId=typeof req.params.notificationId==="string"?req.params.notificationId:"";
+  if(!serverCode||!notificationId){res.status(400).json({error:"INVALID_NOTIFICATION",message:"Thiếu thông tin thông báo."});return;}
+  const [characters]=await db.execute<(RowDataPacket & {id:string})[]>(
+    "SELECT c.id FROM player_characters c INNER JOIN game_servers s ON s.id=c.server_id WHERE c.account_id=? AND s.code=? LIMIT 1",
+    [req.account!.id,serverCode],
+  );
+  const characterId=characters[0]?.id;
+  if(!characterId){res.status(404).json({error:"CHARACTER_NOT_FOUND",message:"Không tìm thấy nhân vật."});return;}
+  const [result]=await db.execute(
+    "UPDATE character_notifications SET read_at=CURRENT_TIMESTAMP(3) WHERE id=? AND character_id=? AND read_at IS NULL",
+    [notificationId,characterId],
+  );
+  res.json({success:true,updated:result.affectedRows>0});
+});
+
+apiRouter.post("/notifications/read-all", requireAuth, async (req,res) => {
+  const serverCode=typeof req.body?.serverCode==="string"?req.body.serverCode:"";
+  if(!serverCode){res.status(400).json({error:"SERVER_REQUIRED",message:"Vui lòng chọn máy chủ."});return;}
+  const [characters]=await db.execute<(RowDataPacket & {id:string})[]>(
+    "SELECT c.id FROM player_characters c INNER JOIN game_servers s ON s.id=c.server_id WHERE c.account_id=? AND s.code=? LIMIT 1",
+    [req.account!.id,serverCode],
+  );
+  const characterId=characters[0]?.id;
+  if(!characterId){res.status(404).json({error:"CHARACTER_NOT_FOUND",message:"Không tìm thấy nhân vật."});return;}
+  const [result]=await db.execute(
+    "UPDATE character_notifications SET read_at=CURRENT_TIMESTAMP(3) WHERE character_id=? AND read_at IS NULL",
+    [characterId],
+  );
+  res.json({success:true,updated:result.affectedRows});
+});
+
 apiRouter.get("/quests", requireAuth, async (req,res) => {
   const serverCode=typeof req.query.serverCode==="string"?req.query.serverCode:"";
   if(!serverCode){res.status(400).json({error:"SERVER_REQUIRED",message:"Vui lòng chọn máy chủ."});return;}

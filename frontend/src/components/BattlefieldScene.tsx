@@ -7,7 +7,7 @@ type BattleUnitView = {
 type BattleLogView = {
   sequence:number; cycle:number; side:"A"|"B"; slot:number; actor:string;
   action:"NORMAL"|"SKILL"|"SKIP"|"DEFEAT"|"REVIVE";
-  target:string|null; damage:number; healing:number; rageAfter:number|null; message:string;
+  target?:string; damage?:number; healing?:number; rageAfter?:number; message:string;
 };
 type BattleResultView = {
   firstSide:"A"|"B"; sideA:BattleUnitView[]; sideB:BattleUnitView[]; log:BattleLogView[];
@@ -69,9 +69,9 @@ export default function BattlefieldScene({result}:Props) {
     : current.action === "DEFEAT" ? "defeat"
     : current.action === "REVIVE" ? "revive"
     : current.action === "SKIP" ? "control"
-    : current.healing > 0 ? "heal"
+    : (current.healing ?? 0) > 0 ? "heal"
     : current.action === "SKILL" ? "skill"
-    : current.damage > 0 ? "strike" : "idle";
+    : (current.damage ?? 0) > 0 ? "strike" : "idle";
 
   return (
     <section className="battlefield-replay" aria-label="Chiến trường 2.5D và phát lại nhật ký chiến đấu">
@@ -97,7 +97,7 @@ export default function BattlefieldScene({result}:Props) {
                 {unit && <span className="soldier-label">{unit.name}</span>}
                 {unit && <span className="soldier-health"><i style={{width:`${Math.max(0,unit.hp/unit.maxHp*100)}%`}}/></span>}
                 {state.actor && current && <span className="soldier-action-mark">{current.action==="SKIP"?"KHÓA":current.action==="REVIVE"?"THI PHÁP":current.action==="SKILL"?"KỸ NĂNG":"XUẤT KÍCH"}</span>}
-                {state.target && current && <span className={`soldier-impact ${effectKind}`}>{current.healing>0?"+":current.damage>0?"−":""}{current.healing>0?current.healing.toLocaleString("vi-VN"):current.damage>0?current.damage.toLocaleString("vi-VN"):current.action==="SKILL"?"✦":""}</span>}
+                {state.target && current && <span className={`soldier-impact ${effectKind}`}>{(current.healing ?? 0)>0?"+":(current.damage ?? 0)>0?"−":""}{(current.healing ?? 0)>0?current.healing!.toLocaleString("vi-VN"):(current.damage ?? 0)>0?current.damage!.toLocaleString("vi-VN"):current.action==="SKILL"?"✦":""}</span>}
                 {state.fallen && <span className="soldier-fallen-mark">✕</span>}
               </div>;
             })}

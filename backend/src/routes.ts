@@ -962,6 +962,8 @@ apiRouter.post("/formation/armies/assign", requireAuth, async (req, res) => {
     const army = armyRows[0];
     if (!army) { await connection.rollback(); res.status(404).json({ error: "ARMY_NOT_FOUND", message: "Không tìm thấy đội hình." }); return; }
     await connection.execute("UPDATE character_armies SET formation_type=? WHERE id=?", [formationType, army.id]);
+    const allowedSlots = activeArmySlots(formationType);
+    await connection.execute("DELETE FROM character_army_slots WHERE army_id=? AND slot_no NOT IN (?,?,?)", [army.id, ...allowedSlots]);
     if (heroInstanceId) {
       const [owned] = await connection.execute<(RowDataPacket & { id: string })[]>(
         "SELECT id FROM character_heroes WHERE id=? AND character_id=? LIMIT 1",

@@ -21,6 +21,7 @@ type FormationSlot = { slot: number; hero: FormationHero | null; active?: boolea
 type ArmyView = { teamNo: number; teamName: string; formationType: "ODD" | "EVEN"; activeSlots: number[]; slots: FormationSlot[] };
 type ArmyFormationResponse = { characterLevel: number; armies: ArmyView[]; roster: FormationHero[] };
 type CampaignStage = { code: string; name: string; chapterName: string; description: string; enemyName: string; rewardExp: number; cleared: boolean; unlocked: boolean };
+type PvPOpponent = { characterId: string; displayName: string; nation: NationCode; teamNo: number; teamName: string; formationType: "ODD" | "EVEN"; heroCount: number };
 type AutoBattleUnit = {
   instanceId: string; name: string; slot: number; maxHp: number; hp: number;
   attack: number; defense: number; speed: number; rage: number;
@@ -111,7 +112,7 @@ export default function App() {
   const [accountEmail, setAccountEmail] = useState("");
   const [profile, setProfile] = useState<CharacterDetail | null>(null);
   const [renameName, setRenameName] = useState("");
-  const [completeView, setCompleteView] = useState<"profile" | "heroes" | "battle" | "campaign" | "formation" | "equipment" | "quests" | "world">("profile");
+  const [completeView, setCompleteView] = useState<"profile" | "heroes" | "battle" | "campaign" | "formation" | "equipment" | "quests" | "world" | "pvp">("profile");
   const [heroCatalog, setHeroCatalog] = useState<HeroCatalogEntry[]>([]);
   const [ownedHeroes, setOwnedHeroes] = useState<OwnedHero[]>([]);
   const [heroNationFilter, setHeroNationFilter] = useState<"ALL" | NationCode>("ALL");
@@ -120,7 +121,7 @@ export default function App() {
   const [selectedHeroId, setSelectedHeroId] = useState<string | null>(null);
   const [heroesLoading, setHeroesLoading] = useState(false);
   const [battle, setBattle] = useState<BattleState | null>(null);
-  const [campaignStages, setCampaignStages] = useState<CampaignStage[]>([]);
+  const [campaignStages, setCampaignStages] = useState<CampaignStage[]>([]);\n  const [pvpOpponents, setPvpOpponents] = useState<PvPOpponent[]>([]);
   const [formationSlots, setFormationSlots] = useState<FormationSlot[]>([]);
   const [formationRoster, setFormationRoster] = useState<FormationHero[]>([]);
   const [armies, setArmies] = useState<ArmyView[]>([]);
@@ -498,6 +499,40 @@ export default function App() {
     }
   }
 
+  async function openPvp() {
+    setError("");
+    setBattleBusy(true);
+    try {
+      const data = await apiRequest<{ opponents: PvPOpponent[] }>(`/api/army-battles/opponents?serverCode=${encodeURIComponent(server)}`);
+      setPvpOpponents(data.opponents);
+      setCompleteView("pvp");
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Không thể tải danh sách đối thủ.");
+    } finally {
+      setBattleBusy(false);
+    }
+  }
+
+  async function startPvpBattle(opponent: PvPOpponent) {
+    setError("");
+    setBattleBusy(true);
+    try {
+      const data = await apiRequest<{ battle: AutoBattleResult }>("/api/army-battles/start", {
+        method: "POST",
+        body: JSON.stringify({
+          serverCode: server, mode: "PVP", teamNo: 1,
+          defenderCharacterId: opponent.characterId, defenderTeamNo: opponent.teamNo,
+        }),
+      });
+      setBattle(toBattleState(data.battle));
+      setCompleteView("battle");
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Không thể bắt đầu đối chiến.");
+    } finally {
+      setBattleBusy(false);
+    }
+  }
+
   async function attackBattle(actionType: "NORMAL" | "SKILL" = "NORMAL") {
     if (!battle || battle.status !== "ACTIVE") return;
     if (actionType === "SKILL" && (!battle.skill || battle.mana.current < battle.skill.cost)) return;
@@ -625,7 +660,7 @@ export default function App() {
           <button className="primary-button" onClick={openFormation} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "THIẾT LẬP ĐỘI HÌNH"} <span>⚑</span></button>
           <button className="primary-button" onClick={openEquipment} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "TRANG BỊ & CƯỜNG HÓA"} <span>✦</span></button>
           <button className="primary-button" onClick={openQuests} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "NHIỆM VỤ & THƯỞNG"} <span>📜</span></button>
-          <button className="primary-button" onClick={openWorldMap} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "BẢN ĐỒ THIÊN HẠ"} <span>🗺</span></button>
+          <button className="primary-button" onClick={openWorldMap} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "BẢN ĐỒ THIÊN HẠ"} <span>🗺</span></button>\n          <button className="primary-button" onClick={openPvp} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "ĐỐI CHIẾN NGƯỜI CHƠI · PvP"} <span>⚔</span></button>
           <button className="primary-button" onClick={openHeroGallery} disabled={heroesLoading}>{heroesLoading ? "ĐANG TẢI DANH TƯỚNG..." : "KHÁM PHÁ DANH TƯỚNG"} <span>↗</span></button>
           <button className="text-button" onClick={resetDemo}>ĐĂNG XUẤT <span>↻</span></button>
         </div>}
@@ -792,6 +827,18 @@ export default function App() {
           </div>
           <p className="field-hint">Đã bố trí {(armies.find((army) => army.teamNo === selectedArmyNo)?.slots ?? []).filter((slot) => slot.hero).length}/3 vị trí. Một tướng không thể nằm trong nhiều đội.</p>
           {formationRoster.length === 0 && <p className="hero-no-results">Bạn chưa sở hữu danh tướng nào để bố trí.</p>}
+          {error && <p className="inline-error">{error}</p>}
+        </div>}
+
+        {step === "complete" && completeView === "pvp" && <div className="step-content pvp-screen">
+          <div className="hero-gallery-heading">
+            <div><span className="section-kicker">CHIẾN TRƯỜNG · LIÊN QUỐC</span><h3>Đối Chiến Người Chơi</h3><p>Chọn một đội hình đang được bố trí bởi nhân vật thuộc quốc gia khác trên cùng máy chủ.</p></div>
+            <button className="text-button" onClick={() => setCompleteView("profile")}>← Hồ sơ nhân vật</button>
+          </div>
+          {pvpOpponents.length ? <div className="pvp-opponent-list">{pvpOpponents.map((opponent) => <article className="pvp-opponent-card" key={`${opponent.characterId}-${opponent.teamNo}`}>
+            <div><span className="section-kicker">{nations.find((item) => item.code === opponent.nation)?.name ?? opponent.nation} · ĐỘI {opponent.teamNo}</span><h4>{opponent.displayName}</h4><p>{opponent.teamName} · {opponent.formationType === "ODD" ? "Trận hình lẻ" : "Trận hình chẵn"} · {opponent.heroCount}/3 tướng</p></div>
+            <button className="primary-button" disabled={battleBusy} onClick={() => startPvpBattle(opponent)}>{battleBusy ? "ĐANG XỬ LÝ..." : "KHIÊU CHIẾN"} <span>⚔</span></button>
+          </article>)}</div> : <div className="hero-empty-state"><span className="hero-empty-seal">戰</span><h4>Chưa có đội hình đối thủ khả dụng</h4><p>Đối thủ cần có nhân vật ở quốc gia khác và đã bố trí ít nhất một tướng vào đội hình.</p></div>}
           {error && <p className="inline-error">{error}</p>}
         </div>}
 

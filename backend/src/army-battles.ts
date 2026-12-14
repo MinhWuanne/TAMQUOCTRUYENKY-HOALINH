@@ -4,7 +4,7 @@ import type { RowDataPacket } from "mysql2";
 import type { PoolConnection } from "mysql2/promise";
 import { requireAuth } from "./auth.js";
 import { db } from "./db.js";
-import { simulateBattle, type BattlePassive, type BattleSkill, type BattleUnit } from "./battle-engine.js";
+import { simulateBattle, type BattlePassive, type BattleSkill, type BattleStateSnapshot, type BattleUnit } from "./battle-engine.js";
 
 type CharacterRecord = RowDataPacket & { id: string; server_id: string; nation: string; level: number };
 type HeroRecord = RowDataPacket & {
@@ -127,12 +127,12 @@ function emptyEnemy(name: string, hp: number, attack: number, defense: number, c
   };
 }
 
-function mapLog(entry: { sequence: number; cycle: number; side: "A" | "B"; slot: number; actor: string; action: string; target?: string; damage?: number; healing?: number; rageAfter?: number; message: string }) {
+function mapLog(entry: { sequence: number; cycle: number; side: "A" | "B"; slot: number; actor: string; action: string; target?: string; damage?: number; healing?: number; rageAfter?: number; message: string; state: BattleStateSnapshot }) {
   return {
     sequence: entry.sequence, cycle: entry.cycle, side: entry.side, slot: entry.slot,
     actor: entry.actor, action: entry.action, target: entry.target ?? null,
     damage: entry.damage ?? 0, healing: entry.healing ?? 0,
-    rageAfter: entry.rageAfter ?? null, message: entry.message,
+    rageAfter: entry.rageAfter ?? null, message: entry.message, state: entry.state,
   };
 }
 
@@ -278,6 +278,7 @@ armyBattleRouter.post("/start", requireAuth, async (req, res) => {
       firstSide: result.firstSide, cycles: result.cycles,
       attackerPower: result.effectivePowerA, defenderPower: result.effectivePowerB,
       sideA: result.sideA, sideB: result.sideB,
+      initialState: result.initialState,
       log: result.log.map(mapLog),
       rewardExp: status === "VICTORY" && mode === "CAMPAIGN" ? rewardExp : 0,
       powerFormula: "SUM(hero max HP + attack + defense + speed) — provisional",

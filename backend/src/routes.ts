@@ -584,7 +584,7 @@ apiRouter.post("/battles/:battleId/attack", requireAuth, async (req, res) => {
 
     if (enemyHp === 0) {
       status = "VICTORY";
-      let stageRewardRows: (RowDataPacket & { reward_exp: number })[] = [];
+      let stageRewardRows: (RowDataPacket & { reward_exp: number; reward_equipment_code: string | null })[] = [];
       if (battle.stage_code) {
         const [rows] = await connection.execute<(RowDataPacket & { reward_exp: number; reward_equipment_code: string | null })[]>(
           "SELECT reward_exp, reward_equipment_code FROM pve_campaign_stages WHERE code = ? LIMIT 1",

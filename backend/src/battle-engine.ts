@@ -174,6 +174,11 @@ export function simulateBattle(input: BattleSimulationInput): BattleSimulationRe
               if (effect === "RAGE_DRAIN") target.rage = Math.max(0, target.rage - Math.max(1, skill.effectValue ?? 25));
             }
             log.push({ sequence, cycle, side, slot, actor: actor.name, action: "SKILL", target: targets.map((unit) => unit.name).join(", ") || undefined, damage: totalDamage, rageAfter: actor.rage, message: `${actor.name} thi triển ${skill.name}, gây tổng ${totalDamage} sát thương.` });
+            for (const target of targets) {
+              if (target.hp === 0) {
+                log.push({ sequence: ++sequence, cycle, side: side === "A" ? "B" : "A", slot: target.slot, actor: target.name, action: "DEFEAT", message: `${target.name} bị đánh bại.` });
+              }
+            }
           }
         } else {
           const target = nextTarget(enemies, priority(side, slot));

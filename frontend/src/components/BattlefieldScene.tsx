@@ -105,7 +105,7 @@ export default function BattlefieldScene({result}:Props) {
                 <span className="soldier-shadow"/>
                 <span className="soldier-body"><i/><b/><em/></span>
                 {unit && <span className="soldier-label">{unit.name}</span>}
-                {unit && <span className="soldier-health"><i style={{width:`${Math.max(0,unit.hp/unit.maxHp*100)}%`}}/></span>}
+                {unit && <><span className="soldier-health" title={`HP ${unit.hp}/${unit.maxHp}`}><i style={{width:`${Math.max(0,unit.hp/unit.maxHp*100)}%`}}/></span><span className="soldier-rage" title={`Nộ khí ${unit.rage}/200`}><i style={{width:`${Math.max(0,Math.min(100,unit.rage/200*100))}%`}}/></span></>}
                 {state.actor && current && <span className="soldier-action-mark">{current.action==="SKIP"?"KHÓA":current.action==="REVIVE"?"THI PHÁP":current.action==="SKILL"?"KỸ NĂNG":"XUẤT KÍCH"}</span>}
                 {state.target && current && <span className={`soldier-impact ${effectKind}`}>{(current.healing ?? 0)>0?"+":(current.damage ?? 0)>0?"−":""}{(current.healing ?? 0)>0?current.healing!.toLocaleString("vi-VN"):(current.damage ?? 0)>0?current.damage!.toLocaleString("vi-VN"):current.action==="SKILL"?"✦":""}</span>}
                 {state.fallen && <span className="soldier-fallen-mark">✕</span>}
@@ -144,7 +144,7 @@ export default function BattlefieldScene({result}:Props) {
             const state = unit ? unitState(team.side,unit) : {actor:false,target:false,fallen:false};
             return <div className={`battlefield-roster-unit ${!unit?"vacant":unit.hp<=0?"fallen":""} ${state.actor?"active":""} ${state.target?"aimed":""} ${unit?.revived?"revived":""}`} key={unit?.instanceId ?? slotIndex}>
               <span>Ô {slotIndex+1}</span><strong>{unit?.name ?? "Trống"}</strong>
-              {unit && <><small>HP {unit.hp.toLocaleString("vi-VN")} / {unit.maxHp.toLocaleString("vi-VN")}</small><i><b style={{width:`${Math.max(0,unit.hp/unit.maxHp*100)}%`}}/></i>{unit.effects.length>0 && <em>{unit.effects.map((effect)=>effect.type).join(" · ")}</em>}{unit.revived && <em>ĐÃ HỒI SINH</em>}</>}
+              {unit && <><small>HP {unit.hp.toLocaleString("vi-VN")} / {unit.maxHp.toLocaleString("vi-VN")}</small><i><b style={{width:`${Math.max(0,unit.hp/unit.maxHp*100)}%`}}/></i><small>NỘ KHÍ {unit.rage} / 200</small><i className="rage-meter"><b style={{width:`${Math.max(0,Math.min(100,unit.rage/200*100))}%`}}/></i>{unit.effects.length>0 && <em>{unit.effects.map((effect)=>`${effect.type} (${effect.remainingActions})`).join(" · ")}</em>}{unit.revived && <em>ĐÃ HỒI SINH</em>}</>}
             </div>;
           })}</div>
         </div>)}

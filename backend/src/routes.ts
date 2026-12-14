@@ -702,7 +702,7 @@ apiRouter.post("/battles/:battleId/attack", requireAuth, async (req, res) => {
       [playerHp, playerMana, enemyHp, nextTurn, status, log, rewardExp, battleId]);
     await connection.commit();
     res.json({ battle: {
-      battleId, status, turn: nextTurn,
+      battleId, status, turn: nextTurn, territoryCode: battle.territory_code,
       hero: { name: battle.hero_name, title: battle.hero_title, level: heroLevel, hp: playerHp, maxHp: battle.player_max_hp },
       mana: { current: playerMana, max: battle.player_max_mana }, skill: battle.active_skill_name ? { name: battle.active_skill_name, cost: battle.active_skill_mana_cost, powerPercent: battle.active_skill_power_percent } : null,
       enemy: { name: battle.enemy_name, hp: enemyHp, maxHp: battle.enemy_max_hp },
@@ -1110,7 +1110,7 @@ apiRouter.post("/territories/:territoryCode/start", requireAuth, async (req,res)
         player_hp,player_max_hp,enemy_hp,enemy_max_hp,enemy_attack,enemy_defense,player_attack,player_defense,
         active_skill_id,active_skill_name,active_skill_mana_cost,active_skill_power_percent,
         turn_no,status,last_log,reward_exp)
-       VALUES (?,?,?,NULL,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,'ACTIVE',?,0)`,
+       VALUES (?,?,?,NULL,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,'ACTIVE',?,0)`,
       [battleId,character.id,hero.instance_id,territoryCode,`GARRISON_${territory.code}`,enemyName,
         playerMaxHp,playerMaxHp,territory.garrison_hp,territory.garrison_hp,territory.garrison_attack,territory.garrison_defense,
         playerAttack,playerDefense,skill?.id??null,skill?.name??null,skill?.mana_cost??100,skill?.power_percent??150,openingLog],

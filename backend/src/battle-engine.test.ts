@@ -58,6 +58,21 @@ test("skill is cast at 100 rage and consumes all current rage", () => {
   assert.equal(skillLog?.rageAfter, 0);
 });
 
+test("passive stat bonuses affect initiative and passive triggers affect rage and damage", () => {
+  const a = [unit("A1", 1, 100), null, null, null, null, null];
+  a[0]!.passives = [
+    { trigger: "START", effect: "ATTACK_UP", value: 20 },
+    { trigger: "ON_ATTACK", effect: "RAGE_GAIN_UP", value: 10 },
+  ];
+  const b = [unit("B1", 1, 10), null, null, null, null, null];
+  b[0]!.passives = [{ trigger: "ON_HIT", effect: "DAMAGE_REDUCTION", value: 50 }];
+  const result = simulateBattle({ sideA: a, sideB: b, teamPowerA: 100, teamPowerB: 105, maxCycles: 1 });
+  assert.equal(result.firstSide, "A");
+  assert.equal(result.sideA[0]!.attack, 120);
+  assert.equal(result.sideA[0]!.rage, 35);
+  assert.equal(result.sideB[0]!.hp, 50);
+});
+
 test("configured stun effect makes the target skip its next position check", () => {
   const a = [unit("A1", 1, 80), null, null, null, null, null];
   a[0]!.rage = 100;

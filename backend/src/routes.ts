@@ -545,13 +545,15 @@ apiRouter.post("/battles/:battleId/attack", requireAuth, async (req, res) => {
 
     if (enemyHp === 0) {
       status = "VICTORY";
-      const [stageReward] = battle.stage_code
-        ? await connection.execute<(RowDataPacket & { reward_exp: number })[]>(
-            "SELECT reward_exp FROM pve_campaign_stages WHERE code = ? LIMIT 1",
-            [battle.stage_code],
-          )
-        : [[] as (RowDataPacket & { reward_exp: number })[]];
-      rewardExp = stageReward[0]?.reward_exp ?? 50;
+      let stageRewardRows: (RowDataPacket & { reward_exp: number })[] = [];
+      if (battle.stage_code) {
+        const [rows] = await connection.execute<(RowDataPacket & { reward_exp: number })[]>(
+          "SELECT reward_exp FROM pve_campaign_stages WHERE code = ? LIMIT 1",
+          [battle.stage_code],
+        );
+        stageRewardRows = rows;
+      }
+      rewardExp = stageRewardRows[0]?.reward_exp ?? 50;
       log += " Địch đã bị đánh bại! Chiến thắng.";
       await connection.execute("UPDATE player_characters SET experience = experience + ? WHERE id = ?", [rewardExp, battle.character_id]);
       if (battle.stage_code) {

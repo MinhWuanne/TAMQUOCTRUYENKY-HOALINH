@@ -58,6 +58,28 @@ test("skill is cast at 100 rage and consumes all current rage", () => {
   assert.equal(skillLog?.rageAfter, 0);
 });
 
+test("configured stun effect makes the target skip its next position check", () => {
+  const a = [unit("A1", 1, 80), null, null, null, null, null];
+  a[0]!.rage = 100;
+  a[0]!.skill = { name: "Seal", powerPercent: 100, effect: "STUN", durationActions: 1 };
+  const b = [unit("B1", 1, 20), null, null, null, null, null];
+  const result = simulateBattle({ sideA: a, sideB: b, teamPowerA: 200, teamPowerB: 100, maxCycles: 1 });
+  assert.equal(result.log.find((entry) => entry.actor === "A1")?.action, "SKILL");
+  assert.equal(result.log.find((entry) => entry.actor === "B1")?.action, "SKIP");
+});
+
+test("a configured revive returns a defeated ally who can act later in the same cycle", () => {
+  const a = [unit("A1", 1, 20), null, unit("A3", 3, 20), null, null, null];
+  a[0]!.rage = 100;
+  a[0]!.skill = { name: "Revive", powerPercent: 50, effect: "REVIVE", effectValue: 50 };
+  a[2]!.hp = 0;
+  const b = [unit("B1", 1, 10), null, null, null, null, null];
+  const result = simulateBattle({ sideA: a, sideB: b, teamPowerA: 200, teamPowerB: 100, maxCycles: 1 });
+  assert.ok(result.sideA[2]!.hp > 0);
+  assert.equal(result.sideA[2]!.revived, true);
+  assert.ok(result.log.some((entry) => entry.actor === "A3" && entry.action === "NORMAL"));
+});
+
 test("empty positions are ignored and battle ends when one side has no living units", () => {
   const a = [unit("A1", 1, 1000), null, null, null, null, null];
   const b = [unit("B1", 1, 1), null, null, null, null, null];

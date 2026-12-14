@@ -551,3 +551,41 @@ apiRouter.post("/battles/:battleId/attack", requireAuth, async (req, res) => {
     await connection.rollback(); throw error;
   } finally { connection.release(); }
 });
+
+
+apiRouter.get("/campaign/stages", requireAuth, async (req, res) => {
+  const serverCode = typeof req.query.serverCode === "string" ? req.query.serverCode : "";
+  if (!serverCode) {
+    res.status(400).json({ error: "SERVER_REQUIRED", message: "Vui lòng chọn máy chủ." });
+    return;
+  }
+  const [characters] = await db.execute<(RowDataPacket & { id: string })[]>(
+    "SELECT c.id FROM player_characters c INNER JOIN game_servers s ON s.id = c.server_id WHERE c.account_id = ? AND s.code = ? LIMIT 1",
+    [req.account!.id, serverCode],
+  );
+  const characterId = characters[0]?.id;
+  if (!characterId) {
+    res.status(404).json({ error: "CHARACTER_NOT_FOUND", message: "Không tìm thấy nhân vật." });
+    return;
+  }
+  const [stages] = await db.execute<(RowDataPacket & { code: string; name: string; chapter_name: string; description: string; enemy_name: string; reward_exp: number; sort_order: number })[]>(
+    "SELECT code, name, chapter_name, description, enemy_name, reward_exp, sort_order FROM pve_campaign_stages WHERE is_active = 1 ORDER BY sort_order",
+  );
+  const [clears] = await db.execute<(RowDataPacket & { stage_code: string })[]>(
+    "SELECT stage_code FROM character_campaign_progress WHERE character_id = ?",
+    [characterId],
+  );
+  const cleared = new Set(clears.map((row) => row.stage_code));
+  res.json({
+    stages: stages.map((stage, index) => ({
+      code: stage.code,
+      name: stage.name,
+      chapterName: stage.chapter_name,
+      description: stage.description,
+      enemyName: stage.enemy_name,
+      rewardExp: stage.reward_exp,
+      cleared: cleared.has(stage.code),
+      unlocked: index === 0 || cleared.has(stages[index - 1].code),
+    })),
+  });
+});

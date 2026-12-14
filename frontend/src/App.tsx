@@ -10,7 +10,9 @@ type NationRankItem = { rank:number; characterId:string; displayName:string; con
 type NationRankingData = { nation:NationCode; myRank:number|null; myContribution:{contribution_points:number;territory_victories:number}; ranking:NationRankItem[] };
 type NationEventWindow = { eventCode:string; name:string; description:string; timezone:string; startTime:string; endTime:string; weekdays:string[]; activeNow:boolean; localTime:string; localDate:string };
 type NationEvent = { code:string; name:string; description:string; configuredWindows:NationEventWindow[]; activeNow:boolean };
-type NationEventData = { nation:NationCode; events:NationEvent[] };\ntype NationOffice = { code:string; name:string; description:string; rankOrder:number; maxSeats:number; holders:{characterId:string;displayName:string;seatNo:number;appointedAt:string;termEndsAt:string|null}[] };\ntype NationOfficeData = { nation:NationCode; offices:NationOffice[] };
+type NationEventData = { nation:NationCode; events:NationEvent[] };
+type NationOffice = { code:string; name:string; description:string; rankOrder:number; maxSeats:number; holders:{characterId:string;displayName:string;seatNo:number;appointedAt:string;termEndsAt:string|null}[] };
+type NationOfficeData = { nation:NationCode; offices:NationOffice[] };
 type WorldTerritory = { code:string; name:string; regionName:string; description:string; mapX:number; mapY:number; ownerNation:NationCode|null; garrisonHp:number; garrisonAttack:number; garrisonDefense:number; captureThreshold:number; influenceReward:number; attackCooldownSeconds:number; playerCooldownSeconds:number; influenceByNation:{WEI:number;SHU:number;WU:number} };
 type QuestEntry = { code: string; title: string; description: string; target: number; progress: number; rewardExp: number; rewardStones: number; claimed: boolean; completed: boolean };
 type EquipmentEntry = { code: string; name: string; slot_code: "WEAPON" | "ARMOR" | "ACCESSORY"; description: string; hp_bonus: number; attack_bonus: number; defense_bonus: number; instance_id: string | null; enhancement_level: number | null; equipped_slot: string | null };
@@ -87,7 +89,8 @@ export default function App() {
   const [worldControlCounts, setWorldControlCounts] = useState({WEI:0,SHU:0,WU:0,NEUTRAL:0});
   const [selectedTerritoryCode, setSelectedTerritoryCode] = useState("");
   const [nationRanking, setNationRanking] = useState<NationRankingData | null>(null);
-  const [nationEvents, setNationEvents] = useState<NationEventData | null>(null);\n  const [nationOffices, setNationOffices] = useState<NationOfficeData | null>(null);
+  const [nationEvents, setNationEvents] = useState<NationEventData | null>(null);
+  const [nationOffices, setNationOffices] = useState<NationOfficeData | null>(null);
   const [selectedStageCode, setSelectedStageCode] = useState("CHAPTER_1_STAGE_1");
   const [battleBusy, setBattleBusy] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -258,12 +261,14 @@ export default function App() {
       const [data,ranking,events,offices] = await Promise.all([
         apiRequest<{ territories: WorldTerritory[]; controlCounts: {WEI:number;SHU:number;WU:number;NEUTRAL:number} }>(`/api/world/territories?serverCode=${encodeURIComponent(server)}`),
         apiRequest<NationRankingData>(`/api/world/nation-ranking?serverCode=${encodeURIComponent(server)}`),
-        apiRequest<NationEventData>(`/api/world/nation-events?serverCode=${encodeURIComponent(server)}`),\n        apiRequest<NationOfficeData>(`/api/world/nation-offices?serverCode=${encodeURIComponent(server)}`),
+        apiRequest<NationEventData>(`/api/world/nation-events?serverCode=${encodeURIComponent(server)}`),
+        apiRequest<NationOfficeData>(`/api/world/nation-offices?serverCode=${encodeURIComponent(server)}`),
       ]);
       setWorldTerritories(data.territories);
       setWorldControlCounts(data.controlCounts);
       setNationRanking(ranking);
-      setNationEvents(events);\n      setNationOffices(offices);
+      setNationEvents(events);
+      setNationOffices(offices);
       setSelectedTerritoryCode(data.territories[0]?.code ?? "");
       setCompleteView("world");
     } catch (requestError) {

@@ -1227,6 +1227,47 @@ apiRouter.post("/territories/:territoryCode/start", requireAuth, async (req,res)
 });
 
 
+
+apiRouter.get("/world/nation-offices", requireAuth, async (req,res) => {
+  const serverCode=typeof req.query.serverCode==="string"?req.query.serverCode:"";
+  if(!serverCode){res.status(400).json({error:"SERVER_REQUIRED",message:"Vui lòng chọn máy chủ."});return;}
+  const [characters]=await db.execute<(RowDataPacket & {id:string;server_id:string;nation:"WEI"|"SHU"|"WU"})[]>(
+    "SELECT c.id,c.server_id,c.nation FROM player_characters c INNER JOIN game_servers s ON s.id=c.server_id WHERE c.account_id=? AND s.code=? LIMIT 1",
+    [req.account!.id,serverCode],
+  );
+  const character=characters[0];
+  if(!character){res.status(404).json({error:"CHARACTER_NOT_FOUND",message:"Không tìm thấy nhân vật."});return;}
+  const [rows]=await db.execute<(RowDataPacket & {office_code:string;name:string;description:string;rank_order:number;max_seats:number;seat_no:number|null;holder_id:string|null;display_name:string|null;appointed_at:Date|string|null;term_ends_at:Date|string|null})[]>(
+    `SELECT o.office_code,o.name,o.description,o.rank_order,o.max_seats,
+            h.seat_no,c.id AS holder_id,c.display_name,h.appointed_at,h.term_ends_at
+     FROM game_nation_office_catalog o
+     LEFT JOIN server_nation_office_holders h
+       ON h.office_code=o.office_code AND h.server_id=? AND h.nation=? AND h.status='ACTIVE'
+     LEFT JOIN player_characters c
+       ON c.id=h.character_id AND c.server_id=h.server_id
+     WHERE o.is_active=1
+     ORDER BY o.rank_order ASC,o.office_code ASC,h.seat_no ASC`,
+    [character.server_id,character.nation],
+  );
+  const offices=new Map<string,{code:string;name:string;description:string;rankOrder:number;maxSeats:number;holders:{characterId:string;displayName:string;seatNo:number;appointedAt:string;termEndsAt:string|null}[]}>();
+  for(const row of rows){
+    let office=offices.get(row.office_code);
+    if(!office){
+      office={code:row.office_code,name:row.name,description:row.description,rankOrder:row.rank_order,maxSeats:row.max_seats,holders:[]};
+      offices.set(row.office_code,office);
+    }
+    if(row.holder_id && row.display_name){
+      office.holders.push({
+        characterId:row.holder_id,displayName:row.display_name,seatNo:row.seat_no??1,
+        appointedAt:row.appointed_at?new Date(row.appointed_at).toISOString():"",
+        termEndsAt:row.term_ends_at?new Date(row.term_ends_at).toISOString():null,
+      });
+    }
+  }
+  res.json({nation:character.nation,offices:Array.from(offices.values())});
+});
+
+
 apiRouter.get("/world/nation-ranking", requireAuth, async (req,res) => {
   const serverCode=typeof req.query.serverCode==="string"?req.query.serverCode:"";
   if(!serverCode){res.status(400).json({error:"SERVER_REQUIRED",message:"Vui lòng chọn máy chủ."});return;}

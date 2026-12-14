@@ -17,7 +17,9 @@ type WorldTerritory = { code:string; name:string; regionName:string; description
 type QuestEntry = { code: string; title: string; description: string; target: number; progress: number; rewardExp: number; rewardStones: number; claimed: boolean; completed: boolean };
 type EquipmentEntry = { code: string; name: string; slot_code: "WEAPON" | "ARMOR" | "ACCESSORY"; description: string; hp_bonus: number; attack_bonus: number; defense_bonus: number; instance_id: string | null; enhancement_level: number | null; equipped_slot: string | null };
 type FormationHero = { instanceId: string; name: string; title: string; level: number; stars: number };
-type FormationSlot = { slot: number; hero: FormationHero | null };
+type FormationSlot = { slot: number; hero: FormationHero | null; active?: boolean };
+type ArmyView = { teamNo: number; teamName: string; formationType: "ODD" | "EVEN"; activeSlots: number[]; slots: FormationSlot[] };
+type ArmyFormationResponse = { characterLevel: number; armies: ArmyView[]; roster: FormationHero[] };
 type CampaignStage = { code: string; name: string; chapterName: string; description: string; enemyName: string; rewardExp: number; cleared: boolean; unlocked: boolean };
 type BattleState = {
   battleId: string;
@@ -82,6 +84,9 @@ export default function App() {
   const [campaignStages, setCampaignStages] = useState<CampaignStage[]>([]);
   const [formationSlots, setFormationSlots] = useState<FormationSlot[]>([]);
   const [formationRoster, setFormationRoster] = useState<FormationHero[]>([]);
+  const [armies, setArmies] = useState<ArmyView[]>([]);
+  const [selectedArmyNo, setSelectedArmyNo] = useState(1);
+  const [characterLevelForArmies, setCharacterLevelForArmies] = useState(1);
   const [equipmentEntries, setEquipmentEntries] = useState<EquipmentEntry[]>([]);
   const [smithingStones, setSmithingStones] = useState(0);
   const [questEntries, setQuestEntries] = useState<QuestEntry[]>([]);
@@ -369,8 +374,10 @@ export default function App() {
     setError("");
     setBattleBusy(true);
     try {
-      const data = await apiRequest<{ slots: FormationSlot[]; roster: FormationHero[] }>(`/api/formation?serverCode=${encodeURIComponent(server)}`);
-      setFormationSlots(data.slots);
+      const data = await apiRequest<ArmyFormationResponse>(`/api/formation/armies?serverCode=${encodeURIComponent(server)}`);
+      setArmies(data.armies);
+      setCharacterLevelForArmies(data.characterLevel);
+      setSelectedArmyNo((current) => data.armies.some((army) => army.teamNo === current) ? current : 1);
       setFormationRoster(data.roster);
       setCompleteView("formation");
     } catch (requestError) {
@@ -380,19 +387,42 @@ export default function App() {
     }
   }
 
+  async function refreshArmies() {
+    const data = await apiRequest<ArmyFormationResponse>(`/api/formation/armies?serverCode=${encodeURIComponent(server)}`);
+    setArmies(data.armies);
+    setCharacterLevelForArmies(data.characterLevel);
+    setFormationRoster(data.roster);
+  }
+
   async function assignFormation(slot: number, heroInstanceId: string) {
+    const army = armies.find((item) => item.teamNo === selectedArmyNo);
+    if (!army) return;
     setError("");
     setBattleBusy(true);
     try {
-      await apiRequest("/api/formation/assign", {
+      await apiRequest("/api/formation/armies/assign", {
         method: "POST",
-        body: JSON.stringify({ serverCode: server, slot, heroInstanceId: heroInstanceId || null }),
+        body: JSON.stringify({ serverCode: server, teamNo: selectedArmyNo, formationType: army.formationType, slot, heroInstanceId: heroInstanceId || null }),
       });
-      const data = await apiRequest<{ slots: FormationSlot[]; roster: FormationHero[] }>(`/api/formation?serverCode=${encodeURIComponent(server)}`);
-      setFormationSlots(data.slots);
-      setFormationRoster(data.roster);
+      await refreshArmies();
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Không thể cập nhật đội hình.");
+    } finally {
+      setBattleBusy(false);
+    }
+  }
+
+  async function changeArmyFormation(formationType: "ODD" | "EVEN") {
+    setError("");
+    setBattleBusy(true);
+    try {
+      await apiRequest("/api/formation/armies/type", {
+        method: "POST",
+        body: JSON.stringify({ serverCode: server, teamNo: selectedArmyNo, formationType }),
+      });
+      await refreshArmies();
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Không thể đổi kiểu bố trận.");
     } finally {
       setBattleBusy(false);
     }
@@ -696,20 +726,34 @@ export default function App() {
 
         {step === "complete" && completeView === "formation" && <div className="step-content formation-screen">
           <div className="hero-gallery-heading">
-            <div><span className="section-kicker">BINH PHÁP · BỐ TRẬN</span><h3>Đội Hình Xuất Chiến</h3><p>Sắp xếp tối đa 5 danh tướng đang sở hữu vào các vị trí. Quy tắc hàng trước/sau và tác động chiến thuật sẽ được hoàn thiện ở giai đoạn chiến đấu tiếp theo.</p></div>
+            <div><span className="section-kicker">BINH PHÁP · BỐ TRẬN</span><h3>Đội Hình Xuất Chiến</h3><p>Mỗi đội có tối đa 3 danh tướng. Hai kiểu bố trận sử dụng vị trí 1–3–5 hoặc 2–4–6.</p></div>
             <button className="text-button" onClick={() => setCompleteView("profile")}>← Hồ sơ nhân vật</button>
           </div>
+          <div className="formation-team-tabs">
+            {[1,2,3].map((teamNo) => {
+              const unlocked = characterLevelForArmies >= (teamNo === 1 ? 1 : teamNo === 2 ? 14 : 36);
+              const army = armies.find((item) => item.teamNo === teamNo);
+              return <button key={teamNo} className={selectedArmyNo === teamNo ? "selected" : ""} disabled={!unlocked || battleBusy} onClick={() => setSelectedArmyNo(teamNo)}>
+                Đội {teamNo}{!unlocked ? ` · Mở cấp ${teamNo === 2 ? 14 : 36}` : army ? "" : " · Chưa khởi tạo"}
+              </button>;
+            })}
+          </div>
+          <div className="formation-type-toggle">
+            <span>Kiểu bố trận</span>
+            <button className={armies.find((army) => army.teamNo === selectedArmyNo)?.formationType === "ODD" ? "selected" : ""} disabled={battleBusy} onClick={() => changeArmyFormation("ODD")}>1 · 3 · 5</button>
+            <button className={armies.find((army) => army.teamNo === selectedArmyNo)?.formationType === "EVEN" ? "selected" : ""} disabled={battleBusy} onClick={() => changeArmyFormation("EVEN")}>2 · 4 · 6</button>
+          </div>
           <div className="formation-board">
-            {formationSlots.map((slot) => <div className={`formation-slot ${slot.hero ? "occupied" : ""}`} key={slot.slot}>
-              <span className="formation-slot-number">VỊ TRÍ {slot.slot}</span>
-              {slot.hero ? <><strong>{slot.hero.name}</strong><small>{slot.hero.title} · Cấp {slot.hero.level} · {slot.hero.stars} sao</small></> : <strong className="formation-empty">Chưa bố trí</strong>}
-              <select aria-label={`Chọn tướng vị trí ${slot.slot}`} value={slot.hero?.instanceId ?? ""} disabled={battleBusy} onChange={(event) => assignFormation(slot.slot, event.target.value)}>
+            {(armies.find((army) => army.teamNo === selectedArmyNo)?.slots ?? []).map((slot) => <div className={`formation-slot ${slot.hero ? "occupied" : ""} ${slot.active ? "" : "inactive"}`} key={slot.slot}>
+              <span className="formation-slot-number">VỊ TRÍ {slot.slot}{slot.active ? "" : " · KHÔNG KÍCH HOẠT"}</span>
+              {slot.hero ? <><strong>{slot.hero.name}</strong><small>{slot.hero.title} · Cấp {slot.hero.level} · {slot.hero.stars} sao</small></> : <strong className="formation-empty">{slot.active ? "Chưa bố trí" : "Không sử dụng"}</strong>}
+              <select aria-label={`Chọn tướng vị trí ${slot.slot}`} value={slot.hero?.instanceId ?? ""} disabled={battleBusy || !slot.active} onChange={(event) => assignFormation(slot.slot, event.target.value)}>
                 <option value="">-- Trống --</option>
                 {formationRoster.map((hero) => <option key={hero.instanceId} value={hero.instanceId}>{hero.name} · Cấp {hero.level}</option>)}
               </select>
             </div>)}
           </div>
-          <p className="field-hint">Đã bố trí {formationSlots.filter((slot) => slot.hero).length}/5 vị trí · Một danh tướng chỉ được xuất hiện ở một vị trí.</p>
+          <p className="field-hint">Đã bố trí {(armies.find((army) => army.teamNo === selectedArmyNo)?.slots ?? []).filter((slot) => slot.hero).length}/3 vị trí. Một tướng không thể nằm trong nhiều đội.</p>
           {formationRoster.length === 0 && <p className="hero-no-results">Bạn chưa sở hữu danh tướng nào để bố trí.</p>}
           {error && <p className="inline-error">{error}</p>}
         </div>}

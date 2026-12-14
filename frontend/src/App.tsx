@@ -589,7 +589,7 @@ export default function App() {
 
         {step === "complete" && completeView === "world" && <div className="step-content world-screen">
           <div className="hero-gallery-heading">
-            <div><span className="section-kicker">THIÊN HẠ · CƯƠNG VỰC</span><h3>Bản Đồ Tam Quốc</h3><p>Lãnh thổ được lưu độc lập trên từng máy chủ. Chủ thành hiện tại được duy trì liên tục, không tự đặt lại theo ngày.</p></div>
+            <div><span className="section-kicker">THIÊN HẠ · CƯƠNG VỰC</span><h3>Bản Đồ Tam Quốc</h3><p>Lãnh thổ được lưu độc lập trên từng máy chủ. Chủ thành duy trì liên tục, không tự đặt lại theo ngày; trận công thành bỏ dở tự kết thúc sau 30 phút không thao tác.</p></div>
             <button className="text-button" onClick={() => setCompleteView("profile")}>← Hồ sơ nhân vật</button>
           </div>
           <div className="world-control-summary">

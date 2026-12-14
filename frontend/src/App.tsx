@@ -283,7 +283,7 @@ export default function App() {
     try {
       const data = await apiRequest<{ battle: AutoBattleResult }>("/api/army-battles/start", {
         method: "POST",
-        body: JSON.stringify({ serverCode: server, mode: "SIEGE", teamNo: 1, territoryCode }),
+        body: JSON.stringify({ serverCode: server, mode: "SIEGE", teamNo: selectedArmyNo, territoryCode }),
       });
       setBattle(toBattleState(data.battle));
       setCompleteView("battle");
@@ -488,7 +488,7 @@ export default function App() {
     try {
       const data = await apiRequest<{ battle: AutoBattleResult }>("/api/army-battles/start", {
         method: "POST",
-        body: JSON.stringify({ serverCode: server, mode: "CAMPAIGN", teamNo: 1, stageCode: selectedStageCode }),
+        body: JSON.stringify({ serverCode: server, mode: "CAMPAIGN", teamNo: selectedArmyNo, stageCode: selectedStageCode }),
       });
       setBattle(toBattleState(data.battle));
       setCompleteView("battle");
@@ -520,7 +520,7 @@ export default function App() {
       const data = await apiRequest<{ battle: AutoBattleResult }>("/api/army-battles/start", {
         method: "POST",
         body: JSON.stringify({
-          serverCode: server, mode: "PVP", teamNo: 1,
+          serverCode: server, mode: "PVP", teamNo: selectedArmyNo,
           defenderCharacterId: opponent.characterId, defenderTeamNo: opponent.teamNo,
         }),
       });

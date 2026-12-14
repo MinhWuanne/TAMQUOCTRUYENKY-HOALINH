@@ -939,3 +939,37 @@ apiRouter.post("/quests/:questCode/claim", requireAuth, async (req,res) => {
   }catch(error){await connection.rollback();throw error;}
   finally{connection.release();}
 });
+
+
+apiRouter.get("/world/territories", requireAuth, async (req,res) => {
+  const serverCode=typeof req.query.serverCode==="string"?req.query.serverCode:"";
+  if(!serverCode){res.status(400).json({error:"SERVER_REQUIRED",message:"Vui lòng chọn máy chủ."});return;}
+  const [characters]=await db.execute<(RowDataPacket & {id:string;nation:string})[]>(
+    "SELECT c.id,c.nation FROM player_characters c INNER JOIN game_servers s ON s.id=c.server_id WHERE c.account_id=? AND s.code=? LIMIT 1",
+    [req.account!.id,serverCode],
+  );
+  const character=characters[0];
+  if(!character){res.status(404).json({error:"CHARACTER_NOT_FOUND",message:"Không tìm thấy nhân vật."});return;}
+  const [territories]=await db.execute<(RowDataPacket & {code:string;name:string;region_name:string;description:string;map_x:number;map_y:number;owner_nation:string|null;garrison_hp:number;garrison_attack:number;garrison_defense:number;capture_threshold:number})[]>(
+    `SELECT t.code,t.name,t.region_name,t.description,t.map_x,t.map_y,
+            st.owner_nation,t.garrison_hp,t.garrison_attack,t.garrison_defense,t.capture_threshold
+     FROM game_territories t
+     INNER JOIN server_territories st ON st.territory_code=t.code
+     INNER JOIN game_servers s ON s.id=st.server_id
+     WHERE s.code=? AND t.is_active=1 ORDER BY t.name`,
+    [serverCode],
+  );
+  const counts={WEI:0,SHU:0,WU:0,NEUTRAL:0};
+  for(const territory of territories){
+    if(territory.owner_nation==="WEI") counts.WEI+=1;
+    else if(territory.owner_nation==="SHU") counts.SHU+=1;
+    else if(territory.owner_nation==="WU") counts.WU+=1;
+    else counts.NEUTRAL+=1;
+  }
+  res.json({playerNation:character.nation,territories:territories.map((t)=>({
+    code:t.code,name:t.name,regionName:t.region_name,description:t.description,
+    mapX:Number(t.map_x),mapY:Number(t.map_y),ownerNation:t.owner_nation,
+    garrisonHp:t.garrison_hp,garrisonAttack:t.garrison_attack,garrisonDefense:t.garrison_defense,
+    captureThreshold:t.capture_threshold,
+  })),controlCounts:counts});
+});

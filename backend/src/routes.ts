@@ -454,6 +454,7 @@ type BattleHeroRow = RowDataPacket & {
 type BattleSessionRow = RowDataPacket & {
   id: string; character_id: string; hero_instance_id: string; hero_name: string; hero_title: string; enemy_name: string;
   player_hp: number; player_max_hp: number; enemy_hp: number; enemy_max_hp: number;
+  hero_level: number; hero_experience: number;
   enemy_attack: number; enemy_defense: number; player_attack: number; player_defense: number;
   turn_no: number; status: "ACTIVE" | "VICTORY" | "DEFEAT"; last_log: string; reward_exp: number; stage_code: string | null;
 };
@@ -514,7 +515,7 @@ apiRouter.post("/battles/start", requireAuth, async (req, res) => {
 
   res.status(201).json({ battle: {
     battleId, status: "ACTIVE", turn: 1,
-    hero: { name: hero.hero_name, title: hero.hero_title, hp: playerMaxHp, maxHp: playerMaxHp },
+    hero: { name: hero.hero_name, title: hero.hero_title, level: hero.hero_level, hp: playerMaxHp, maxHp: playerMaxHp },
     enemy: { name: enemy.name, hp: enemy.hp, maxHp: enemy.hp },
     lastLog: openingLog, rewardExp: 0,
   }});
@@ -527,7 +528,7 @@ apiRouter.post("/battles/:battleId/attack", requireAuth, async (req, res) => {
   try {
     await connection.beginTransaction();
     const [rows] = await connection.execute<BattleSessionRow[]>(
-      `SELECT b.*, h.name AS hero_name, h.title AS hero_title FROM pve_battle_sessions b
+      `SELECT b.*, h.name AS hero_name, h.title AS hero_title, ch.level AS hero_level, ch.experience AS hero_experience FROM pve_battle_sessions b
        INNER JOIN player_characters c ON c.id = b.character_id
        INNER JOIN character_heroes ch ON ch.id = b.hero_instance_id
        INNER JOIN game_heroes h ON h.id = ch.hero_id
@@ -542,6 +543,8 @@ apiRouter.post("/battles/:battleId/attack", requireAuth, async (req, res) => {
     let status: "ACTIVE" | "VICTORY" | "DEFEAT" = "ACTIVE";
     let log = `Bạn gây ${playerDamage} sát thương lên ${battle.enemy_name}.`;
     let rewardExp = 0;
+    let heroLevel = battle.hero_level;
+    let heroExperience = battle.hero_experience;
 
     if (enemyHp === 0) {
       status = "VICTORY";
@@ -556,6 +559,15 @@ apiRouter.post("/battles/:battleId/attack", requireAuth, async (req, res) => {
       rewardExp = stageRewardRows[0]?.reward_exp ?? 50;
       log += " Địch đã bị đánh bại! Chiến thắng.";
       await connection.execute("UPDATE player_characters SET experience = experience + ? WHERE id = ?", [rewardExp, battle.character_id]);
+      heroExperience += rewardExp;
+      while (heroLevel < 60 && heroExperience >= heroLevel * 100) {
+        heroExperience -= heroLevel * 100;
+        heroLevel += 1;
+      }
+      await connection.execute(
+        "UPDATE character_heroes SET level = ?, experience = ? WHERE id = ? AND character_id = ?",
+        [heroLevel, heroExperience, battle.hero_instance_id, battle.character_id],
+      );
       if (battle.stage_code) {
         await connection.execute(
           "INSERT INTO character_campaign_progress (character_id, stage_code, best_turn, clear_count) VALUES (?, ?, ?, 1) ON DUPLICATE KEY UPDATE best_turn = LEAST(best_turn, VALUES(best_turn)), clear_count = clear_count + 1, last_cleared_at = CURRENT_TIMESTAMP(3)",
@@ -577,7 +589,7 @@ apiRouter.post("/battles/:battleId/attack", requireAuth, async (req, res) => {
     await connection.commit();
     res.json({ battle: {
       battleId, status, turn: nextTurn,
-      hero: { name: battle.hero_name, title: battle.hero_title, hp: playerHp, maxHp: battle.player_max_hp },
+      hero: { name: battle.hero_name, title: battle.hero_title, level: heroLevel, hp: playerHp, maxHp: battle.player_max_hp },
       enemy: { name: battle.enemy_name, hp: enemyHp, maxHp: battle.enemy_max_hp },
       lastLog: log, rewardExp,
     }});

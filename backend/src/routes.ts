@@ -606,6 +606,14 @@ apiRouter.post("/battles/:battleId/attack", requireAuth, async (req, res) => {
         "INSERT INTO character_inventory (character_id, item_id, quantity) SELECT ?, id, 1 FROM game_items WHERE code = 'SMITHING_STONE' ON DUPLICATE KEY UPDATE quantity = quantity + 1",
         [battle.character_id],
       );
+      await connection.execute(
+        "INSERT IGNORE INTO character_quest_progress (character_id, quest_code, progress) SELECT ?, code, 0 FROM game_quests WHERE event_code = 'WIN_PVE' AND is_active = 1",
+        [battle.character_id],
+      );
+      await connection.execute(
+        "UPDATE character_quest_progress p INNER JOIN game_quests q ON q.code=p.quest_code SET p.progress=LEAST(q.target_count,p.progress+1) WHERE p.character_id=? AND q.event_code='WIN_PVE' AND p.claimed_at IS NULL",
+        [battle.character_id],
+      );
       heroExperience += rewardExp;
       while (heroLevel < 60 && heroExperience >= heroLevel * 100) {
         heroExperience -= heroLevel * 100;
@@ -616,10 +624,24 @@ apiRouter.post("/battles/:battleId/attack", requireAuth, async (req, res) => {
         [heroLevel, heroExperience, battle.hero_instance_id, battle.character_id],
       );
       if (battle.stage_code) {
+        const [previousClear] = await connection.execute<(RowDataPacket & { stage_code: string })[]>(
+          "SELECT stage_code FROM character_campaign_progress WHERE character_id=? AND stage_code=? LIMIT 1",
+          [battle.character_id, battle.stage_code],
+        );
         await connection.execute(
           "INSERT INTO character_campaign_progress (character_id, stage_code, best_turn, clear_count) VALUES (?, ?, ?, 1) ON DUPLICATE KEY UPDATE best_turn = LEAST(best_turn, VALUES(best_turn)), clear_count = clear_count + 1, last_cleared_at = CURRENT_TIMESTAMP(3)",
           [battle.character_id, battle.stage_code, battle.turn_no + 1],
         );
+        if (!previousClear[0]) {
+          await connection.execute(
+            "INSERT IGNORE INTO character_quest_progress (character_id, quest_code, progress) SELECT ?, code, 0 FROM game_quests WHERE event_code = 'CLEAR_STAGE' AND is_active = 1",
+            [battle.character_id],
+          );
+          await connection.execute(
+            "UPDATE character_quest_progress p INNER JOIN game_quests q ON q.code=p.quest_code SET p.progress=LEAST(q.target_count,p.progress+1) WHERE p.character_id=? AND q.event_code='CLEAR_STAGE' AND p.claimed_at IS NULL",
+            [battle.character_id],
+          );
+        }
       }
     } else {
       const enemyDamage = Math.max(1, battle.enemy_attack - Math.floor(battle.player_defense * 0.35));
@@ -799,6 +821,14 @@ apiRouter.post("/equipment/equip", requireAuth, async (req,res) => {
     if(equipped){
       await connection.execute("UPDATE character_equipment SET equipped_slot=NULL WHERE character_id=? AND equipped_slot=?",[characterId,owned[0].slot_code]);
       await connection.execute("UPDATE character_equipment SET equipped_slot=? WHERE id=? AND character_id=?",[owned[0].slot_code,equipmentId,characterId]);
+      await connection.execute(
+        "INSERT IGNORE INTO character_quest_progress (character_id, quest_code, progress) SELECT ?, code, 0 FROM game_quests WHERE event_code='EQUIP_GEAR' AND is_active=1",
+        [characterId],
+      );
+      await connection.execute(
+        "UPDATE character_quest_progress p INNER JOIN game_quests q ON q.code=p.quest_code SET p.progress=LEAST(q.target_count,p.progress+1) WHERE p.character_id=? AND q.event_code='EQUIP_GEAR' AND p.claimed_at IS NULL",
+        [characterId],
+      );
     }else{
       await connection.execute("UPDATE character_equipment SET equipped_slot=NULL WHERE id=? AND character_id=?",[equipmentId,characterId]);
     }
@@ -837,8 +867,75 @@ apiRouter.post("/equipment/enhance", requireAuth, async (req,res) => {
     if((stoneRows[0]?.quantity??0)<1){await connection.rollback();res.status(409).json({error:"MATERIAL_REQUIRED",message:"Không đủ Đá Rèn để cường hóa."});return;}
     await connection.execute("UPDATE character_inventory SET quantity=quantity-1 WHERE character_id=? AND item_id=? AND quantity>0",[characterId,stoneId]);
     await connection.execute("UPDATE character_equipment SET enhancement_level=enhancement_level+1 WHERE id=? AND character_id=?",[equipmentId,characterId]);
+    await connection.execute(
+      "INSERT IGNORE INTO character_quest_progress (character_id, quest_code, progress) SELECT ?, code, 0 FROM game_quests WHERE event_code='ENHANCE_GEAR' AND is_active=1",
+      [characterId],
+    );
+    await connection.execute(
+      "UPDATE character_quest_progress p INNER JOIN game_quests q ON q.code=p.quest_code SET p.progress=LEAST(q.target_count,p.progress+1) WHERE p.character_id=? AND q.event_code='ENHANCE_GEAR' AND p.claimed_at IS NULL",
+      [characterId],
+    );
     await connection.commit();
     res.json({success:true,enhancementLevel:owned[0].enhancement_level+1});
+  }catch(error){await connection.rollback();throw error;}
+  finally{connection.release();}
+});
+
+
+apiRouter.get("/quests", requireAuth, async (req,res) => {
+  const serverCode=typeof req.query.serverCode==="string"?req.query.serverCode:"";
+  if(!serverCode){res.status(400).json({error:"SERVER_REQUIRED",message:"Vui lòng chọn máy chủ."});return;}
+  const [characters]=await db.execute<(RowDataPacket & {id:string})[]>(
+    "SELECT c.id FROM player_characters c INNER JOIN game_servers s ON s.id=c.server_id WHERE c.account_id=? AND s.code=? LIMIT 1",
+    [req.account!.id,serverCode],
+  );
+  const characterId=characters[0]?.id;
+  if(!characterId){res.status(404).json({error:"CHARACTER_NOT_FOUND",message:"Không tìm thấy nhân vật."});return;}
+  const [quests]=await db.execute<(RowDataPacket & {code:string;title:string;description:string;target_count:number;reward_exp:number;reward_stones:number;progress:number;claimed_at:Date|null})[]>(
+    `SELECT q.code,q.title,q.description,q.target_count,q.reward_exp,q.reward_stones,
+            COALESCE(p.progress,0) AS progress,p.claimed_at
+     FROM game_quests q LEFT JOIN character_quest_progress p
+       ON p.quest_code=q.code AND p.character_id=?
+     WHERE q.is_active=1 ORDER BY q.sort_order`,
+    [characterId],
+  );
+  res.json({quests:quests.map((q)=>({code:q.code,title:q.title,description:q.description,target:q.target_count,progress:q.progress,rewardExp:q.reward_exp,rewardStones:q.reward_stones,claimed:Boolean(q.claimed_at),completed:q.progress>=q.target_count}))});
+});
+
+apiRouter.post("/quests/:questCode/claim", requireAuth, async (req,res) => {
+  const serverCode=typeof req.body?.serverCode==="string"?req.body.serverCode:"";
+  const questCode=typeof req.params.questCode==="string"?req.params.questCode:"";
+  if(!serverCode||!questCode){res.status(400).json({error:"INVALID_QUEST",message:"Thiếu thông tin nhiệm vụ."});return;}
+  const connection=await db.getConnection();
+  try{
+    await connection.beginTransaction();
+    const [characters]=await connection.execute<(RowDataPacket & {id:string})[]>(
+      "SELECT c.id FROM player_characters c INNER JOIN game_servers s ON s.id=c.server_id WHERE c.account_id=? AND s.code=? LIMIT 1 FOR UPDATE",
+      [req.account!.id,serverCode],
+    );
+    const characterId=characters[0]?.id;
+    if(!characterId){await connection.rollback();res.status(404).json({error:"CHARACTER_NOT_FOUND",message:"Không tìm thấy nhân vật."});return;}
+    const [rows]=await connection.execute<(RowDataPacket & {target_count:number;reward_exp:number;reward_stones:number;progress:number;claimed_at:Date|null})[]>(
+      `SELECT q.target_count,q.reward_exp,q.reward_stones,COALESCE(p.progress,0) AS progress,p.claimed_at
+       FROM game_quests q LEFT JOIN character_quest_progress p
+         ON p.quest_code=q.code AND p.character_id=?
+       WHERE q.code=? AND q.is_active=1 LIMIT 1 FOR UPDATE`,
+      [characterId,questCode],
+    );
+    const quest=rows[0];
+    if(!quest){await connection.rollback();res.status(404).json({error:"QUEST_NOT_FOUND",message:"Không tìm thấy nhiệm vụ."});return;}
+    if(quest.claimed_at){await connection.rollback();res.status(409).json({error:"QUEST_CLAIMED",message:"Phần thưởng nhiệm vụ đã được nhận."});return;}
+    if(quest.progress<quest.target_count){await connection.rollback();res.status(409).json({error:"QUEST_INCOMPLETE",message:"Bạn chưa hoàn thành nhiệm vụ."});return;}
+    await connection.execute("UPDATE character_quest_progress SET claimed_at=CURRENT_TIMESTAMP(3) WHERE character_id=? AND quest_code=? AND claimed_at IS NULL",[characterId,questCode]);
+    await connection.execute("UPDATE player_characters SET experience=experience+? WHERE id=?",[quest.reward_exp,characterId]);
+    if(quest.reward_stones>0){
+      await connection.execute(
+        "INSERT INTO character_inventory (character_id,item_id,quantity) SELECT ?,id,? FROM game_items WHERE code='SMITHING_STONE' ON DUPLICATE KEY UPDATE quantity=quantity+VALUES(quantity)",
+        [characterId,quest.reward_stones],
+      );
+    }
+    await connection.commit();
+    res.json({success:true,reward:{experience:quest.reward_exp,smithingStones:quest.reward_stones}});
   }catch(error){await connection.rollback();throw error;}
   finally{connection.release();}
 });

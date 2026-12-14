@@ -713,21 +713,24 @@ export default function App() {
 
       {step === "complete" && <>
         <section className="game-hud">
-          <div className="game-hud-player"><span className="hud-avatar">{profile?.displayName?.slice(0,1) ?? "將"}</span><div><small>MINH CHỦ</small><strong>{profile?.displayName ?? characterName ?? "Minh Chủ"}</strong><span>{nations.find((item) => item.code === profile?.nation)?.name ?? selectedNation?.name ?? "Chưa rõ quốc gia"} · {profile?.serverName ?? serverName}</span></div></div>
-          <div className="game-hud-stat"><small>CẤP ĐỘ</small><strong>{profile?.level ?? 1}</strong></div>
-          <div className="game-hud-stat"><small>KINH NGHIỆM</small><strong>{(profile?.experience ?? 0).toLocaleString("vi-VN")} <i>EXP</i></strong></div>
-          <div className="game-hud-status"><i/> THẾ GIỚI ĐANG VẬN HÀNH</div>
+          <div className="game-hud-player" title={`${profile?.displayName ?? characterName ?? "Minh Chủ"} · ${nations.find((item) => item.code === profile?.nation)?.name ?? selectedNation?.name ?? "Chưa rõ quốc gia"} · ${profile?.serverName ?? serverName}`}>
+            <span className="hud-avatar">{profile?.displayName?.slice(0,1) ?? "將"}</span>
+            <div><strong>{profile?.displayName ?? characterName ?? "Minh Chủ"}</strong><span>{nations.find((item) => item.code === profile?.nation)?.name ?? selectedNation?.name ?? "Chưa rõ quốc gia"}</span></div>
+          </div>
+          <div className="game-hud-stat" title="Cấp độ"><small>等級</small><strong>{profile?.level ?? 1}</strong></div>
+          <div className="game-hud-stat" title="Kinh nghiệm"><small>經驗</small><strong>{(profile?.experience ?? 0).toLocaleString("vi-VN")} <i>EXP</i></strong></div>
+          <div className="game-hud-status" title="Thế giới đang vận hành"><i/></div>
         </section>
         <nav className="game-world-dock" aria-label="Lối tắt thế giới">
-          <button className={completeView === "profile" ? "active" : ""} onClick={() => setCompleteView("profile")}><span>⌂</span><small>Thành</small></button>
-          <button className={completeView === "world" ? "active" : ""} onClick={openWorldMap}><span>地</span><small>Thiên hạ</small></button>
-          <button className={completeView === "heroes" ? "active" : ""} onClick={openHeroGallery}><span>將</span><small>Danh tướng</small></button>
-          <button className={completeView === "formation" ? "active" : ""} onClick={openFormation}><span>陣</span><small>Bố trận</small></button>
-          <button className={completeView === "campaign" ? "active" : ""} onClick={openCampaign}><span>⚔</span><small>Xuất chinh</small></button>
-          <button className={completeView === "quests" ? "active" : ""} onClick={openQuests}><span>令</span><small>Nhiệm vụ</small></button>
-          <button className={completeView === "notifications" ? "active" : ""} onClick={openNotifications} aria-label="Hộp thư thông báo"><span>鈴</span><small>Thông báo</small>{unreadNotificationCount > 0 && <i className="notification-dock-count">{unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}</i>}</button>
-          <button className={completeView === "inventory" ? "active" : ""} onClick={() => setCompleteView("inventory")}><span>庫</span><small>Quân nhu</small></button>
-          <button onClick={resetDemo}><span>↪</span><small>Thoát</small></button>
+          <button data-label="Thành" aria-label="Thành" title="Thành" className={completeView === "profile" ? "active" : ""} onClick={() => setCompleteView("profile")}><span>⌂</span></button>
+          <button data-label="Thiên hạ" aria-label="Thiên hạ" title="Thiên hạ" className={completeView === "world" ? "active" : ""} onClick={openWorldMap}><span>地</span></button>
+          <button data-label="Danh tướng" aria-label="Danh tướng" title="Danh tướng" className={completeView === "heroes" ? "active" : ""} onClick={openHeroGallery}><span>將</span></button>
+          <button data-label="Bố trận" aria-label="Bố trận" title="Bố trận" className={completeView === "formation" ? "active" : ""} onClick={openFormation}><span>陣</span></button>
+          <button data-label="Xuất chinh" aria-label="Xuất chinh" title="Xuất chinh" className={completeView === "campaign" ? "active" : ""} onClick={openCampaign}><span>⚔</span></button>
+          <button data-label="Nhiệm vụ" aria-label="Nhiệm vụ" title="Nhiệm vụ" className={completeView === "quests" ? "active" : ""} onClick={openQuests}><span>令</span></button>
+          <button data-label="Thông báo" aria-label="Thông báo" title="Thông báo" className={completeView === "notifications" ? "active" : ""} onClick={openNotifications}><span>鈴</span>{unreadNotificationCount > 0 && <i className="notification-dock-count">{unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}</i>}</button>
+          <button data-label="Quân nhu" aria-label="Quân nhu" title="Quân nhu" className={completeView === "inventory" ? "active" : ""} onClick={() => setCompleteView("inventory")}><span>庫</span></button>
+          <button data-label="Thoát" aria-label="Thoát" title="Thoát" onClick={resetDemo}><span>↪</span></button>
         </nav>
       </>}
 

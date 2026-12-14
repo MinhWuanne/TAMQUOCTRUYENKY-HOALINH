@@ -1061,6 +1061,72 @@ apiRouter.get("/world/territories", requireAuth, async (req,res) => {
 });
 
 
+apiRouter.get("/world/nation-events", requireAuth, async (req,res) => {
+  const serverCode=typeof req.query.serverCode==="string"?req.query.serverCode:"";
+  if(!serverCode){res.status(400).json({error:"SERVER_REQUIRED",message:"Vui lòng chọn máy chủ."});return;}
+  const [characters]=await db.execute<(RowDataPacket & {id:string;server_id:string;nation:"WEI"|"SHU"|"WU"})[]>(
+    "SELECT c.id,c.server_id,c.nation FROM player_characters c INNER JOIN game_servers s ON s.id=c.server_id WHERE c.account_id=? AND s.code=? LIMIT 1",
+    [req.account!.id,serverCode],
+  );
+  const character=characters[0];
+  if(!character){res.status(404).json({error:"CHARACTER_NOT_FOUND",message:"Không tìm thấy nhân vật."});return;}
+  const [rows]=await db.execute<(RowDataPacket & {event_code:string;name:string;description:string;timezone:string;start_minute:number;end_minute:number;weekdays_mask:number})[]>(
+    `SELECT e.event_code,e.name,e.description,w.timezone,w.start_minute,w.end_minute,w.weekdays_mask
+     FROM game_nation_event_catalog e
+     LEFT JOIN server_nation_event_windows w ON w.event_code=e.event_code
+       AND w.server_id=? AND w.nation=? AND w.is_active=1
+     WHERE e.is_active=1
+     ORDER BY e.event_code,w.start_minute`,
+    [character.server_id,character.nation],
+  );
+  const windows=rows.filter((row)=>row.timezone!==null);
+  const now=new Date();
+  const weekdayBits:Record<string,number>={Mon:1,Tue:2,Wed:4,Thu:8,Fri:16,Sat:32,Sun:64};
+  const weekdayNames=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+  const activeEvents=new Set<string>();
+  const formattedWindows=windows.map((row)=>{
+    let activeNow=false;
+    let localTime="--:--";
+    let localDate="";
+    let weekday="";
+    try{
+      const parts=new Intl.DateTimeFormat("en-GB",{
+        timeZone:row.timezone,
+        weekday:"short",
+        year:"numeric",
+        month:"2-digit",
+        day:"2-digit",
+        hour:"2-digit",
+        minute:"2-digit",
+        hourCycle:"h23",
+      }).formatToParts(now);
+      const values=Object.fromEntries(parts.map((part)=>[part.type,part.value]));
+      weekday=values.weekday??"";
+      const hour=Number(values.hour??0);
+      const minute=Number(values.minute??0);
+      const currentMinute=hour*60+minute;
+      localTime=`${String(hour).padStart(2,"0")}:${String(minute).padStart(2,"0")}`;
+      localDate=`${values.year}-${values.month}-${values.day}`;
+      activeNow=Boolean((row.weekdays_mask & (weekdayBits[weekday]??0)) && currentMinute>=row.start_minute && currentMinute<row.end_minute);
+      if(activeNow)activeEvents.add(row.event_code);
+    }catch{/* Invalid time-zone configuration is shown as inactive. */}
+    const time=(value:number)=>`${String(Math.floor(value/60)).padStart(2,"0")}:${String(value%60).padStart(2,"0")}`;
+    return {
+      eventCode:row.event_code,name:row.name,description:row.description,timezone:row.timezone,
+      startTime:time(row.start_minute),endTime:time(row.end_minute),
+      weekdays:weekdayNames.filter((day)=>row.weekdays_mask & weekdayBits[day]),
+      activeNow,localTime,localDate,
+    };
+  });
+  const events=Array.from(new Map(rows.map((row)=>[row.event_code,{
+    code:row.event_code,name:row.name,description:row.description,
+    configuredWindows:formattedWindows.filter((window)=>window.eventCode===row.event_code),
+    activeNow:activeEvents.has(row.event_code),
+  }])).values());
+  res.json({nation:character.nation,events});
+});
+
+
 apiRouter.post("/territories/:territoryCode/start", requireAuth, async (req,res) => {
   const serverCode=typeof req.body?.serverCode==="string"?req.body.serverCode:"";
   const territoryCode=typeof req.params.territoryCode==="string"?req.params.territoryCode:"";

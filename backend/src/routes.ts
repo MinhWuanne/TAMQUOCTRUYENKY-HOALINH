@@ -457,7 +457,7 @@ type BattleSessionRow = RowDataPacket & {
   hero_level: number; hero_experience: number;
   player_mana: number; player_max_mana: number; active_skill_name: string | null; active_skill_mana_cost: number; active_skill_power_percent: number;
   enemy_attack: number; enemy_defense: number; player_attack: number; player_defense: number;
-  turn_no: number; status: "ACTIVE" | "VICTORY" | "DEFEAT"; last_log: string; reward_exp: number; stage_code: string | null;
+  turn_no: number; status: "ACTIVE" | "VICTORY" | "DEFEAT"; last_log: string; reward_exp: number; stage_code: string | null; territory_code: string | null;
 };
 
 apiRouter.post("/battles/start", requireAuth, async (req, res) => {
@@ -641,6 +641,50 @@ apiRouter.post("/battles/:battleId/attack", requireAuth, async (req, res) => {
             "UPDATE character_quest_progress p INNER JOIN game_quests q ON q.code=p.quest_code SET p.progress=LEAST(q.target_count,p.progress+1) WHERE p.character_id=? AND q.event_code='CLEAR_STAGE' AND p.claimed_at IS NULL",
             [battle.character_id],
           );
+        }
+      }
+      if (battle.territory_code) {
+        const [characterRows] = await connection.execute<(RowDataPacket & {server_id:string;nation:"WEI"|"SHU"|"WU"})[]>(
+          "SELECT server_id,nation FROM player_characters WHERE id=? LIMIT 1",
+          [battle.character_id],
+        );
+        const character=characterRows[0];
+        const [territoryRows] = await connection.execute<(RowDataPacket & {owner_nation:string|null;capture_threshold:number;influence_reward:number;name:string})[]>(
+          `SELECT st.owner_nation,t.capture_threshold,t.influence_reward,t.name
+           FROM server_territories st INNER JOIN game_territories t ON t.code=st.territory_code
+           WHERE st.server_id=? AND st.territory_code=? LIMIT 1 FOR UPDATE`,
+          [character.server_id,battle.territory_code],
+        );
+        const territory=territoryRows[0];
+        if (territory && territory.owner_nation !== character.nation) {
+          await connection.execute(
+            "INSERT INTO territory_nation_influence (server_id,territory_code,nation,influence) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE influence=influence+VALUES(influence)",
+            [character.server_id,battle.territory_code,character.nation,territory.influence_reward],
+          );
+          const [influenceRows] = await connection.execute<(RowDataPacket & {influence:number})[]>(
+            "SELECT influence FROM territory_nation_influence WHERE server_id=? AND territory_code=? AND nation=? LIMIT 1",
+            [character.server_id,battle.territory_code,character.nation],
+          );
+          const influence=influenceRows[0]?.influence??0;
+          if (influence >= territory.capture_threshold) {
+            await connection.execute(
+              "UPDATE server_territories SET owner_nation=?,captured_at=CURRENT_TIMESTAMP(3) WHERE server_id=? AND territory_code=?",
+              [character.nation,character.server_id,battle.territory_code],
+            );
+            await connection.execute(
+              "DELETE FROM territory_nation_influence WHERE server_id=? AND territory_code=?",
+              [character.server_id,battle.territory_code],
+            );
+            log += ` ${territory.name} đã đổi chủ, thuộc về quốc gia ${character.nation}!`;
+            await connection.execute(
+              "INSERT INTO audit_events (id,account_id,event_type,payload) VALUES (UUID(),?,'TERRITORY_CAPTURED',JSON_OBJECT('serverId',?,'territoryCode',?,'nation',?))",
+              [req.account!.id,character.server_id,battle.territory_code,character.nation],
+            );
+          } else {
+            log += ` Công thành tích lũy ${influence}/${territory.capture_threshold} điểm ảnh hưởng.`;
+          }
+        } else if (territory) {
+          log += ` ${territory.name} đã thuộc quyền kiểm soát của quốc gia bạn.`;
         }
       }
     } else {

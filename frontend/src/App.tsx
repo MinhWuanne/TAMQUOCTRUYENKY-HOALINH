@@ -17,6 +17,8 @@ type BattleState = {
   enemy: { name: string; hp: number; maxHp: number };
   lastLog: string;
   rewardExp: number;
+  mana: { current: number; max: number };
+  skill: { name: string; cost: number; powerPercent: number } | null;
 };
 
 async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -276,12 +278,13 @@ export default function App() {
     }
   }
 
-  async function attackBattle() {
+  async function attackBattle(actionType: "NORMAL" | "SKILL" = "NORMAL") {
     if (!battle || battle.status !== "ACTIVE") return;
+    if (actionType === "SKILL" && (!battle.skill || battle.mana.current < battle.skill.cost)) return;
     setError("");
     setBattleBusy(true);
     try {
-      const data = await apiRequest<{ battle: BattleState }>(`/api/battles/${battle.battleId}/attack`, { method: "POST" });
+      const data = await apiRequest<{ battle: BattleState }>(`/api/battles/${battle.battleId}/attack`, { method: "POST", body: JSON.stringify({ actionType }) });
       setBattle(data.battle);
       if (data.battle.status !== "ACTIVE") {
         const detail = await apiRequest<{ character: CharacterDetail }>(`/api/characters/profile?serverCode=${encodeURIComponent(server)}`);
@@ -498,8 +501,13 @@ export default function App() {
             </div>
           </div>
           <div className="battle-status-line"><span>LƯỢT {battle.turn}</span><span>{battle.status === "ACTIVE" ? "GIAO CHIẾN" : battle.status === "VICTORY" ? "CHIẾN THẮNG" : "THẤT BẠI"}</span></div>
+          <div className="battle-resource">
+            <div className="battle-resource-heading"><span>KHÍ LỰC</span><strong>{battle.mana.current} / {battle.mana.max}</strong></div>
+            <div className="battle-mana"><span style={{ width: `${Math.max(0, battle.mana.current / battle.mana.max * 100)}%` }} /></div>
+            <small>{battle.skill ? `${battle.skill.name} · Tiêu hao ${battle.skill.cost} · Sát thương ${battle.skill.powerPercent}%` : "Chưa có kỹ năng chủ động khả dụng"}</small>
+          </div>
           <div className="battle-log"><span className="section-kicker">DIỄN BIẾN CHIẾN TRƯỜNG</span><p>{battle.lastLog}</p></div>
-          {battle.status === "ACTIVE" ? <button className="primary-button battle-action" disabled={battleBusy} onClick={attackBattle}>{battleBusy ? "ĐANG TÍNH TOÁN..." : "TẤN CÔNG"} <span>⚔</span></button> : <div className="battle-result">
+          {battle.status === "ACTIVE" ? <div className="battle-actions"><button className="primary-button battle-action" disabled={battleBusy} onClick={() => attackBattle("NORMAL")}>{battleBusy ? "ĐANG TÍNH TOÁN..." : "ĐÁNH THƯỜNG · +25 KHÍ LỰC"} <span>⚔</span></button><button className="primary-button battle-skill-action" disabled={battleBusy || !battle.skill || battle.mana.current < battle.skill.cost} onClick={() => attackBattle("SKILL")}>{battle.skill ? `THI TRIỂN ${battle.skill.name.toUpperCase()}` : "CHƯA CÓ KỸ NĂNG"} <span>✦</span></button></div> : <div className="battle-result">
             <h4>{battle.status === "VICTORY" ? "Đại thắng!" : "Tướng quân tạm lui binh"}</h4>
             <p>{battle.status === "VICTORY" ? `Nhận ${battle.rewardExp} EXP cho nhân vật.` : "Hãy chuẩn bị đội hình và thử lại khi sẵn sàng."}</p>
             <button className="primary-button" onClick={openCampaign} disabled={battleBusy}>TRỞ LẠI CHIẾN DỊCH <span>↻</span></button>

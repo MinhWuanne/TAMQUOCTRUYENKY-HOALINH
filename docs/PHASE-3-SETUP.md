@@ -111,3 +111,17 @@ Run `backend/migrations/005_pve_battle_core.sql` once after migrations 001–004
 Prototype rules: one owned general versus one NPC scout; damage is derived from server-stored attack/defense; the server owns HP, turn count and outcome. Victory grants 50 character EXP exactly once. Defeat grants no EXP. These are initial test values, not final combat balance or final team rules. Frontend profile includes the PvE entry point and battle arena.
 
 Verification after pulling: run `npm run typecheck`, `npm run build`; start API and Vite; log in with a character that owns its starter general; enter PvE, attack until victory/defeat, and confirm character EXP refreshes after victory. Apply migration 005 only once.
+
+
+## Phase 4.3 – PvE campaign progression
+
+Apply `backend/migrations/006_pve_campaign.sql` exactly once after migrations 001–005. It creates the campaign stage catalog and per-character clear records, adds the selected stage code to battle sessions, and seeds three initial stages. It does not delete or reset player data.
+
+Authenticated API:
+- `GET /api/campaign/stages?serverCode=hoa-linh-01` returns stage order, clear status, and unlock status for the authenticated character.
+- `POST /api/battles/start` accepts `{ "serverCode": "hoa-linh-01", "stageCode": "CHAPTER_1_STAGE_1" }`. The server validates stage unlocks and loads enemy parameters from the database.
+- Existing `POST /api/battles/:battleId/attack` persists the stage clear and awards the stage's EXP reward in the same battle transaction when victory is reached.
+
+Initial chapter: Ngoại ô Hoa Linh, with three sequential stages. Stage 1 is initially unlocked; each next stage unlocks after the previous stage is cleared. These are prototype encounter values and can be balanced later.
+
+Verification: after pulling, run typecheck/build, start the app, open **CHIẾN DỊCH · PvE**, clear stage 1, return to the campaign list and confirm stage 2 unlocks. Confirm stage rewards update character EXP. Apply migration 006 once only; never rerun migrations 001–005.

@@ -770,7 +770,10 @@ export default function App() {
             <div className="qun"><span>QUẦN</span><strong>{worldControlCounts.QUN}</strong><small>THÀNH TRÌ</small></div>
             <div className="neutral"><span>TRUNG LẬP</span><strong>{worldControlCounts.NEUTRAL}</strong><small>THÀNH TRÌ</small></div>
           </div>
-          <div className="world-map-board world-map-board-phaser">
+          <div className="world-map-board world-map-board-phaser" onWheel={(event) => {
+            event.preventDefault();
+            setWorldMapZoom((zoom) => Math.max(1, Math.min(1.5, Number((zoom + (event.deltaY < 0 ? 0.05 : -0.05)).toFixed(2)))));
+          }}>
             <div className="world-map-zoom-layer" style={{ transform: "scale(" + worldMapZoom + ")" }}>
               <PhaserWorldMap territories={worldTerritories} selectedCode={selectedTerritoryCode} />
               <span className="world-map-label north">BẮC CẢNH</span><span className="world-map-label center">TRUNG NGUYÊN</span><span className="world-map-label south">GIANG NAM</span>
@@ -780,7 +783,7 @@ export default function App() {
             </div>
             <div className="world-map-zoom-controls" role="group" aria-label="Điều khiển tỷ lệ bản đồ">
               <button type="button" aria-label="Phóng to bản đồ" title="Phóng to" disabled={worldMapZoom >= 1.5} onClick={() => setWorldMapZoom((zoom) => Math.min(1.5, Number((zoom + 0.1).toFixed(2))))}>+</button>
-              <span>{Math.round(worldMapZoom * 100)}%</span>
+              <span aria-live="polite">{Math.round(worldMapZoom * 100)}%</span>
               <button type="button" aria-label="Thu nhỏ bản đồ" title="Thu nhỏ" disabled={worldMapZoom <= 1} onClick={() => setWorldMapZoom((zoom) => Math.max(1, Number((zoom - 0.1).toFixed(2))))}>−</button>
               <button type="button" aria-label="Đặt lại tỷ lệ bản đồ" title="Đặt lại" disabled={worldMapZoom === 1} onClick={() => setWorldMapZoom(1)}>↺</button>
             </div>

@@ -518,6 +518,7 @@ export default function App() {
       });
       setBattle(toBattleState(data.battle));
       setCompleteView("battle");
+      await refreshNotifications();
       if (data.battle.mode === "CAMPAIGN" && data.battle.status === "VICTORY") {
         const detail = await apiRequest<{ character: CharacterDetail }>(`/api/characters/profile?serverCode=${encodeURIComponent(server)}`);
         setProfile(detail.character);
@@ -630,6 +631,7 @@ export default function App() {
       });
       setBattle(toBattleState(data.battle));
       setCompleteView("battle");
+      await refreshNotifications();
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Không thể bắt đầu đối chiến.");
     } finally {

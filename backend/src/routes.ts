@@ -649,6 +649,7 @@ apiRouter.post("/battles/:battleId/attack", requireAuth, async (req, res) => {
           [battle.character_id],
         );
         const character=characterRows[0];
+        if (!character) throw new Error("Battle character missing during territory resolution.");
         const [territoryRows] = await connection.execute<(RowDataPacket & {owner_nation:string|null;capture_threshold:number;influence_reward:number;name:string})[]>(
           `SELECT st.owner_nation,t.capture_threshold,t.influence_reward,t.name
            FROM server_territories st INNER JOIN game_territories t ON t.code=st.territory_code

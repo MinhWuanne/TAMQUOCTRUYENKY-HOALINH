@@ -147,3 +147,24 @@ button{cursor:pointer}
 .battle-actions .battle-skill-action{background:linear-gradient(110deg,#536c91,#344967);border-color:#8faacb;color:#f0f2f6}
 .battle-actions .battle-skill-action:disabled{filter:grayscale(.5)}
 @media(max-width:560px){.battle-actions{grid-template-columns:1fr}}
+
+
+/* Phase 5.2 – Equipment and enhancement */
+.equipment-materials{display:flex;align-items:center;gap:12px;padding:13px 16px;margin:18px 0;background:#101b29;border:1px solid #8da9c355}
+.equipment-materials span{font-size:8px;letter-spacing:.15em;color:#a8c1d8}
+.equipment-materials strong{font:600 18px Cinzel,serif;color:#e1d4b7}
+.equipment-materials small{margin-left:auto;font-size:9px;color:#8f9baa}
+.equipment-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.equipment-card{padding:17px;background:linear-gradient(145deg,#1b2533,#101722);border:1px solid #ffffff1b;min-width:0}
+.equipment-card.owned{border-color:#b9945d66}
+.equipment-card-heading{display:flex;flex-direction:column;gap:6px}
+.equipment-card-heading>span{font-size:8px;letter-spacing:.16em;color:#c5a36c}
+.equipment-card-heading strong{font:600 16px "Noto Serif SC",serif;color:#e5d8c0}
+.equipment-card-heading small{font-size:9px;line-height:1.6;color:#909baa}
+.equipment-stats{display:flex;flex-wrap:wrap;gap:7px;margin:14px 0;color:#a9bbd0;font-size:8px}
+.equipment-stats span{padding:5px 7px;background:#829bb014;border:1px solid #829bb026}
+.equipment-owned-status{font-size:8px;letter-spacing:.08em;color:#b9a174;padding-top:10px;border-top:1px solid #ffffff12}
+.equipment-owned-status.unavailable{color:#77818f}
+.equipment-actions{display:flex;justify-content:space-between;gap:8px;margin-top:8px}
+.equipment-actions .text-button{font-size:8px}
+@media(max-width:600px){.equipment-list{grid-template-columns:1fr}.equipment-materials{flex-wrap:wrap}.equipment-materials small{width:100%;margin-left:0}}

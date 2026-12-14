@@ -8,6 +8,9 @@ type CharacterProfile = { id: string; serverId: string; displayName: string; nat
 type CharacterDetail = CharacterProfile & { serverCode: string; serverName: string; level: number; experience: number; createdAt: string; inventory: { code: string; name: string; quantity: number }[] };
 type NationRankItem = { rank:number; characterId:string; displayName:string; contributionPoints:number; territoryVictories:number };
 type NationRankingData = { nation:NationCode; myRank:number|null; myContribution:{contribution_points:number;territory_victories:number}; ranking:NationRankItem[] };
+type NationEventWindow = { eventCode:string; name:string; description:string; timezone:string; startTime:string; endTime:string; weekdays:string[]; activeNow:boolean; localTime:string; localDate:string };
+type NationEvent = { code:string; name:string; description:string; configuredWindows:NationEventWindow[]; activeNow:boolean };
+type NationEventData = { nation:NationCode; events:NationEvent[] };
 type WorldTerritory = { code:string; name:string; regionName:string; description:string; mapX:number; mapY:number; ownerNation:NationCode|null; garrisonHp:number; garrisonAttack:number; garrisonDefense:number; captureThreshold:number; influenceReward:number; attackCooldownSeconds:number; playerCooldownSeconds:number; influenceByNation:{WEI:number;SHU:number;WU:number} };
 type QuestEntry = { code: string; title: string; description: string; target: number; progress: number; rewardExp: number; rewardStones: number; claimed: boolean; completed: boolean };
 type EquipmentEntry = { code: string; name: string; slot_code: "WEAPON" | "ARMOR" | "ACCESSORY"; description: string; hp_bonus: number; attack_bonus: number; defense_bonus: number; instance_id: string | null; enhancement_level: number | null; equipped_slot: string | null };
@@ -84,6 +87,7 @@ export default function App() {
   const [worldControlCounts, setWorldControlCounts] = useState({WEI:0,SHU:0,WU:0,NEUTRAL:0});
   const [selectedTerritoryCode, setSelectedTerritoryCode] = useState("");
   const [nationRanking, setNationRanking] = useState<NationRankingData | null>(null);
+  const [nationEvents, setNationEvents] = useState<NationEventData | null>(null);
   const [selectedStageCode, setSelectedStageCode] = useState("CHAPTER_1_STAGE_1");
   const [battleBusy, setBattleBusy] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -251,13 +255,15 @@ export default function App() {
     setError("");
     setBattleBusy(true);
     try {
-      const [data,ranking] = await Promise.all([
+      const [data,ranking,events] = await Promise.all([
         apiRequest<{ territories: WorldTerritory[]; controlCounts: {WEI:number;SHU:number;WU:number;NEUTRAL:number} }>(`/api/world/territories?serverCode=${encodeURIComponent(server)}`),
         apiRequest<NationRankingData>(`/api/world/nation-ranking?serverCode=${encodeURIComponent(server)}`),
+        apiRequest<NationEventData>(`/api/world/nation-events?serverCode=${encodeURIComponent(server)}`),
       ]);
       setWorldTerritories(data.territories);
       setWorldControlCounts(data.controlCounts);
       setNationRanking(ranking);
+      setNationEvents(events);
       setSelectedTerritoryCode(data.territories[0]?.code ?? "");
       setCompleteView("world");
     } catch (requestError) {
@@ -616,6 +622,18 @@ export default function App() {
               <button className="primary-button territory-attack-button" disabled={battleBusy || selected.ownerNation===profile?.nation || selected.playerCooldownSeconds>0} onClick={()=>startTerritoryBattle(selected.code)}>{selected.ownerNation===profile?.nation?"THÀNH TRÌ QUỐC GIA":selected.playerCooldownSeconds>0?`CHỜ ${selected.playerCooldownSeconds} GIÂY`:"CÔNG THÀNH · ⚔"}</button>
             </div>
           </div>; })()}
+          {nationEvents && <section className="nation-events-panel">
+            <div className="nation-ranking-heading"><div><span className="section-kicker">THỜI KHẮC XUẤT QUÂN</span><h4>Lịch Quốc Chiến</h4></div><span className="nation-event-nation">{nations.find((item)=>item.code===nationEvents.nation)?.name??nationEvents.nation}</span></div>
+            <p className="nation-event-intro">Khung giờ được cấu hình riêng theo máy chủ và quốc gia. Thời gian hiển thị theo múi giờ của từng lịch.</p>
+            {nationEvents.events.map((event)=><article className="nation-event-card" key={event.code}>
+              <div className="nation-event-card-heading"><strong>{event.name}</strong><span className={event.activeNow?"is-open":"is-closed"}>{event.activeNow?"ĐANG MỞ":"CHƯA MỞ"}</span></div>
+              <p>{event.description}</p>
+              {event.configuredWindows.length ? event.configuredWindows.map((window,index)=><div className="nation-event-window" key={`${window.eventCode}-${window.startTime}-${index}`}>
+                <strong>{window.startTime} – {window.endTime}</strong><span>{window.weekdays.length===7?"Hằng ngày":window.weekdays.join(" · ")}</span><small>{window.timezone} · Giờ hiện tại: {window.localTime}</small>
+              </div>) : <div className="nation-event-unconfigured">Chưa thiết lập khung giờ cho quốc gia này trên máy chủ.</div>}
+            </article>)}
+            {!nationEvents.events.length && <p className="hero-no-results">Hiện chưa có hoạt động quốc gia được kích hoạt.</p>}
+          </section>}
           {nationRanking && <section className="nation-ranking-panel">
             <div className="nation-ranking-heading"><div><span className="section-kicker">BẢNG CÔNG TRẠNG</span><h4>Hào Kiệt Quốc Gia</h4></div><div className="nation-my-rank"><small>THỨ HẠNG CỦA BẠN</small><strong>{nationRanking.myRank ? `#${nationRanking.myRank}` : "—"}</strong></div></div>
             <div className="nation-ranking-summary"><span>{nations.find((item)=>item.code===nationRanking.nation)?.name??nationRanking.nation}</span><strong>{nationRanking.myContribution.contribution_points} điểm công trạng</strong><small>{nationRanking.myContribution.territory_victories} chiến thắng công thành</small></div>

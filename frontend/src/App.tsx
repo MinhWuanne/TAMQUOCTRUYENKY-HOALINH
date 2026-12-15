@@ -1,773 +1,92 @@
-import { useEffect, useState } from "react";
-import type { ApiHealth, HeroCatalogEntry, NationCode, OwnedHero } from "@tamquoc/shared";
+import { useMemo, useState } from "react";
 
-type Step = "account" | "server" | "nation" | "character" | "complete";
-type Nation = { code: NationCode; name: string; title: string; motto: string; description: string; emblem: string; tone: string };
-type GameServer = { id: string; code: string; name: string; status: "OPEN" | "MAINTENANCE" | "CLOSED" };
-type CharacterProfile = { id: string; serverId: string; displayName: string; nation: NationCode };
-type CharacterDetail = CharacterProfile & { serverCode: string; serverName: string; level: number; experience: number; createdAt: string; inventory: { code: string; name: string; quantity: number }[] };
-type NationRankItem = { rank:number; characterId:string; displayName:string; contributionPoints:number; territoryVictories:number };
-type NationRankingData = { nation:NationCode; myRank:number|null; myContribution:{contribution_points:number;territory_victories:number}; ranking:NationRankItem[] };
-type NationEventWindow = { eventCode:string; name:string; description:string; timezone:string; startTime:string; endTime:string; weekdays:string[]; activeNow:boolean; localTime:string; localDate:string };
-type NationEvent = { code:string; name:string; description:string; configuredWindows:NationEventWindow[]; activeNow:boolean };
-type NationEventData = { nation:NationCode; events:NationEvent[] };
-type NationOffice = { code:string; name:string; description:string; rankOrder:number; maxSeats:number; holders:{characterId:string;displayName:string;seatNo:number;appointedAt:string;termEndsAt:string|null}[] };
-type NationOfficeData = { nation:NationCode; offices:NationOffice[] };
-type WorldTerritory = { code:string; name:string; regionName:string; description:string; mapX:number; mapY:number; ownerNation:NationCode|null; garrisonHp:number; garrisonAttack:number; garrisonDefense:number; captureThreshold:number; influenceReward:number; attackCooldownSeconds:number; playerCooldownSeconds:number; influenceByNation:{WEI:number;SHU:number;WU:number} };
-type QuestEntry = { code: string; title: string; description: string; target: number; progress: number; rewardExp: number; rewardStones: number; claimed: boolean; completed: boolean };
-type EquipmentEntry = { code: string; name: string; slot_code: "WEAPON" | "ARMOR" | "ACCESSORY"; description: string; hp_bonus: number; attack_bonus: number; defense_bonus: number; instance_id: string | null; enhancement_level: number | null; equipped_slot: string | null };
-type FormationHero = { instanceId: string; name: string; title: string; level: number; stars: number };
-type FormationSlot = { slot: number; hero: FormationHero | null };
-type CampaignStage = { code: string; name: string; chapterName: string; description: string; enemyName: string; rewardExp: number; cleared: boolean; unlocked: boolean };
-type BattleState = {
-  battleId: string;
-  territoryCode?: string | null;
-  status: "ACTIVE" | "VICTORY" | "DEFEAT";
-  turn: number;
-  hero: { name?: string; title?: string; level?: number; hp: number; maxHp: number };
-  enemy: { name: string; hp: number; maxHp: number };
-  lastLog: string;
-  rewardExp: number;
-  mana: { current: number; max: number };
-  skill: { name: string; cost: number; powerPercent: number } | null;
+type Section = "overview" | "servers" | "config" | "master" | "economy" | "events" | "players" | "assets" | "access" | "audit";
+const navigation: { group: string; items: { id: Section; label: string; icon: string; hint?: string }[] }[] = [
+  { group: "OPERATIONS", items: [{ id: "overview", label: "Tổng quan", icon: "◫" }, { id: "servers", label: "Máy chủ & cụm", icon: "▤", hint: "4" }] },
+  { group: "GAME MANAGEMENT", items: [{ id: "config", label: "Cấu hình hệ thống", icon: "⚙" }, { id: "master", label: "Dữ liệu nền", icon: "▦" }, { id: "economy", label: "Kinh tế & thương mại", icon: "◇" }, { id: "events", label: "Sự kiện & lịch trình", icon: "◷" }] },
+  { group: "PLAYER SERVICES", items: [{ id: "players", label: "Tài khoản & người chơi", icon: "♙" }, { id: "assets", label: "Tài nguyên & ngôn ngữ", icon: "▧" }] },
+  { group: "GOVERNANCE", items: [{ id: "access", label: "Phân quyền truy cập", icon: "⬡" }, { id: "audit", label: "Nhật ký & giám sát", icon: "≋" }] },
+];
+const titles: Record<Section, { title: string; subtitle: string }> = {
+  overview: { title: "Tổng quan vận hành", subtitle: "Theo dõi tình trạng nền tảng và hoạt động máy chủ theo thời gian thực." },
+  servers: { title: "Máy chủ & cụm", subtitle: "Quản lý vòng đời máy chủ, trạng thái dịch vụ và cấu hình triển khai." },
+  config: { title: "Cấu hình hệ thống", subtitle: "Quản lý cấu hình tập trung, phiên bản và lịch sử phát hành." },
+  master: { title: "Dữ liệu nền", subtitle: "Danh mục dữ liệu chuẩn được quản trị tập trung cho toàn bộ máy chủ." },
+  economy: { title: "Kinh tế & thương mại", subtitle: "Quản trị tiền tệ, vật phẩm, cửa hàng và các quy tắc giao dịch." },
+  events: { title: "Sự kiện & lịch trình", subtitle: "Lập lịch, phát hành và theo dõi các sự kiện trong trò chơi." },
+  players: { title: "Tài khoản & người chơi", subtitle: "Tra cứu tài khoản, trạng thái nhân vật và hỗ trợ vận hành." },
+  assets: { title: "Tài nguyên & ngôn ngữ", subtitle: "Quản lý gói tài nguyên, phiên bản và nội dung đa ngôn ngữ." },
+  access: { title: "Phân quyền truy cập", subtitle: "Quản lý vai trò, quyền hạn và phạm vi thao tác quản trị." },
+  audit: { title: "Nhật ký & giám sát", subtitle: "Theo dõi lịch sử thao tác, tác vụ nền và tín hiệu hệ thống." },
 };
-
-async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(path, {
-    ...init,
-    credentials: "include",
-    headers: { "Content-Type": "application/json", ...(init.headers as Record<string, string> | undefined) },
-  });
-  const payload = await response.json().catch(() => ({})) as { message?: string };
-  if (!response.ok) throw new Error(payload.message || "Không thể kết nối máy chủ. Vui lòng thử lại.");
-  return payload as T;
+const servers = [
+  { name: "Hoa Linh · Khởi Nguyên", code: "hl-prod-01", region: "Asia · Vietnam", status: "ONLINE", players: "1,284", cpu: 38, memory: 62, latency: "24 ms" },
+  { name: "Hoa Linh · Thanh Long", code: "hl-prod-02", region: "Asia · Vietnam", status: "ONLINE", players: "986", cpu: 51, memory: 71, latency: "31 ms" },
+  { name: "Hoa Linh · Bạch Hổ", code: "hl-prod-03", region: "Asia · Singapore", status: "MAINTENANCE", players: "—", cpu: 12, memory: 28, latency: "—" },
+  { name: "Hoa Linh · Chu Tước", code: "hl-staging-01", region: "Staging · Internal", status: "ONLINE", players: "42", cpu: 17, memory: 34, latency: "8 ms" },
+];
+const activities = [
+  { icon: "⚙", title: "Cấu hình combat được cập nhật", detail: "config.combat · v1.8.2", time: "2 phút trước", tone: "violet" },
+  { icon: "♙", title: "Quản trị viên đăng nhập", detail: "ops.admin · 10.20.4.18", time: "18 phút trước", tone: "blue" },
+  { icon: "◷", title: "Lịch bảo trì đã được tạo", detail: "hl-prod-03 · 02:00 UTC+7", time: "41 phút trước", tone: "amber" },
+  { icon: "▤", title: "Sao lưu dữ liệu hoàn tất", detail: "backup · 4.2 GB", time: "1 giờ trước", tone: "green" },
+];
+function Status({ value }: { value: string }) {
+  const maintenance = value === "MAINTENANCE";
+  return <span className={`status-pill ${maintenance ? "maintenance" : "online"}`}><i />{maintenance ? "Bảo trì" : "Trực tuyến"}</span>;
 }
-
-const nations: Nation[] = [
-  { code: "WEI", name: "Ngụy", title: "Hùng cứ phương Bắc", motto: "Kỷ cương · Mưu lược · Thiết huyết", description: "Lấy phép tắc và tài trị quốc làm trọng. Quy tụ những mưu sĩ và danh tướng kiệt xuất.", emblem: "魏", tone: "wei" },
-  { code: "SHU", name: "Thục", title: "Chính thống Tây Xuyên", motto: "Nhân nghĩa · Trung dũng · Đồng tâm", description: "Trọng nghĩa khí và lòng trung thành. Xây dựng cơ nghiệp bằng niềm tin và tình huynh đệ.", emblem: "蜀", tone: "shu" },
-  { code: "WU", name: "Ngô", title: "Bá chủ vùng Giang Đông", motto: "Thủy chiến · Kiên định · Tự cường", description: "Dựa vào địa thế sông nước và ý chí tự cường để giữ vững giang sơn.", emblem: "吳", tone: "wu" },
-];
-
-const steps = [
-  { id: "account", label: "Tài khoản" },
-  { id: "server", label: "Máy chủ" },
-  { id: "nation", label: "Quốc gia" },
-  { id: "character", label: "Nhân vật" },
-];
-
+function Metric({ label, value, change, icon, tone }: { label: string; value: string; change: string; icon: string; tone: string }) {
+  return <article className="metric-card"><div className="metric-top"><span>{label}</span><span className={`metric-icon ${tone}`}>{icon}</span></div><div className="metric-value">{value}</div><div className="metric-foot"><span className="metric-change">↗ {change}</span><span>so với 24 giờ trước</span></div></article>;
+}
 export default function App() {
-  const [apiStatus, setApiStatus] = useState("Đang kiểm tra máy chủ...");
-  const [step, setStep] = useState<Step>("account");
-  const [accountMode, setAccountMode] = useState<"login" | "register">("register");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [server, setServer] = useState("hoa-linh-01");
-  const [servers, setServers] = useState<GameServer[]>([]);
-  const [serverName, setServerName] = useState("Hoa Linh · Khởi Nguyên");
-  const [characterName, setCharacterName] = useState("");
-  const [nation, setNation] = useState<NationCode | null>(null);
-  const [accountEmail, setAccountEmail] = useState("");
-  const [profile, setProfile] = useState<CharacterDetail | null>(null);
-  const [renameName, setRenameName] = useState("");
-  const [completeView, setCompleteView] = useState<"profile" | "heroes" | "battle" | "campaign" | "formation" | "equipment" | "quests" | "world">("profile");
-  const [heroCatalog, setHeroCatalog] = useState<HeroCatalogEntry[]>([]);
-  const [ownedHeroes, setOwnedHeroes] = useState<OwnedHero[]>([]);
-  const [heroNationFilter, setHeroNationFilter] = useState<"ALL" | NationCode>("ALL");
-  const [heroRarityFilter, setHeroRarityFilter] = useState("ALL");
-  const [heroSearch, setHeroSearch] = useState("");
-  const [selectedHeroId, setSelectedHeroId] = useState<string | null>(null);
-  const [heroesLoading, setHeroesLoading] = useState(false);
-  const [battle, setBattle] = useState<BattleState | null>(null);
-  const [campaignStages, setCampaignStages] = useState<CampaignStage[]>([]);
-  const [formationSlots, setFormationSlots] = useState<FormationSlot[]>([]);
-  const [formationRoster, setFormationRoster] = useState<FormationHero[]>([]);
-  const [equipmentEntries, setEquipmentEntries] = useState<EquipmentEntry[]>([]);
-  const [smithingStones, setSmithingStones] = useState(0);
-  const [questEntries, setQuestEntries] = useState<QuestEntry[]>([]);
-  const [worldTerritories, setWorldTerritories] = useState<WorldTerritory[]>([]);
-  const [worldControlCounts, setWorldControlCounts] = useState({WEI:0,SHU:0,WU:0,NEUTRAL:0});
-  const [selectedTerritoryCode, setSelectedTerritoryCode] = useState("");
-  const [nationRanking, setNationRanking] = useState<NationRankingData | null>(null);
-  const [nationEvents, setNationEvents] = useState<NationEventData | null>(null);
-  const [nationOffices, setNationOffices] = useState<NationOfficeData | null>(null);
-  const [selectedStageCode, setSelectedStageCode] = useState("CHAPTER_1_STAGE_1");
-  const [battleBusy, setBattleBusy] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    apiRequest<ApiHealth>("/api/health")
-      .then((data) => setApiStatus(data.status === "ok" ? "Hệ thống API trực tuyến · Database kết nối" : "API chưa sẵn sàng"))
-      .catch(() => setApiStatus("API chưa kết nối"));
-
-    apiRequest<{ account: { id: string; email: string } }>("/api/auth/me")
-      .then(async ({ account }) => {
-        setAccountEmail(account.email);
-        const data = await apiRequest<{ servers: GameServer[] }>("/api/servers");
-        setServers(data.servers);
-        if (data.servers[0]) {
-          setServer(data.servers[0].code);
-          setServerName(data.servers[0].name);
-        }
-        setStep("server");
-      })
-      .catch(() => undefined);
-  }, []);
-
-  const selectedNation = nations.find((item) => item.code === nation);
-  const stepIndex = steps.findIndex((item) => item.id === step);
-
-  async function continueAccount() {
-    setError("");
-    if (!email.trim() || !/^\S+@\S+\.\S+$/.test(email)) return setError("Vui lòng nhập địa chỉ email hợp lệ.");
-    if (password.length < 8) return setError("Mật khẩu phải có tối thiểu 8 ký tự.");
-    setBusy(true);
-    try {
-      const data = await apiRequest<{ account: { id: string; email: string } }>(`/api/auth/${accountMode}`, {
-        method: "POST",
-        body: JSON.stringify({ email, password }),
-      });
-      setAccountEmail(data.account.email);
-      const serverData = await apiRequest<{ servers: GameServer[] }>("/api/servers");
-      setServers(serverData.servers);
-      if (!serverData.servers.length) throw new Error("Hiện chưa có máy chủ khả dụng.");
-      setServer(serverData.servers[0].code);
-      setServerName(serverData.servers[0].name);
-      setStep("server");
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Không thể xác thực tài khoản.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function continueServer() {
-    setError("");
-    setBusy(true);
-    try {
-      const data = await apiRequest<{ character: CharacterProfile | null }>(`/api/characters?serverCode=${encodeURIComponent(server)}`);
-      if (data.character) {
-        const detail = await apiRequest<{ character: CharacterDetail }>(`/api/characters/profile?serverCode=${encodeURIComponent(server)}`);
-        setProfile(detail.character);
-        setCharacterName(detail.character.displayName);
-        setNation(detail.character.nation);
-        setServerName(detail.character.serverName);
-        setStep("complete");
-      } else {
-        setStep("nation");
-      }
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Không thể kiểm tra nhân vật.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function continueCharacter() {
-    setError("");
-    if (!/^[\p{L}\p{N}_ ]{3,16}$/u.test(characterName.trim())) return setError("Tên nhân vật dài 3–16 ký tự, chỉ gồm chữ, số, khoảng trắng hoặc dấu gạch dưới.");
-    if (!nation) return setError("Vui lòng chọn quốc gia.");
-    setBusy(true);
-    try {
-      await apiRequest("/api/characters", {
-        method: "POST",
-        body: JSON.stringify({ serverCode: server, nation, displayName: characterName.trim() }),
-      });
-      const detail = await apiRequest<{ character: CharacterDetail }>(`/api/characters/profile?serverCode=${encodeURIComponent(server)}`);
-      setProfile(detail.character);
-      setStep("complete");
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Không thể tạo nhân vật.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function renameCharacter() {
-    setError("");
-    if (!/^[\p{L}\p{N}_ ]{3,16}$/u.test(renameName.trim())) {
-      setError("Tên mới dài 3–16 ký tự, chỉ gồm chữ, số, khoảng trắng hoặc dấu gạch dưới.");
-      return;
-    }
-    setBusy(true);
-    try {
-      await apiRequest("/api/characters/rename", {
-        method: "POST",
-        body: JSON.stringify({ serverCode: server, displayName: renameName.trim() }),
-      });
-      const detail = await apiRequest<{ character: CharacterDetail }>(`/api/characters/profile?serverCode=${encodeURIComponent(server)}`);
-      setProfile(detail.character);
-      setCharacterName(detail.character.displayName);
-      setRenameName("");
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Không thể đổi tên nhân vật.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function confirmNation() {
-    if (!nation) return setError("Hãy chọn một quốc gia trước khi tiếp tục.");
-    setStep("character");
-    setError("");
-  }
-
-  async function openHeroGallery() {
-    setError("");
-    setHeroesLoading(true);
-    try {
-      const [catalog, roster] = await Promise.all([
-        apiRequest<{ heroes: HeroCatalogEntry[] }>("/api/heroes/catalog"),
-        apiRequest<{ heroes: OwnedHero[] }>(`/api/heroes/roster?serverCode=${encodeURIComponent(server)}`),
-      ]);
-      setHeroCatalog(catalog.heroes);
-      setOwnedHeroes(roster.heroes);
-      setSelectedHeroId(null);
-      setCompleteView("heroes");
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Không thể tải danh tướng.");
-    } finally {
-      setHeroesLoading(false);
-    }
-  }
-
-  async function startTerritoryBattle(territoryCode: string) {
-    setError("");
-    setBattleBusy(true);
-    try {
-      const data = await apiRequest<{ battle: BattleState }>(`/api/territories/${encodeURIComponent(territoryCode)}/start`, {
-        method: "POST",
-        body: JSON.stringify({ serverCode: server }),
-      });
-      setBattle(data.battle);
-      setCompleteView("battle");
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Không thể bắt đầu công thành.");
-      try {
-        const world = await apiRequest<{ territories: WorldTerritory[]; controlCounts: {WEI:number;SHU:number;WU:number;NEUTRAL:number} }>(`/api/world/territories?serverCode=${encodeURIComponent(server)}`);
-        setWorldTerritories(world.territories);
-        setWorldControlCounts(world.controlCounts);
-      } catch { /* retain the current map if refresh fails */ }
-    } finally {
-      setBattleBusy(false);
-    }
-  }
-
-  async function openWorldMap() {
-    setError("");
-    setBattleBusy(true);
-    try {
-      const [data,ranking,events,offices] = await Promise.all([
-        apiRequest<{ territories: WorldTerritory[]; controlCounts: {WEI:number;SHU:number;WU:number;NEUTRAL:number} }>(`/api/world/territories?serverCode=${encodeURIComponent(server)}`),
-        apiRequest<NationRankingData>(`/api/world/nation-ranking?serverCode=${encodeURIComponent(server)}`),
-        apiRequest<NationEventData>(`/api/world/nation-events?serverCode=${encodeURIComponent(server)}`),
-        apiRequest<NationOfficeData>(`/api/world/nation-offices?serverCode=${encodeURIComponent(server)}`),
-      ]);
-      setWorldTerritories(data.territories);
-      setWorldControlCounts(data.controlCounts);
-      setNationRanking(ranking);
-      setNationEvents(events);
-      setNationOffices(offices);
-      setSelectedTerritoryCode(data.territories[0]?.code ?? "");
-      setCompleteView("world");
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Không thể tải bản đồ thiên hạ.");
-    } finally {
-      setBattleBusy(false);
-    }
-  }
-
-  async function refreshQuests() {
-    const data = await apiRequest<{ quests: QuestEntry[] }>(`/api/quests?serverCode=${encodeURIComponent(server)}`);
-    setQuestEntries(data.quests);
-  }
-
-  async function openQuests() {
-    setError("");
-    setBattleBusy(true);
-    try {
-      await refreshQuests();
-      setCompleteView("quests");
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Không thể tải nhiệm vụ.");
-    } finally {
-      setBattleBusy(false);
-    }
-  }
-
-  async function claimQuest(questCode: string) {
-    setError("");
-    setBattleBusy(true);
-    try {
-      await apiRequest(`/api/quests/${encodeURIComponent(questCode)}/claim`, {
-        method: "POST",
-        body: JSON.stringify({ serverCode: server }),
-      });
-      await refreshQuests();
-      const detail = await apiRequest<{ character: CharacterDetail }>(`/api/characters/profile?serverCode=${encodeURIComponent(server)}`);
-      setProfile(detail.character);
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Không thể nhận thưởng nhiệm vụ.");
-    } finally {
-      setBattleBusy(false);
-    }
-  }
-
-  async function refreshEquipment() {
-    const data = await apiRequest<{ equipment: EquipmentEntry[]; smithingStones: number }>(`/api/equipment?serverCode=${encodeURIComponent(server)}`);
-    setEquipmentEntries(data.equipment);
-    setSmithingStones(data.smithingStones);
-  }
-
-  async function openEquipment() {
-    setError("");
-    setBattleBusy(true);
-    try {
-      await refreshEquipment();
-      setCompleteView("equipment");
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Không thể tải trang bị.");
-    } finally {
-      setBattleBusy(false);
-    }
-  }
-
-  async function changeEquipment(equipmentId: string, equipped: boolean) {
-    setError("");
-    setBattleBusy(true);
-    try {
-      await apiRequest("/api/equipment/equip", {
-        method: "POST",
-        body: JSON.stringify({ serverCode: server, equipmentId, equipped }),
-      });
-      await refreshEquipment();
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Không thể thay đổi trang bị.");
-    } finally {
-      setBattleBusy(false);
-    }
-  }
-
-  async function enhanceEquipment(equipmentId: string) {
-    setError("");
-    setBattleBusy(true);
-    try {
-      await apiRequest("/api/equipment/enhance", {
-        method: "POST",
-        body: JSON.stringify({ serverCode: server, equipmentId }),
-      });
-      await refreshEquipment();
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Không thể cường hóa trang bị.");
-    } finally {
-      setBattleBusy(false);
-    }
-  }
-
-  async function openFormation() {
-    setError("");
-    setBattleBusy(true);
-    try {
-      const data = await apiRequest<{ slots: FormationSlot[]; roster: FormationHero[] }>(`/api/formation?serverCode=${encodeURIComponent(server)}`);
-      setFormationSlots(data.slots);
-      setFormationRoster(data.roster);
-      setCompleteView("formation");
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Không thể tải đội hình.");
-    } finally {
-      setBattleBusy(false);
-    }
-  }
-
-  async function assignFormation(slot: number, heroInstanceId: string) {
-    setError("");
-    setBattleBusy(true);
-    try {
-      await apiRequest("/api/formation/assign", {
-        method: "POST",
-        body: JSON.stringify({ serverCode: server, slot, heroInstanceId: heroInstanceId || null }),
-      });
-      const data = await apiRequest<{ slots: FormationSlot[]; roster: FormationHero[] }>(`/api/formation?serverCode=${encodeURIComponent(server)}`);
-      setFormationSlots(data.slots);
-      setFormationRoster(data.roster);
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Không thể cập nhật đội hình.");
-    } finally {
-      setBattleBusy(false);
-    }
-  }
-
-  async function openCampaign() {
-    setError("");
-    setBattleBusy(true);
-    try {
-      const data = await apiRequest<{ stages: CampaignStage[] }>(`/api/campaign/stages?serverCode=${encodeURIComponent(server)}`);
-      setCampaignStages(data.stages);
-      const firstAvailable = data.stages.find((stage) => stage.unlocked && !stage.cleared) ?? data.stages.find((stage) => stage.unlocked);
-      if (firstAvailable) setSelectedStageCode(firstAvailable.code);
-      setCompleteView("campaign");
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Không thể tải chiến dịch.");
-    } finally {
-      setBattleBusy(false);
-    }
-  }
-
-  async function startBattle() {
-    setError("");
-    setBattleBusy(true);
-    try {
-      const data = await apiRequest<{ battle: BattleState }>("/api/battles/start", {
-        method: "POST",
-        body: JSON.stringify({ serverCode: server, stageCode: selectedStageCode }),
-      });
-      setBattle(data.battle);
-      setCompleteView("battle");
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Không thể bắt đầu trận chiến.");
-    } finally {
-      setBattleBusy(false);
-    }
-  }
-
-  async function attackBattle(actionType: "NORMAL" | "SKILL" = "NORMAL") {
-    if (!battle || battle.status !== "ACTIVE") return;
-    if (actionType === "SKILL" && (!battle.skill || battle.mana.current < battle.skill.cost)) return;
-    setError("");
-    setBattleBusy(true);
-    try {
-      const data = await apiRequest<{ battle: BattleState }>(`/api/battles/${battle.battleId}/attack`, { method: "POST", body: JSON.stringify({ actionType }) });
-      setBattle(data.battle);
-      if (data.battle.status !== "ACTIVE") {
-        const detail = await apiRequest<{ character: CharacterDetail }>(`/api/characters/profile?serverCode=${encodeURIComponent(server)}`);
-        setProfile(detail.character);
-      }
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Không thể thực hiện lượt đánh.");
-    } finally {
-      setBattleBusy(false);
-    }
-  }
-
-  async function resetDemo() {
-    try { await apiRequest("/api/auth/logout", { method: "POST" }); } catch { /* local sign-out still proceeds */ }
-    setStep("account"); setNation(null); setCharacterName(""); setEmail(""); setPassword(""); setAccountEmail(""); setProfile(null); setRenameName(""); setCompleteView("profile"); setHeroCatalog([]); setOwnedHeroes([]); setHeroNationFilter("ALL"); setHeroRarityFilter("ALL"); setHeroSearch(""); setSelectedHeroId(null); setError("");
-  }
-
-  return (
-    <main className="game-shell">
-      <div className="ambient ambient-one" /><div className="ambient ambient-two" />
-      <header className="site-header">
-        <a className="wordmark" href="#" onClick={(event) => { event.preventDefault(); resetDemo(); }}>
-          <span className="wordmark-seal">華</span><span><strong>HOA LINH</strong><small>TAM QUỐC TRUYỀN KỲ</small></span>
-        </a>
-        <div className="header-right"><span className="realm-label">THIÊN HẠ · VẠN THẾ</span><span className="api-indicator"><i />{apiStatus}</span></div>
-      </header>
-
-      <section className="intro">
-        <p className="kicker">THIÊN HẠ PHÂN TRANH · ANH HÙNG XUẤT THẾ</p>
-        <h1>Viết nên <em>đại nghiệp</em><br />giữa thời loạn thế</h1>
-        <p className="intro-copy">Một lựa chọn hôm nay, một cơ nghiệp lưu danh hậu thế.</p>
-      </section>
-
-      <section className="onboarding-panel">
-        <div className="panel-heading">
-          <div><span className="section-kicker">KHỞI TẠO HÀNH TRÌNH</span><h2>{step === "complete" ? "Mệnh danh đã định" : "Bước vào thiên hạ"}</h2></div>
-          <span className="step-count">{step === "complete" ? "HOÀN TẤT" : `0${stepIndex + 1} / 04`}</span>
-        </div>
-
-        {step !== "complete" && <div className="stepper">
-          {steps.map((item, index) => <div className={`step-node ${index <= stepIndex ? "active" : ""} ${index === stepIndex ? "current" : ""}`} key={item.id}>
-            <span>{index < stepIndex ? "✓" : `0${index + 1}`}</span><small>{item.label}</small>
-          </div>)}
-        </div>}
-
-        {step === "account" && <div className="step-content account-layout">
-          <div className="step-aside"><span className="aside-mark">卷一</span><h3>Danh tính<br />của một<br /><em>minh chủ</em></h3><p>Khởi đầu bằng một tài khoản. Hành trình và thành tựu của bạn sẽ được lưu giữ tại từng máy chủ.</p></div>
-          <div className="form-area">
-            <div className="tab-switch"><button className={accountMode === "register" ? "selected" : ""} onClick={() => setAccountMode("register")}>Tạo tài khoản</button><button className={accountMode === "login" ? "selected" : ""} onClick={() => setAccountMode("login")}>Đăng nhập</button></div>
-            <label>Email tài khoản<input value={email} onChange={(event) => setEmail(event.target.value)} placeholder="minhchu@example.com" type="email" autoComplete="email" /></label>
-            <label>Mật khẩu<input value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Tối thiểu 8 ký tự" type="password" autoComplete={accountMode === "register" ? "new-password" : "current-password"} /></label>
-            <p className="field-hint">Tài khoản được xác thực và lưu trên máy chủ. Mật khẩu được băm trước khi lưu trữ.</p>
-            {error && <p className="inline-error">{error}</p>}
-            <button className="primary-button" disabled={busy} onClick={continueAccount}>{busy ? "ĐANG XỬ LÝ..." : accountMode === "register" ? "TẠO TÀI KHOẢN & TIẾP TỤC" : "ĐĂNG NHẬP & TIẾP TỤC"} <span>↗</span></button>
-          </div>
-        </div>}
-
-        {step === "server" && <div className="step-content">
-          <p className="content-lead">Mỗi máy chủ là một thế giới riêng. Mỗi tài khoản chỉ có một nhân vật trên một server, nhưng có thể tạo nhân vật độc lập ở các server khác.</p>
-          {accountEmail && <p className="field-hint">Đang đăng nhập: {accountEmail}</p>}
-          {servers.map((item, index) => <div className={`server-card ${server === item.code ? "selected-server" : ""}`} role="button" tabIndex={item.status === "OPEN" ? 0 : -1} key={item.id} onClick={() => { if (item.status === "OPEN") { setServer(item.code); setServerName(item.name); } }} onKeyDown={(event) => { if (event.key === "Enter" && item.status === "OPEN") { setServer(item.code); setServerName(item.name); } }}>
-            <div className="server-icon">{String(index + 1).padStart(2, "0")}</div><div className="server-info"><span className="server-tag">{item.status === "OPEN" ? "MÁY CHỦ KHAI MỞ" : "MÁY CHỦ BẢO TRÌ"}</span><h3>{item.name}</h3><p>Thế giới độc lập · Nhân vật riêng theo máy chủ</p></div><div className="server-state"><i />{item.status === "OPEN" ? "Đang mở" : "Bảo trì"}</div><span className="radio-mark">{server === item.code ? "✓" : ""}</span>
-          </div>)}
-          {error && <p className="inline-error">{error}</p>}
-          <div className="server-note"><span>ⓘ</span><p>Danh sách máy chủ được tải trực tiếp từ hệ thống. Mỗi tài khoản chỉ có một nhân vật trên mỗi máy chủ.</p></div>
-          <div className="action-row"><button className="text-button" onClick={resetDemo}>Đăng xuất</button><button className="primary-button compact" disabled={busy || !servers.some((item) => item.code === server && item.status === "OPEN")} onClick={continueServer}>{busy ? "ĐANG KIỂM TRA..." : "CHỌN MÁY CHỦ"} <span>↗</span></button></div>
-        </div>}
-
-        {step === "nation" && <div className="step-content">
-          <div className="nation-intro"><span className="section-kicker">THẾ CHÂN VẠC · BA CÕI TRANH HÙNG</span><h3>Chọn một quốc gia để phụng sự</h3><p>Quốc gia quyết định phe phái của nhân vật trong cuộc chiến thiên hạ.</p></div>
-          <div className="nation-grid">
-            {nations.map((item) => <button key={item.code} className={`nation-card ${item.tone} ${nation === item.code ? "chosen" : ""}`} onClick={() => { setNation(item.code); setError(""); }}>
-              <span className="nation-emblem">{item.emblem}</span><span className="nation-subtitle">{item.title}</span><strong>{item.name}</strong><span className="nation-motto">{item.motto}</span><span className="nation-description">{item.description}</span><span className="nation-select">{nation === item.code ? "ĐÃ CHỌN ✓" : "CHỌN QUỐC GIA"}</span>
-            </button>)}
-          </div>
-          <div className="nation-warning"><span>⚑</span><p><strong>Quốc gia được khóa sau khi tạo nhân vật.</strong> Không thể đổi quốc gia về sau. Hệ thống sẽ theo dõi dân số từng phe và có thể áp dụng cơ chế hỗ trợ phe yếu, nhưng không đặt quota cứng ở giai đoạn đầu.</p></div>
-          {error && <p className="inline-error">{error}</p>}
-          <div className="action-row"><button className="text-button" onClick={() => setStep("server")}>← Quay lại</button><button className="primary-button compact" disabled={!nation} onClick={confirmNation}>XÁC NHẬN QUỐC GIA <span>↗</span></button></div>
-        </div>}
-
-        
-
-        
-
-        {step === "character" && <div className="step-content character-layout">
-          <div className="portrait-preview"><div className="portrait-ring"><span>將</span></div><small>CHÂN DUNG MINH CHỦ</small><p>Hình đại diện có thể thay đổi trong trò chơi.</p></div>
-          <div className="form-area character-form">
-            <span className="section-kicker">MÁY CHỦ · {serverName} · QUỐC GIA ĐÃ CHỌN: {selectedNation?.name ?? "—"}</span><h3>Đặt danh xưng</h3><p className="content-lead">Tên này sẽ xuất hiện trong bảng xếp hạng, chiến trường và các hoạt động quốc gia. Mỗi tài khoản chỉ có một nhân vật trên server này.</p>
-            <label>Tên nhân vật<input value={characterName} onChange={(event) => setCharacterName(event.target.value)} maxLength={16} placeholder="Nhập danh xưng của bạn" /></label>
-            <div className="name-counter">{characterName.length}/16 ký tự · Tối thiểu 3 ký tự</div>
-            {error && <p className="inline-error">{error}</p>}
-            <div className="action-row"><button className="text-button" onClick={() => setStep("nation")}>← Quay lại</button><button className="primary-button compact" disabled={busy} onClick={continueCharacter}>{busy ? "ĐANG TẠO..." : "TẠO NHÂN VẬT"} <span>↗</span></button></div>
-          </div>
-        </div>}
-
-
-
-        {step === "complete" && completeView === "profile" && <div className="step-content complete-state">
-          <div className={`complete-seal ${selectedNation?.tone ?? ""}`}>{selectedNation?.emblem}</div>
-          <span className="section-kicker">HỒ SƠ MINH CHỦ</span><h3>{profile?.displayName ?? characterName ?? "Minh Chủ"}</h3><p className="complete-subtitle">Đã gia nhập <strong>{selectedNation?.name ?? "—"}</strong> · {selectedNation?.title ?? "Quốc gia đã chọn"}</p>
-          <div className="summary-list">
-            <div><span>Máy chủ</span><strong>{profile?.serverName ?? serverName}</strong></div>
-            <div><span>Cấp độ</span><strong>{profile?.level ?? 1}</strong></div>
-            <div><span>Kinh nghiệm</span><strong>{profile?.experience ?? 0} EXP</strong></div>
-            <div><span>Quốc gia</span><strong>{selectedNation?.name ?? "—"}</strong></div>
-            <div><span>Ngày tạo</span><strong>{profile?.createdAt ? new Date(profile.createdAt).toLocaleDateString("vi-VN") : "Vừa khởi tạo"}</strong></div>
-            <div><span>Lệnh Đổi Tên</span><strong>{profile?.inventory.find((item) => item.code === "RENAME_SCROLL")?.quantity ?? 0}</strong></div>
-          </div>
-          <div className="rename-panel">
-            <span className="section-kicker">ĐỔI DANH XƯNG</span>
-            <p className="complete-note">Đổi tên tiêu hao 1 Lệnh Đổi Tên. Vật phẩm sẽ được cấp qua các hoạt động trong game ở những giai đoạn sau.</p>
-            <input value={renameName} onChange={(event) => setRenameName(event.target.value)} maxLength={16} placeholder="Nhập tên nhân vật mới" />
-            <button className="primary-button" disabled={busy || (profile?.inventory.find((item) => item.code === "RENAME_SCROLL")?.quantity ?? 0) < 1} onClick={renameCharacter}>{busy ? "ĐANG XỬ LÝ..." : "ĐỔI TÊN · 1 LỆNH ĐỔI TÊN"} <span>↗</span></button>
-            {error && <p className="inline-error">{error}</p>}
-          </div>
-          <p className="complete-note">Quốc gia đã được khóa và không thể thay đổi. Mỗi tài khoản chỉ có một nhân vật trên mỗi server; người chơi vẫn có thể tạo nhân vật độc lập ở server khác.</p>
-          <button className="primary-button battle-entry-button" onClick={openCampaign} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "CHIẾN DỊCH · PvE"} <span>⚔</span></button>
-          <button className="primary-button" onClick={openFormation} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "THIẾT LẬP ĐỘI HÌNH"} <span>⚑</span></button>
-          <button className="primary-button" onClick={openEquipment} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "TRANG BỊ & CƯỜNG HÓA"} <span>✦</span></button>
-          <button className="primary-button" onClick={openQuests} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "NHIỆM VỤ & THƯỞNG"} <span>📜</span></button>
-          <button className="primary-button" onClick={openWorldMap} disabled={battleBusy}>{battleBusy ? "ĐANG TẢI..." : "BẢN ĐỒ THIÊN HẠ"} <span>🗺</span></button>
-          <button className="primary-button" onClick={openHeroGallery} disabled={heroesLoading}>{heroesLoading ? "ĐANG TẢI DANH TƯỚNG..." : "KHÁM PHÁ DANH TƯỚNG"} <span>↗</span></button>
-          <button className="text-button" onClick={resetDemo}>ĐĂNG XUẤT <span>↻</span></button>
-        </div>}
-
-        {step === "complete" && completeView === "heroes" && <div className="step-content hero-gallery">
-          <div className="hero-gallery-heading">
-            <div><span className="section-kicker">TÀNG KINH CÁC · ANH HÙNG HỘI TỤ</span><h3>Danh Tướng</h3><p>Tra cứu danh mục tướng và bộ sưu tập của nhân vật tại {profile?.serverName ?? serverName}.</p></div>
-            <button className="text-button" onClick={() => setCompleteView("profile")}>← Hồ sơ nhân vật</button>
-          </div>
-          <div className="hero-filter-bar">
-            <input value={heroSearch} onChange={(event) => setHeroSearch(event.target.value)} placeholder="Tìm tên hoặc danh hiệu tướng..." aria-label="Tìm tướng" />
-            <select value={heroNationFilter} onChange={(event) => setHeroNationFilter(event.target.value as "ALL" | NationCode)} aria-label="Lọc quốc gia">
-              <option value="ALL">Tất cả quốc gia</option><option value="WEI">Ngụy</option><option value="SHU">Thục</option><option value="WU">Ngô</option>
-            </select>
-            <select value={heroRarityFilter} onChange={(event) => setHeroRarityFilter(event.target.value)} aria-label="Lọc phẩm chất">
-              <option value="ALL">Tất cả phẩm chất</option>
-              {[...new Set(heroCatalog.map((hero) => hero.rarity))].sort().map((rarity) => <option key={rarity} value={rarity}>{rarity}</option>)}
-            </select>
-          </div>
-          <div className="hero-gallery-meta"><span>{heroCatalog.length} danh tướng trong danh mục</span><span>{ownedHeroes.length} tướng đang sở hữu</span></div>
-          {heroCatalog.length === 0 ? <div className="hero-empty-state"><span className="hero-empty-seal">將</span><h4>Danh sách tướng đang được chuẩn bị</h4><p>Khung Danh Tướng đã kết nối với máy chủ. Nội dung tướng sẽ xuất hiện sau khi danh mục nhân vật, phẩm chất, chỉ số và kỹ năng được duyệt và đưa vào dữ liệu game.</p><small>BỘ SƯU TẬP HIỆN TẠI · {ownedHeroes.length} TƯỚNG</small></div> : <div className="hero-gallery-layout">
-            <div className="hero-card-grid">
-              {heroCatalog.filter((hero) => (heroNationFilter === "ALL" || hero.nation === heroNationFilter) && (heroRarityFilter === "ALL" || hero.rarity === heroRarityFilter) && `${hero.name} ${hero.title}`.toLocaleLowerCase().includes(heroSearch.trim().toLocaleLowerCase())).map((hero) => <button key={hero.id} className={`hero-card ${selectedHeroId === hero.id ? "selected" : ""}`} onClick={() => setSelectedHeroId(hero.id)}>
-                <span className={`hero-card-seal ${hero.nation.toLowerCase()}`}>{hero.name.slice(0, 1)}</span><span className="hero-card-rarity">{hero.rarity}</span><strong>{hero.name}</strong><small>{hero.title || "Danh tướng"}</small><span className="hero-card-tags">{nations.find((item) => item.code === hero.nation)?.name ?? hero.nation} · {hero.role}</span><span className="hero-card-owned">{ownedHeroes.some((owned) => owned.heroId === hero.id) ? "ĐÃ SỞ HỮU" : "DANH MỤC"}</span>
-              </button>)}
-            </div>
-            {selectedHeroId && (() => { const hero = heroCatalog.find((item) => item.id === selectedHeroId); if (!hero) return null; const owned = ownedHeroes.find((item) => item.heroId === hero.id); return <aside className="hero-detail-panel">
-              <div className={`hero-detail-seal ${hero.nation.toLowerCase()}`}>{hero.name.slice(0, 1)}</div><span className="section-kicker">HỒ SƠ DANH TƯỚNG</span><h4>{hero.name}</h4><p className="hero-detail-title">{hero.title}</p><div className="hero-detail-tags">{nations.find((item) => item.code === hero.nation)?.name ?? hero.nation} · {hero.rarity} · {hero.role}</div>
-              <div className="hero-stat-grid"><div><span>Sinh lực</span><strong>{hero.baseStats.hp.toLocaleString("vi-VN")}</strong></div><div><span>Công kích</span><strong>{hero.baseStats.attack.toLocaleString("vi-VN")}</strong></div><div><span>Phòng ngự</span><strong>{hero.baseStats.defense.toLocaleString("vi-VN")}</strong></div><div><span>Tốc độ</span><strong>{hero.baseStats.speed.toLocaleString("vi-VN")}</strong></div></div>
-              <h5>Kỹ năng</h5>{hero.skills.length ? <div className="hero-skill-list">{hero.skills.map((skill) => <div key={skill.code}><strong>{skill.name}</strong><small>{skill.type} · Mở khóa cấp {skill.unlockLevel}</small><p>{skill.description}</p></div>)}</div> : <p className="hero-no-skills">Chưa có dữ liệu kỹ năng.</p>}
-              <div className="hero-ownership">{owned ? `ĐANG SỞ HỮU · CẤP ${owned.level} · ${owned.stars} SAO` : "CHƯA SỞ HỮU"}</div>
-            </aside>; })()}
-          </div>}
-          {heroCatalog.length > 0 && heroCatalog.filter((hero) => (heroNationFilter === "ALL" || hero.nation === heroNationFilter) && (heroRarityFilter === "ALL" || hero.rarity === heroRarityFilter) && `${hero.name} ${hero.title}`.toLocaleLowerCase().includes(heroSearch.trim().toLocaleLowerCase())).length === 0 && <p className="hero-no-results">Không tìm thấy danh tướng phù hợp với bộ lọc.</p>}
-          {error && <p className="inline-error">{error}</p>}
-        </div>}
-
-
-
-        {step === "complete" && completeView === "world" && <div className="step-content world-screen">
-          <div className="hero-gallery-heading">
-            <div><span className="section-kicker">THIÊN HẠ · CƯƠNG VỰC</span><h3>Bản Đồ Tam Quốc</h3><p>Lãnh thổ được lưu độc lập trên từng máy chủ. Chủ thành duy trì liên tục, không tự đặt lại theo ngày; trận công thành bỏ dở tự kết thúc sau 30 phút không thao tác.</p></div>
-            <button className="text-button" onClick={() => setCompleteView("profile")}>← Hồ sơ nhân vật</button>
-          </div>
-          <div className="world-control-summary">
-            <div className="wei"><span>NGỤY</span><strong>{worldControlCounts.WEI}</strong><small>THÀNH TRÌ</small></div>
-            <div className="shu"><span>THỤC</span><strong>{worldControlCounts.SHU}</strong><small>THÀNH TRÌ</small></div>
-            <div className="wu"><span>NGÔ</span><strong>{worldControlCounts.WU}</strong><small>THÀNH TRÌ</small></div>
-            <div className="neutral"><span>TRUNG LẬP</span><strong>{worldControlCounts.NEUTRAL}</strong><small>THÀNH TRÌ</small></div>
-          </div>
-          <div className="world-map-board">
-            <div className="world-map-river river-one" /><div className="world-map-river river-two" />
-            <span className="world-map-label north">BẮC CẢNH</span><span className="world-map-label center">TRUNG NGUYÊN</span><span className="world-map-label south">GIANG NAM</span>
-            {worldTerritories.map((territory) => <button key={territory.code} className={`territory-node ${territory.ownerNation?.toLowerCase() ?? "neutral"} ${selectedTerritoryCode===territory.code?"selected":""}`} style={{left:`${territory.mapX}%`,top:`${territory.mapY}%`}} onClick={()=>setSelectedTerritoryCode(territory.code)}>
-              <span>{territory.ownerNation==="WEI"?"魏":territory.ownerNation==="SHU"?"蜀":territory.ownerNation==="WU"?"吳":"城"}</span><strong>{territory.name}</strong>
-            </button>)}
-          </div>
-          {(() => { const selected=worldTerritories.find((item)=>item.code===selectedTerritoryCode); if(!selected)return null; const owner=nations.find((item)=>item.code===selected.ownerNation); return <div className="territory-detail">
-            <div><span className="section-kicker">{selected.regionName}</span><h4>{selected.name}</h4><p>{selected.description}</p>
-              <div className="territory-influence-list">
-                {(["WEI","SHU","WU"] as const).map((nationCode)=> <div key={nationCode}><span>{nations.find((item)=>item.code===nationCode)?.name??nationCode}</span><div><i style={{width:`${Math.min(100,selected.influenceByNation[nationCode]/selected.captureThreshold*100)}%`}} /></div><strong>{selected.influenceByNation[nationCode]} / {selected.captureThreshold}</strong></div>)}
-              </div>
-            </div>
-            <div className="territory-detail-owner"><span>CHỦ THÀNH</span><strong className={selected.ownerNation?.toLowerCase()??"neutral"}>{owner?.name??"Trung lập"}</strong><small>{selected.ownerNation===profile?.nation?"Lãnh thổ thuộc quốc gia của bạn":selected.ownerNation?"Lãnh thổ do quốc gia khác kiểm soát":"Chưa thuộc quyền kiểm soát của quốc gia nào"}</small>
-              <small>Chiến thắng công thành: +{selected.influenceReward} ảnh hưởng · Hồi lượt: {selected.attackCooldownSeconds} giây</small>
-              <button className="primary-button territory-attack-button" disabled={battleBusy || selected.ownerNation===profile?.nation || selected.playerCooldownSeconds>0} onClick={()=>startTerritoryBattle(selected.code)}>{selected.ownerNation===profile?.nation?"THÀNH TRÌ QUỐC GIA":selected.playerCooldownSeconds>0?`CHỜ ${selected.playerCooldownSeconds} GIÂY`:"CÔNG THÀNH · ⚔"}</button>
-            </div>
-          </div>; })()}
-          {nationEvents && <section className="nation-events-panel">
-            <div className="nation-ranking-heading"><div><span className="section-kicker">THỜI KHẮC XUẤT QUÂN</span><h4>Lịch Quốc Chiến</h4></div><span className="nation-event-nation">{nations.find((item)=>item.code===nationEvents.nation)?.name??nationEvents.nation}</span></div>
-            <p className="nation-event-intro">Khung giờ được cấu hình riêng theo máy chủ và quốc gia. Thời gian hiển thị theo múi giờ của từng lịch.</p>
-            {nationEvents.events.map((event)=><article className="nation-event-card" key={event.code}>
-              <div className="nation-event-card-heading"><strong>{event.name}</strong><span className={event.activeNow?"is-open":"is-closed"}>{event.activeNow?"ĐANG MỞ":"CHƯA MỞ"}</span></div>
-              <p>{event.description}</p>
-              {event.configuredWindows.length ? event.configuredWindows.map((window,index)=><div className="nation-event-window" key={`${window.eventCode}-${window.startTime}-${index}`}>
-                <strong>{window.startTime} – {window.endTime}</strong><span>{window.weekdays.length===7?"Hằng ngày":window.weekdays.join(" · ")}</span><small>{window.timezone} · Giờ hiện tại: {window.localTime}</small>
-              </div>) : <div className="nation-event-unconfigured">Chưa thiết lập khung giờ cho quốc gia này trên máy chủ.</div>}
-            </article>)}
-            {!nationEvents.events.length && <p className="hero-no-results">Hiện chưa có hoạt động quốc gia được kích hoạt.</p>}
-          </section>}
-          {nationOffices && <section className="nation-offices-panel">
-            <div className="nation-ranking-heading"><div><span className="section-kicker">TRIỀU ĐÌNH · QUỐC CHÍNH</span><h4>Chức Quan Quốc Gia</h4></div><span className="nation-event-nation">{nations.find((item)=>item.code===nationOffices.nation)?.name??nationOffices.nation}</span></div>
-            <p className="nation-event-intro">Chức vị được quản lý riêng theo máy chủ và quốc gia. Người giữ chức, số ghế và nhiệm kỳ sẽ hiển thị theo dữ liệu bổ nhiệm chính thức.</p>
-            {nationOffices.offices.length ? <div className="nation-office-list">{nationOffices.offices.map((office)=><article className="nation-office-card" key={office.code}>
-              <div className="nation-office-heading"><strong>{office.name}</strong><span>{office.holders.length}/{office.maxSeats} ghế</span></div>
-              {office.description && <p>{office.description}</p>}
-              {office.holders.length ? office.holders.map((holder)=><div className="nation-office-holder" key={holder.characterId}><strong>#{holder.seatNo} · {holder.displayName}</strong><small>{holder.termEndsAt ? `Nhiệm kỳ đến ${new Date(holder.termEndsAt).toLocaleString("vi-VN")}` : "Chưa thiết lập ngày kết thúc nhiệm kỳ"}</small></div>) : <div className="nation-event-unconfigured">Chức vị hiện chưa có người đảm nhiệm.</div>}
-            </article>)}</div> : <div className="nation-event-unconfigured">Danh mục chức quan chưa được thiết lập. Chưa có chức danh hoặc nhiệm kỳ nào được áp đặt mặc định.</div>}
-          </section>}
-          {nationRanking && <section className="nation-ranking-panel">
-            <div className="nation-ranking-heading"><div><span className="section-kicker">BẢNG CÔNG TRẠNG</span><h4>Hào Kiệt Quốc Gia</h4></div><div className="nation-my-rank"><small>THỨ HẠNG CỦA BẠN</small><strong>{nationRanking.myRank ? `#${nationRanking.myRank}` : "—"}</strong></div></div>
-            <div className="nation-ranking-summary"><span>{nations.find((item)=>item.code===nationRanking.nation)?.name??nationRanking.nation}</span><strong>{nationRanking.myContribution.contribution_points} điểm công trạng</strong><small>{nationRanking.myContribution.territory_victories} chiến thắng công thành</small></div>
-            {nationRanking.ranking.length ? <div className="nation-ranking-list">{nationRanking.ranking.map((item)=><div key={item.characterId} className={item.characterId===profile?.id?"self":""}><strong>#{item.rank}</strong><span>{item.displayName}</span><small>{item.territoryVictories} thắng</small><b>{item.contributionPoints.toLocaleString("vi-VN")} điểm</b></div>)}</div> : <p className="hero-no-results">Chưa có chiến công công thành trong quốc gia.</p>}
-          </section>}
-          {error && <p className="inline-error">{error}</p>}
-        </div>}
-
-        {step === "complete" && completeView === "quests" && <div className="step-content quest-screen">
-          <div className="hero-gallery-heading">
-            <div><span className="section-kicker">CÔNG HUÂN · HÀNH TRÌNH</span><h3>Nhiệm Vụ Cá Nhân</h3><p>Hoàn thành các cột mốc chiến đấu và phát triển để nhận EXP cùng nguyên liệu rèn.</p></div>
-            <button className="text-button" onClick={() => setCompleteView("profile")}>← Hồ sơ nhân vật</button>
-          </div>
-          <div className="quest-list">
-            {questEntries.map((quest) => <article className={`quest-card ${quest.claimed ? "claimed" : quest.completed ? "completed" : ""}`} key={quest.code}>
-              <div className="quest-card-copy"><span>{quest.claimed ? "ĐÃ NHẬN THƯỞNG" : quest.completed ? "HOÀN THÀNH" : "ĐANG TIẾN HÀNH"}</span><strong>{quest.title}</strong><p>{quest.description}</p></div>
-              <div className="quest-progress"><div><span>TIẾN ĐỘ</span><strong>{Math.min(quest.progress, quest.target)} / {quest.target}</strong></div><div className="quest-progress-track"><i style={{width:`${Math.min(100,quest.progress/quest.target*100)}%`}} /></div></div>
-              <div className="quest-reward"><span>PHẦN THƯỞNG</span><strong>{quest.rewardExp} EXP · {quest.rewardStones} Đá Rèn</strong></div>
-              <button className="primary-button quest-claim" disabled={battleBusy || !quest.completed || quest.claimed} onClick={() => claimQuest(quest.code)}>{quest.claimed ? "ĐÃ NHẬN" : quest.completed ? "NHẬN THƯỞNG" : "CHƯA HOÀN THÀNH"} <span>↗</span></button>
-            </article>)}
-          </div>
-          {error && <p className="inline-error">{error}</p>}
-        </div>}
-
-        {step === "complete" && completeView === "equipment" && <div className="step-content equipment-screen">
-          <div className="hero-gallery-heading">
-            <div><span className="section-kicker">BẢO KHÍ · RÈN LUYỆN</span><h3>Trang Bị Danh Tướng</h3><p>Trang bị nhận từ lần đầu vượt các ải chiến dịch. Cường hóa tăng thêm chỉ số cơ bản của món đồ.</p></div>
-            <button className="text-button" onClick={() => setCompleteView("profile")}>← Hồ sơ nhân vật</button>
-          </div>
-          <div className="equipment-materials"><span>ĐÁ RÈN</span><strong>{smithingStones}</strong><small>Mỗi lần cường hóa tiêu hao 1 viên · Tối đa +10</small></div>
-          <div className="equipment-list">
-            {equipmentEntries.map((item) => <article className={`equipment-card ${item.instance_id ? "owned" : "unowned"}`} key={item.code}>
-              <div className="equipment-card-heading"><span>{item.slot_code === "WEAPON" ? "VŨ KHÍ" : item.slot_code === "ARMOR" ? "GIÁP TRỤ" : "PHỤ KIỆN"}</span><strong>{item.name}</strong><small>{item.description}</small></div>
-              <div className="equipment-stats"><span>HP +{item.hp_bonus}</span><span>Công +{item.attack_bonus}</span><span>Thủ +{item.defense_bonus}</span></div>
-              {item.instance_id ? <>
-                <div className="equipment-owned-status">{item.equipped_slot ? "ĐANG TRANG BỊ" : "ĐANG CẤT GIỮ"} · CƯỜNG HÓA +{item.enhancement_level ?? 0}</div>
-                <div className="equipment-actions">
-                  <button className="text-button" disabled={battleBusy} onClick={() => changeEquipment(item.instance_id!, !item.equipped_slot)}>{item.equipped_slot ? "THÁO TRANG BỊ" : "TRANG BỊ"}</button>
-                  <button className="text-button" disabled={battleBusy || smithingStones < 1 || (item.enhancement_level ?? 0) >= 10} onClick={() => enhanceEquipment(item.instance_id!)}>CƯỜNG HÓA · 1 ĐÁ RÈN</button>
-                </div>
-              </> : <div className="equipment-owned-status unavailable">CHƯA SỞ HỮU · VƯỢT ẢI ĐỂ NHẬN</div>}
-            </article>)}
-          </div>
-          {error && <p className="inline-error">{error}</p>}
-        </div>}
-
-        {step === "complete" && completeView === "formation" && <div className="step-content formation-screen">
-          <div className="hero-gallery-heading">
-            <div><span className="section-kicker">BINH PHÁP · BỐ TRẬN</span><h3>Đội Hình Xuất Chiến</h3><p>Sắp xếp tối đa 5 danh tướng đang sở hữu vào các vị trí. Quy tắc hàng trước/sau và tác động chiến thuật sẽ được hoàn thiện ở giai đoạn chiến đấu tiếp theo.</p></div>
-            <button className="text-button" onClick={() => setCompleteView("profile")}>← Hồ sơ nhân vật</button>
-          </div>
-          <div className="formation-board">
-            {formationSlots.map((slot) => <div className={`formation-slot ${slot.hero ? "occupied" : ""}`} key={slot.slot}>
-              <span className="formation-slot-number">VỊ TRÍ {slot.slot}</span>
-              {slot.hero ? <><strong>{slot.hero.name}</strong><small>{slot.hero.title} · Cấp {slot.hero.level} · {slot.hero.stars} sao</small></> : <strong className="formation-empty">Chưa bố trí</strong>}
-              <select aria-label={`Chọn tướng vị trí ${slot.slot}`} value={slot.hero?.instanceId ?? ""} disabled={battleBusy} onChange={(event) => assignFormation(slot.slot, event.target.value)}>
-                <option value="">-- Trống --</option>
-                {formationRoster.map((hero) => <option key={hero.instanceId} value={hero.instanceId}>{hero.name} · Cấp {hero.level}</option>)}
-              </select>
-            </div>)}
-          </div>
-          <p className="field-hint">Đã bố trí {formationSlots.filter((slot) => slot.hero).length}/5 vị trí · Một danh tướng chỉ được xuất hiện ở một vị trí.</p>
-          {formationRoster.length === 0 && <p className="hero-no-results">Bạn chưa sở hữu danh tướng nào để bố trí.</p>}
-          {error && <p className="inline-error">{error}</p>}
-        </div>}
-
-        {step === "complete" && completeView === "campaign" && <div className="step-content campaign-screen">
-          <div className="hero-gallery-heading">
-            <div><span className="section-kicker">CHƯƠNG I · NGOẠI Ô HOA LINH</span><h3>Chiến Dịch</h3><p>Hoàn thành từng ải để mở khóa chặng kế tiếp và nhận EXP.</p></div>
-            <button className="text-button" onClick={() => setCompleteView("profile")}>← Hồ sơ nhân vật</button>
-          </div>
-          <div className="campaign-stage-list">
-            {campaignStages.map((stage, index) => <button key={stage.code} className={`campaign-stage ${stage.unlocked ? "unlocked" : "locked"} ${stage.cleared ? "cleared" : ""} ${selectedStageCode === stage.code ? "selected" : ""}`} disabled={!stage.unlocked || battleBusy} onClick={() => setSelectedStageCode(stage.code)}>
-              <span className="campaign-stage-number">{String(index + 1).padStart(2, "0")}</span>
-              <span className="campaign-stage-copy"><small>{stage.chapterName}</small><strong>{stage.name}</strong><span>{stage.description}</span><em>Địch: {stage.enemyName} · Thưởng: {stage.rewardExp} EXP</em></span>
-              <span className="campaign-stage-status">{stage.cleared ? "ĐÃ VƯỢT" : stage.unlocked ? "CÓ THỂ VÀO" : "ĐÃ KHÓA"}</span>
-            </button>)}
-          </div>
-          {campaignStages.some((stage) => stage.unlocked) && <button className="primary-button battle-action" disabled={battleBusy || !campaignStages.find((stage) => stage.code === selectedStageCode)?.unlocked} onClick={startBattle}>{battleBusy ? "ĐANG CHUẨN BỊ..." : "KHIÊU CHIẾN ẢI ĐÃ CHỌN"} <span>⚔</span></button>}
-          {error && <p className="inline-error">{error}</p>}
-        </div>}
-
-        {step === "complete" && completeView === "battle" && battle && <div className="step-content battle-screen">
-          <div className="hero-gallery-heading">
-            <div><span className="section-kicker">{battle.territoryCode ? "CHIẾN DỊCH · CÔNG THÀNH" : "ẢI ĐẦU · NGOẠI Ô HOA LINH"}</span><h3>{battle.territoryCode ? "Công Thành Chiến" : "Chiến Trường PvE"}</h3><p>Trận đánh theo lượt · Kết quả và tài nguyên do máy chủ xử lý.</p></div>
-            <button className="text-button" onClick={battle.territoryCode ? openWorldMap : openCampaign}>← {battle.territoryCode ? "Bản đồ thiên hạ" : "Danh sách chiến dịch"}</button>
-          </div>
-          <div className="battle-arena">
-            <div className="battle-unit player-unit">
-              <span className="battle-unit-seal">{battle.hero.name?.slice(0, 1) ?? "將"}</span>
-              <span className="section-kicker">DANH TƯỚNG</span><h4>{battle.hero.name ?? "Tướng tiên phong"}</h4>
-              <p>{battle.hero.title ?? "Tướng lĩnh"}{battle.hero.level ? ` · Cấp ${battle.hero.level}` : ""}</p>
-              <div className="battle-hp"><span style={{ width: `${Math.max(0, battle.hero.hp / battle.hero.maxHp * 100)}%` }} /></div>
-              <small>SINH LỰC · {battle.hero.hp.toLocaleString("vi-VN")} / {battle.hero.maxHp.toLocaleString("vi-VN")}</small>
-            </div>
-            <div className="battle-versus">VS</div>
-            <div className="battle-unit enemy-unit">
-              <span className="battle-unit-seal">賊</span>
-              <span className="section-kicker">ĐỊCH QUÂN</span><h4>{battle.enemy.name}</h4>
-              <p>Sơn tặc · Tiền quân</p>
-              <div className="battle-hp enemy-hp"><span style={{ width: `${Math.max(0, battle.enemy.hp / battle.enemy.maxHp * 100)}%` }} /></div>
-              <small>SINH LỰC · {battle.enemy.hp.toLocaleString("vi-VN")} / {battle.enemy.maxHp.toLocaleString("vi-VN")}</small>
-            </div>
-          </div>
-          <div className="battle-status-line"><span>LƯỢT {battle.turn}</span><span>{battle.status === "ACTIVE" ? "GIAO CHIẾN" : battle.status === "VICTORY" ? "CHIẾN THẮNG" : "THẤT BẠI"}</span></div>
-          <div className="battle-resource">
-            <div className="battle-resource-heading"><span>KHÍ LỰC</span><strong>{battle.mana.current} / {battle.mana.max}</strong></div>
-            <div className="battle-mana"><span style={{ width: `${Math.max(0, battle.mana.current / battle.mana.max * 100)}%` }} /></div>
-            <small>{battle.skill ? `${battle.skill.name} · Tiêu hao ${battle.skill.cost} · Sát thương ${battle.skill.powerPercent}%` : "Chưa có kỹ năng chủ động khả dụng"}</small>
-          </div>
-          <div className="battle-log"><span className="section-kicker">DIỄN BIẾN CHIẾN TRƯỜNG</span><p>{battle.lastLog}</p></div>
-          {battle.status === "ACTIVE" ? <div className="battle-actions"><button className="primary-button battle-action" disabled={battleBusy} onClick={() => attackBattle("NORMAL")}>{battleBusy ? "ĐANG TÍNH TOÁN..." : "ĐÁNH THƯỜNG · +25 KHÍ LỰC"} <span>⚔</span></button><button className="primary-button battle-skill-action" disabled={battleBusy || !battle.skill || battle.mana.current < battle.skill.cost} onClick={() => attackBattle("SKILL")}>{battle.skill ? `THI TRIỂN ${battle.skill.name.toUpperCase()}` : "CHƯA CÓ KỸ NĂNG"} <span>✦</span></button></div> : <div className="battle-result">
-            <h4>{battle.status === "VICTORY" ? "Đại thắng!" : "Tướng quân tạm lui binh"}</h4>
-            <p>{battle.status === "VICTORY" ? `Nhận ${battle.rewardExp} EXP cho nhân vật.` : "Hãy chuẩn bị đội hình và thử lại khi sẵn sàng."}</p>
-            <button className="primary-button" onClick={battle.territoryCode ? openWorldMap : openCampaign} disabled={battleBusy}>{battle.territoryCode ? "TRỞ LẠI BẢN ĐỒ" : "TRỞ LẠI CHIẾN DỊCH"} <span>↻</span></button>
-          </div>}
-          {error && <p className="inline-error">{error}</p>}
-        </div>}
-      </section>
-      <footer className="site-footer"><span>HOA LINH · 三國傳奇</span><span>THIÊN HẠ CHƯA ĐỊNH · ANH HÙNG HỘI TỤ</span></footer>
+  const [active, setActive] = useState<Section>("overview");
+  const [query, setQuery] = useState("");
+  const [period, setPeriod] = useState("24 giờ qua");
+  const [notice, setNotice] = useState("");
+  const page = titles[active];
+  const filteredServers = useMemo(() => servers.filter(s => (s.name + s.code).toLowerCase().includes(query.toLowerCase())), [query]);
+  const select = (id: Section) => { setActive(id); setNotice(""); };
+  return <div className="admin-shell">
+    <aside className="sidebar">
+      <div className="brand"><div className="brand-mark"><span>H</span></div><div><strong>HOA LINH</strong><small>GAME OPERATIONS</small></div></div>
+      <div className="workspace-switch"><div className="workspace-avatar">HL</div><div className="workspace-copy"><strong>CTXD Mobile</strong><small>Production workspace</small></div><span className="chevron">⌄</span></div>
+      <div className="nav-scroll">{navigation.map(group => <div className="nav-group" key={group.group}><div className="nav-heading">{group.group}</div>{group.items.map(item => <button key={item.id} className={`nav-item ${active === item.id ? "selected" : ""}`} onClick={() => select(item.id)}><span className="nav-icon">{item.icon}</span><span>{item.label}</span>{item.hint && <small>{item.hint}</small>}</button>)}</div>)}</div>
+      <div className="sidebar-bottom"><div className="help-card"><div className="help-icon">?</div><strong>Cần hỗ trợ vận hành?</strong><p>Xem tài liệu quản trị và quy trình xử lý sự cố.</p><button onClick={() => setNotice("Tài liệu vận hành sẽ được tích hợp ở giai đoạn tiếp theo.")}>Trung tâm trợ giúp <span>↗</span></button></div><div className="sidebar-user"><div className="user-avatar">AD</div><div><strong>System Admin</strong><small>Super Administrator</small></div><button aria-label="Tùy chọn tài khoản" onClick={() => setNotice("Quản lý hồ sơ quản trị sẽ được mở khi hoàn thiện xác thực.")}>•••</button></div></div>
+    </aside>
+    <main className="main-area">
+      <header className="topbar"><div className="breadcrumbs"><span>CTXD MOBILE</span><b>/</b><strong>{page.title}</strong></div><div className="top-actions"><div className="environment"><i /> PRODUCTION</div><button className="icon-button" aria-label="Thông báo" onClick={() => setNotice("Bạn đang xem các thông báo vận hành mới nhất.")}>♧<span className="notification-dot" /></button><div className="top-divider" /><button className="profile-button" onClick={() => setNotice("Phiên quản trị mẫu · chưa kết nối hệ thống xác thực.")}><span className="user-avatar small">AD</span><span><strong>Admin</strong><small>Quản trị viên</small></span><b>⌄</b></button></div></header>
+      <div className="page-content">
+        <div className="page-heading"><div><div className="eyebrow">CONTROL CENTER <span>•</span> {active === "overview" ? "LIVE OVERVIEW" : "MANAGEMENT MODULE"}</div><h1>{page.title}</h1><p>{page.subtitle}</p></div><div className="heading-actions"><button className="button button-secondary" onClick={() => setNotice("Dữ liệu hiển thị hiện là dữ liệu mẫu phục vụ nghiệm thu giao diện.")}>↻ <span>Làm mới</span></button><button className="button button-primary" onClick={() => setNotice("Thao tác này sẽ được kết nối API sau khi hoàn thiện backend Admin.")}>＋ <span>{active === "overview" ? "Tạo tác vụ" : "Tạo mới"}</span></button></div></div>
+        {notice && <div className="notice-banner"><span>ⓘ</span>{notice}<button onClick={() => setNotice("")}>×</button></div>}
+        {active === "overview" ? <Overview period={period} setPeriod={setPeriod} onNavigate={select} /> : active === "servers" ? <section className="content-card server-card"><div className="card-heading"><div><h2>Danh sách máy chủ</h2><p>Thông tin trạng thái và mức sử dụng tài nguyên</p></div><div className="table-tools"><label className="search-box">⌕ <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Tìm máy chủ..." /></label><button className="button button-secondary compact" onClick={() => setQuery("")}>Bộ lọc</button></div></div><ServerTable rows={filteredServers} /></section> : <ModulePlaceholder section={active} onAction={() => setNotice("Module đang ở trạng thái thiết kế giao diện. API và dữ liệu thật sẽ được triển khai sau khi nghiệm thu shell.")} />}
+        <footer className="page-footer"><span>CTXD MOBILE ADMIN CONSOLE <b>·</b> BUILD 0.1.0-FOUNDATION</span><span><i /> ALL SYSTEMS NOMINAL <b>·</b> UTC+7</span></footer>
+      </div>
     </main>
-  );
+  </div>;
+}
+function Overview({ period, setPeriod, onNavigate }: { period: string; setPeriod: (v: string) => void; onNavigate: (s: Section) => void }) {
+  return <>
+    <div className="metrics-grid"><Metric label="Người chơi trực tuyến" value="2,312" change="+12.8%" icon="♙" tone="blue" /><Metric label="Máy chủ hoạt động" value="03 / 04" change="Ổn định" icon="▤" tone="green" /><Metric label="Yêu cầu API / phút" value="18.6K" change="+8.4%" icon="⌁" tone="violet" /><Metric label="Thời gian phản hồi" value="42 ms" change="−6.2%" icon="◷" tone="amber" /></div>
+    <div className="overview-grid"><section className="content-card traffic-card"><div className="card-heading"><div><h2>Lưu lượng người chơi</h2><p>Số người chơi trực tuyến theo thời gian</p></div><select value={period} onChange={e => setPeriod(e.target.value)}><option>24 giờ qua</option><option>7 ngày qua</option><option>30 ngày qua</option></select></div><div className="chart-legend"><span><i className="legend-blue" /> Trực tuyến</span><span><i className="legend-muted" /> Trung bình</span></div><div className="chart-area"><div className="y-labels"><span>3K</span><span>2K</span><span>1K</span><span>0</span></div><div className="chart-main"><div className="grid-lines"><i/><i/><i/><i/></div><svg className="traffic-svg" viewBox="0 0 720 210" preserveAspectRatio="none" role="img" aria-label="Biểu đồ lưu lượng người chơi mẫu"><defs><linearGradient id="areaFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#547de8" stopOpacity=".28"/><stop offset="100%" stopColor="#547de8" stopOpacity="0"/></linearGradient></defs><path d="M0 164 C35 158 43 146 72 151 S120 126 144 135 S188 117 216 126 S255 100 288 112 S330 93 360 101 S398 76 432 88 S474 61 504 78 S550 54 576 66 S625 37 648 51 S689 27 720 35 L720 210 L0 210Z" fill="url(#areaFill)"/><path d="M0 164 C35 158 43 146 72 151 S120 126 144 135 S188 117 216 126 S255 100 288 112 S330 93 360 101 S398 76 432 88 S474 61 504 78 S550 54 576 66 S625 37 648 51 S689 27 720 35" fill="none" stroke="#6b91f4" strokeWidth="2.5" vectorEffect="non-scaling-stroke"/><path d="M0 178 C80 174 120 169 180 165 S290 153 360 150 S480 139 540 135 S660 126 720 119" fill="none" stroke="#8490a8" strokeWidth="1.5" strokeDasharray="5 5" vectorEffect="non-scaling-stroke"/></svg><div className="x-labels"><span>00:00</span><span>04:00</span><span>08:00</span><span>12:00</span><span>16:00</span><span>20:00</span><span>23:59</span></div></div></div></section>
+    <section className="content-card health-card"><div className="card-heading"><div><h2>Sức khỏe hệ thống</h2><p>Tình trạng dịch vụ cốt lõi</p></div><span className="health-summary"><i/> Bình thường</span></div><div className="health-list">{[{name:"Game API Gateway",meta:"api-gateway · port 3000",latency:"28 ms"},{name:"Identity Service",meta:"identity · internal",latency:"16 ms"},{name:"World Service",meta:"world · internal",latency:"34 ms"},{name:"Database Cluster",meta:"mysql-primary · cluster A",latency:"5 ms"},{name:"Cache Layer",meta:"redis · cluster A",latency:"2 ms"}].map(x=><div className="health-row" key={x.name}><span className="health-check">✓</span><div><strong>{x.name}</strong><small>{x.meta}</small></div><span className="latency">{x.latency}</span></div>)}</div><button className="text-link" onClick={() => onNavigate("servers")}>Xem chi tiết máy chủ <b>→</b></button></section></div>
+    <section className="content-card fleet-card"><div className="card-heading"><div><h2>Máy chủ & cụm</h2><p>Tổng quan các môi trường đang được quản lý</p></div><button className="text-link" onClick={() => onNavigate("servers")}>Tất cả máy chủ <b>→</b></button></div><ServerTable rows={servers.slice(0,3)} compact /></section>
+    <div className="bottom-grid"><section className="content-card"><div className="card-heading"><div><h2>Hoạt động gần đây</h2><p>Các sự kiện quản trị mới nhất</p></div><button className="text-link" onClick={() => onNavigate("audit")}>Nhật ký <b>→</b></button></div><div className="activity-list">{activities.map((a,i)=><div className="activity-row" key={i}><span className={`activity-icon ${a.tone}`}>{a.icon}</span><div><strong>{a.title}</strong><small>{a.detail}</small></div><time>{a.time}</time></div>)}</div></section><section className="content-card quick-card"><div className="card-heading"><div><h2>Truy cập nhanh</h2><p>Các tác vụ quản trị thường dùng</p></div></div><div className="quick-links"><button onClick={() => onNavigate("config")}><span className="quick-icon violet">⚙</span><span><strong>Cấu hình hệ thống</strong><small>Tham số và phiên bản</small></span><b>→</b></button><button onClick={() => onNavigate("events")}><span className="quick-icon amber">◷</span><span><strong>Lịch sự kiện</strong><small>Lịch chạy và phát hành</small></span><b>→</b></button><button onClick={() => onNavigate("players")}><span className="quick-icon blue">♙</span><span><strong>Tra cứu người chơi</strong><small>Tài khoản và nhân vật</small></span><b>→</b></button></div></section></div>
+  </>;
+}
+function ServerTable({ rows, compact = false }: { rows: typeof servers; compact?: boolean }) {
+  return <div className="table-wrap"><table><thead><tr><th>MÁY CHỦ</th><th>TRẠNG THÁI</th><th>NGƯỜI CHƠI</th><th>CPU</th><th>BỘ NHỚ</th><th>ĐỘ TRỄ</th>{!compact && <th>KHU VỰC</th>}</tr></thead><tbody>{rows.map(s=><tr key={s.code}><td><div className="server-name">{s.name}<small>{s.code}</small></div></td><td><Status value={s.status}/></td><td className="numeric">{s.players}</td><td><div className="resource-cell"><span>{s.cpu}%</span><i><b style={{width:`${s.cpu}%`}}/></i></div></td><td><div className="resource-cell"><span>{s.memory}%</span><i><b className={s.memory>70?"warning":""} style={{width:`${s.memory}%`}}/></i></div></td><td className="numeric">{s.latency}</td>{!compact && <td className="region-cell">{s.region}</td>}</tr>)}</tbody></table>{rows.length===0&&<div className="empty-state">Không tìm thấy máy chủ phù hợp.</div>}</div>;
+}
+function ModulePlaceholder({ section, onAction }: { section: Section; onAction: () => void }) {
+  const content: Record<Exclude<Section,"overview"|"servers">, { tag:string; title:string; description:string; items:string[] }> = {
+    config:{tag:"CONFIGURATION MANAGEMENT",title:"Configuration Center",description:"Một nguồn cấu hình chuẩn, có kiểm soát phiên bản và quy trình phát hành an toàn.",items:["Cấu hình theo môi trường và máy chủ","So sánh thay đổi giữa các phiên bản","Phê duyệt, phát hành và rollback","Lịch sử chỉnh sửa và người thực hiện"]},
+    master:{tag:"MASTER DATA",title:"Master Data Inventory",description:"Danh mục dữ liệu nền có schema, trạng thái và nguồn gốc rõ ràng.",items:["Danh mục và schema dữ liệu","Kiểm tra tính toàn vẹn tham chiếu","Import / export có kiểm soát","Phiên bản dữ liệu nền"]},
+    economy:{tag:"ECONOMY & COMMERCE",title:"Economy Operations",description:"Không gian quản trị các quy tắc kinh tế, cửa hàng và giao dịch.",items:["Tiền tệ và nguồn phát sinh","Vật phẩm và quy tắc sở hữu","Cửa hàng và gói bán","Giới hạn giao dịch và chống lạm phát"]},
+    events:{tag:"EVENT SCHEDULER",title:"Event & Scheduling",description:"Lập lịch sự kiện theo múi giờ, máy chủ và điều kiện kích hoạt.",items:["Lịch sự kiện theo máy chủ","Quy tắc kích hoạt và kết thúc","Kiểm tra xung đột lịch","Theo dõi trạng thái thực thi"]},
+    players:{tag:"PLAYER OPERATIONS",title:"Account & Player Support",description:"Công cụ tra cứu và hỗ trợ người chơi với đầy đủ dấu vết kiểm toán.",items:["Tra cứu tài khoản và nhân vật","Trạng thái đăng nhập và phiên","Lịch sử giao dịch và hoạt động","Thao tác hỗ trợ có phân quyền"]},
+    assets:{tag:"ASSET & LOCALIZATION",title:"Asset Management",description:"Quản trị tài nguyên, gói phát hành và nội dung bản địa hóa.",items:["Kho tài nguyên và manifest","Phiên bản gói client","Quản lý chuỗi đa ngôn ngữ","Kiểm tra thiếu và trùng tài nguyên"]},
+    access:{tag:"IDENTITY & ACCESS",title:"Access Control",description:"Mô hình RBAC với quyền tối thiểu và phạm vi thao tác tách biệt.",items:["Người dùng quản trị","Vai trò và quyền hạn","Phạm vi theo môi trường / máy chủ","Phiên đăng nhập và chính sách bảo mật"]},
+    audit:{tag:"AUDIT & OBSERVABILITY",title:"Audit & Observability",description:"Tập trung nhật ký quản trị, tác vụ nền và tín hiệu vận hành.",items:["Nhật ký thao tác quản trị","Theo dõi tác vụ nền","Cảnh báo và sự cố","Truy vấn theo người dùng / thời gian"]},
+  };
+  const data=content[section as keyof typeof content];
+  return <section className="module-stage"><div className="module-art"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="module-glyph">{navigation.flatMap(g=>g.items).find(x=>x.id===section)?.icon}</div><span className="orbit-dot dot-one"/><span className="orbit-dot dot-two"/></div><div className="module-copy"><div className="eyebrow">{data.tag}</div><h2>{data.title}</h2><p>{data.description}</p><div className="module-features">{data.items.map((item,i)=><div key={item}><span>0{i+1}</span>{item}</div>)}</div><div className="module-note"><span>✦</span><div><strong>Foundation phase</strong><small>Giao diện và cấu trúc module đang được xây dựng. Chưa kết nối dữ liệu vận hành thật.</small></div></div><button className="button button-primary" onClick={onAction}>Xem trạng thái triển khai <span>→</span></button></div></section>;
 }

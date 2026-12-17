@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import "./admin.css";
 
-type PageId = "overview" | "players" | "roulette" | "month" | "chariot" | "vip" | "servers" | "audit";
+type PageId = "overview" | "players" | "roulette" | "month" | "chariot" | "vip" | "servers" | "audit" | "admins";
 type Row = Record<string, string | number>;
 type LivePage = "players" | "roulette" | "vip" | "month" | "chariot";
 type LivePayload = { source: "CTXD_READ_ONLY"; serverLabel: string; page: number; pageSize: number; total: number; items: Row[] };
@@ -19,6 +20,7 @@ const nav: { group: string; items: { id: PageId; label: string; icon: string }[]
     { id: "servers", label: "Máy chủ & cấu hình", icon: "▤" },
     { id: "audit", label: "Nhật ký quản trị", icon: "≡" },
   ] },
+  { group: "HỆ THỐNG", items: [{ id: "admins", label: "Tài khoản GM", icon: "♙" }] },
 ];
 
 const pageMeta: Record<PageId, { title: string; subtitle: string; eyebrow: string }> = {
@@ -30,6 +32,7 @@ const pageMeta: Record<PageId, { title: string; subtitle: string; eyebrow: strin
   vip: { title: "Tra cứu VIP", subtitle: "Tra cứu cấp VIP hiện tại của nhân vật; thao tác thay đổi đang bị khóa.", eyebrow: "VIP MANAGEMENT" },
   servers: { title: "Máy chủ & cấu hình", subtitle: "Theo dõi trạng thái cụm máy chủ và cấu hình vận hành.", eyebrow: "SERVER OPERATIONS" },
   audit: { title: "Nhật ký quản trị", subtitle: "Theo dõi các thao tác quản trị và thay đổi dữ liệu.", eyebrow: "AUDIT TRAIL" },
+  admins: { title: "Tài khoản GM", subtitle: "Quản lý danh tính và quyền truy cập của nhân sự quản trị.", eyebrow: "GM IDENTITY MANAGEMENT" },
 };
 
 const players: Row[] = [
@@ -41,7 +44,7 @@ const players: Row[] = [
   { id: "100006", name: "Tử Long", server: "S2 · Khai Nguyên", nation: "Ngô", level: 99, status: "Đang hoạt động", power: "2.14M", vip: 12 },
 ];
 
-const data: Record<Exclude<PageId, "overview" | "players" | "servers" | "audit">, Row[]> = {
+const data: Record<Exclude<PageId, "overview" | "players" | "servers" | "audit" | "admins">, Row[]> = {
   roulette: [
     { id: "100001", name: "Long Hổ", total: 126, available: 8, server: "S1 · Hoa Linh" },
     { id: "100002", name: "Thanh Vân", total: 82, available: 3, server: "S1 · Hoa Linh" },
@@ -176,7 +179,7 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
         </div>
         <div className="admin-profile"><div className="profile-avatar">GM</div><div className="profile-copy"><strong>{admin.displayName}</strong><small>{admin.role}</small></div><span className="online-dot" /></div>
         <nav className="admin-nav">
-          {nav.map((group) => <div className="nav-group" key={group.group}>
+          {nav.filter((group) => admin.role === "SUPER_ADMIN" || !group.items.some((item) => item.id === "admins")).map((group) => <div className="nav-group" key={group.group}>
             <div className="nav-caption">{group.group}</div>
             {group.items.map((item) => <button key={item.id} className={`nav-item ${page === item.id ? "active" : ""}`} onClick={() => selectPage(item.id)}><span className="nav-icon">{item.icon}</span><span>{item.label}</span>{page === item.id && <b />}</button>)}
           </div>)}
@@ -198,6 +201,7 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
           {page === "overview" && <Overview onNavigate={selectPage} />}
           {page === "servers" && <Servers onNotify={notify} />}
           {page === "audit" && <Audit />}
+          {page === "admins" && admin.role === "SUPER_ADMIN" && <AdminUsers onNotify={notify} />}
           {(page === "players" || page === "roulette" || page === "month" || page === "chariot" || page === "vip") && <section className="data-section">
             <div className="section-toolbar"><div><h2>{page === "players" ? "Danh sách nhân vật" : meta.title}</h2><p>{liveState === "live" && isLivePage ? `${liveTotal.toLocaleString("vi-VN")} bản ghi · ${liveServerLabel} · nguồn CTXD chỉ đọc` : `${filteredRows.length} bản ghi mẫu phù hợp · chưa có dữ liệu CTXD`}</p></div><div className="toolbar-actions"><div className="search-box"><span>⌕</span><input value={query} onChange={(e) => { setQuery(e.target.value); setPageNumber(1); }} placeholder="Tìm theo tên hoặc ID..." /></div>{liveState !== "live" && <select value={serverFilter} onChange={(e) => { setServerFilter(e.target.value); setPageNumber(1); }}><option>Tất cả máy chủ</option><option>S1</option><option>S2</option><option>S3</option></select>}<button className="gold-button" onClick={exportRows}>⇩ <span>Xuất CSV</span></button></div></div>
             <div className="table-wrap"><table><thead><tr>{columns[page].map((col) => <th key={col.key}>{col.label}</th>)}<th>THAO TÁC</th></tr></thead><tbody>
@@ -255,7 +259,7 @@ function Overview({ onNavigate }: { onNavigate: (id: PageId) => void }) {
         <p className="source-note">Kết nối database không xác nhận tiến trình Java, trạng thái online hoặc tải CPU/RAM của máy chủ game.</p>
       </section>
       <section className="panel quick-actions"><div className="panel-title"><div><span className="eyebrow">QUICK ACCESS</span><h2>Truy cập nhanh</h2></div></div>
-        {[["players","♙","Tra cứu người chơi","Dữ liệu player chỉ đọc"],["roulette","◉","Vòng quay","Tổng lượt và lượt còn lại"],["vip","✦","Quản lý VIP","Tra cứu cấp VIP từ player"],["month","▣","Thẻ tháng","Chưa kết nối adapter"]].map(([id,icon,title,desc]) => <button className="quick-link" key={id} onClick={() => onNavigate(id as PageId)}><span className="quick-icon">{icon}</span><span><strong>{title}</strong><small>{desc}</small></span><b>→</b></button>)}
+        {[["players","♙","Tra cứu người chơi","Dữ liệu player chỉ đọc"],["roulette","◉","Vòng quay","Tổng lượt và lượt còn lại"],["vip","✦","Quản lý VIP","Tra cứu cấp VIP từ player"],["month","▣","Thẻ tháng","Theo dõi dữ liệu thẻ tháng CTXD"]].map(([id,icon,title,desc]) => <button className="quick-link" key={id} onClick={() => onNavigate(id as PageId)}><span className="quick-icon">{icon}</span><span><strong>{title}</strong><small>{desc}</small></span><b>→</b></button>)}
       </section>
     </div>
     <section className="panel activity-panel"><div className="panel-title"><div><span className="eyebrow">ADMIN AUDIT</span><h2>Nhật ký quản trị</h2></div><button className="text-link" onClick={() => onNavigate("audit")}>Mở nhật ký →</button></div>
@@ -299,6 +303,88 @@ function Servers({ onNotify }: { onNotify: (message: string) => void }) {
     <div className="server-cards"><article className="server-card"><div className="server-card-head"><span className="server-code">DB</span><Status value={state} /></div><h3>{health?.ctxdServerLabel || "CTXD game database"}</h3><p>MySQL · SELECT-only adapter</p><div className="server-online"><strong>{health?.ctxdReadOnlyDatabase === "connected" ? "OK" : "—"}</strong><span>Database connection</span></div><p className="source-note">Ngày mở server (server_config.time): <strong>{openTimeUnix ? new Date(openTimeUnix * 1000).toLocaleDateString("vi-VN") : "Chưa có dữ liệu"}</strong></p>{configError && <p className="source-note">{configError}</p>}<p className="source-note">Không có thông tin xác thực về JVM health, game port, online count, CPU/RAM hoặc trạng thái bảo trì.</p><button className="row-action" onClick={() => onNotify("Trạng thái được kiểm tra khi mở trang; chưa có quyền điều khiển tiến trình game.")}>Giới hạn tích hợp →</button></article></div>
   </section>;
 }
+
+type ManagedAdmin = { id: string; email: string; displayName: string; role: string; status: "ACTIVE" | "DISABLED"; createdAt: string; updatedAt: string };
+function AdminUsers({ onNotify }: { onNotify: (message: string) => void }) {
+  const [admins, setAdmins] = useState<ManagedAdmin[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [email, setEmail] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [password, setPassword] = useState("");
+  const [role, setRole] = useState("OPERATOR");
+  const [roleDrafts, setRoleDrafts] = useState<Record<string, string>>({});
+  const [resetTarget, setResetTarget] = useState("");
+  const [resetPassword, setResetPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let active = true; setLoading(true); setError("");
+    fetch("/api/admin/admins", { credentials: "include" })
+      .then(async (response) => { const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.message || "Không thể tải tài khoản GM."); return body.admins as ManagedAdmin[]; })
+      .then((items) => { if (active) setAdmins(items); })
+      .catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "Không thể tải tài khoản GM."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [refreshKey]);
+  const createAdmin = async (event: FormEvent) => {
+    event.preventDefault(); setBusy(true); setError("");
+    try {
+      const response = await fetch("/api/admin/admins", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, displayName, password, role }) });
+      const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.message || "Không thể tạo tài khoản GM.");
+      setEmail(""); setDisplayName(""); setPassword(""); setRole("OPERATOR"); setRefreshKey((key) => key + 1); onNotify("Đã tạo tài khoản GM.");
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Không thể tạo tài khoản GM."); }
+    finally { setBusy(false); }
+  };
+  const updateRole = async (id: string) => {
+    const nextRole = roleDrafts[id]; if (!nextRole) return; setBusy(true); setError("");
+    try {
+      const response = await fetch(`/api/admin/admins/${id}/role`, { method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role: nextRole }) });
+      const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.message || "Không thể cập nhật vai trò.");
+      setRefreshKey((key) => key + 1); onNotify("Đã cập nhật vai trò GM.");
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Không thể cập nhật vai trò."); }
+    finally { setBusy(false); }
+  };
+  const toggleStatus = async (target: ManagedAdmin) => {
+    const status = target.status === "ACTIVE" ? "DISABLED" : "ACTIVE";
+    if (!window.confirm(`Xác nhận ${status === "DISABLED" ? "khóa" : "mở khóa"} tài khoản ${target.email}?`)) return;
+    setBusy(true); setError("");
+    try {
+      const response = await fetch(`/api/admin/admins/${target.id}/status`, { method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }) });
+      const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.message || "Không thể cập nhật trạng thái.");
+      setRefreshKey((key) => key + 1); onNotify("Đã cập nhật trạng thái tài khoản.");
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Không thể cập nhật trạng thái."); }
+    finally { setBusy(false); }
+  };
+  const resetAdminPassword = async (event: FormEvent) => {
+    event.preventDefault(); if (!resetTarget) return; setBusy(true); setError("");
+    try {
+      const response = await fetch(`/api/admin/admins/${resetTarget}/reset-password`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: resetPassword }) });
+      const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.message || "Không thể đặt lại mật khẩu.");
+      setResetTarget(""); setResetPassword(""); onNotify("Đã đặt lại mật khẩu và thu hồi các phiên GM cũ.");
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Không thể đặt lại mật khẩu."); }
+    finally { setBusy(false); }
+  };
+  return <section className="data-section admin-management">
+    <div className="section-toolbar"><div><h2>Danh sách tài khoản GM</h2><p>Danh tính GM lưu trong database riêng; không liên quan tài khoản người chơi CTXD.</p></div><button className="outline-button" onClick={() => setRefreshKey((key) => key + 1)}>↻ Làm mới</button></div>
+    <form className="admin-management-form" onSubmit={createAdmin}>
+      <label>Email<input type="email" required maxLength={190} value={email} onChange={(event) => setEmail(event.target.value)} placeholder="gm@example.com" /></label>
+      <label>Tên hiển thị<input required minLength={2} maxLength={100} value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder="Tên nhân sự" /></label>
+      <label>Mật khẩu ban đầu<input type="password" required minLength={12} maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Tối thiểu 12 ký tự" /></label>
+      <label>Vai trò<select value={role} onChange={(event) => setRole(event.target.value)}><option value="ADMIN">ADMIN</option><option value="OPERATOR">OPERATOR</option><option value="VIEWER">VIEWER</option></select></label>
+      <button className="gold-button" type="submit" disabled={busy}>Tạo tài khoản</button>
+    </form>
+    {error && <div className="admin-inline-error">{error}</div>}
+    {loading && <div className="empty-cell">Đang tải danh sách GM...</div>}
+    {!loading && !error && admins.length === 0 && <div className="empty-cell">Chưa có tài khoản GM.</div>}
+    {!loading && admins.length > 0 && <div className="table-wrap"><table><thead><tr><th>EMAIL</th><th>TÊN HIỂN THỊ</th><th>VAI TRÒ</th><th>TRẠNG THÁI</th><th>KHỞI TẠO</th><th>THAO TÁC</th></tr></thead><tbody>
+      {admins.map((item) => <tr key={item.id}><td>{item.email}</td><td>{item.displayName}</td><td>{item.role === "SUPER_ADMIN" ? <strong>SUPER_ADMIN</strong> : <div className="admin-row-actions"><select value={roleDrafts[item.id] ?? item.role} onChange={(event) => setRoleDrafts((current) => ({ ...current, [item.id]: event.target.value }))}><option value="ADMIN">ADMIN</option><option value="OPERATOR">OPERATOR</option><option value="VIEWER">VIEWER</option></select><button className="row-action" disabled={busy || (roleDrafts[item.id] ?? item.role) === item.role} onClick={() => updateRole(item.id)}>Lưu vai trò</button></div>}</td><td><Status value={item.status === "ACTIVE" ? "Đang hoạt động" : "Đã khóa"} /></td><td>{new Date(item.createdAt).toLocaleDateString("vi-VN")}</td><td><div className="admin-row-actions">{item.role !== "SUPER_ADMIN" && <button className="row-action" disabled={busy} onClick={() => toggleStatus(item)}>{item.status === "ACTIVE" ? "Khóa" : "Mở khóa"}</button>}{item.role !== "SUPER_ADMIN" && <button className="row-action" disabled={busy} onClick={() => { setResetTarget(item.id); setResetPassword(""); }}>Đặt lại mật khẩu</button>}</div></td></tr>)}
+    </tbody></table></div>}
+    {resetTarget && <form className="admin-reset-form" onSubmit={resetAdminPassword}><strong>Đặt lại mật khẩu</strong><input type="password" required minLength={12} maxLength={128} value={resetPassword} onChange={(event) => setResetPassword(event.target.value)} placeholder="Mật khẩu mới, tối thiểu 12 ký tự" /><button className="gold-button" type="submit" disabled={busy}>Xác nhận</button><button className="row-action" type="button" onClick={() => setResetTarget("")}>Hủy</button></form>}
+    <p className="source-note">SUPER_ADMIN chỉ được tạo ban đầu bằng lệnh bootstrap. Không thể tự khóa, tự đổi vai trò hoặc đặt lại mật khẩu của phiên đang đăng nhập. Đặt lại mật khẩu sẽ thu hồi toàn bộ session của tài khoản đích.</p>
+  </section>;
+}
+
 function Audit() {
   const [events, setEvents] = useState<Array<{ id: string; action: string; displayName: string | null; email: string | null; ipAddress: string | null; createdAt: string }>>([]);
   const [loading, setLoading] = useState(true);

@@ -75,3 +75,18 @@
 .live-error{margin:-10px 0 20px;padding:11px 14px;border:1px solid #b66d5d55;background:#a64f3b12;color:#d99b8d;font-size:10px;line-height:1.6}.logout-button{white-space:nowrap}
 
 .source-note{margin:10px 0 0;color:#8190a2;font-size:9px;line-height:1.7}.server-overview>.source-note{padding-top:12px;border-top:1px solid #ffffff10}
+
+
+/* GM account management */
+.admin-management-form{display:grid;grid-template-columns:1.2fr 1.2fr 1.2fr .8fr auto;gap:10px;align-items:end;padding:18px 19px;border-bottom:1px solid #29384a}
+.admin-management-form label{display:flex;flex-direction:column;gap:6px;color:#9aa8b8;font-size:9px}
+.admin-management-form input,.admin-management-form select,.admin-row-actions select,.admin-reset-form input{height:34px;min-width:0;padding:0 9px;border:1px solid #344256;background:#0d1520;color:#e2e5e8;font:10px \"Be Vietnam Pro\",sans-serif;outline:none}
+.admin-management-form input:focus,.admin-management-form select:focus,.admin-row-actions select:focus,.admin-reset-form input:focus{border-color:#b9945d}
+.admin-row-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.admin-row-actions select{height:28px;font-size:9px}
+.admin-reset-form{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:14px 19px;border-top:1px solid #29384a}
+.admin-reset-form strong{font-size:10px;color:#d9c29f}
+.admin-reset-form input{min-width:240px}
+.admin-management>.source-note{padding:0 19px 16px}
+@media(max-width:1000px){.admin-management-form{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-management-form>.gold-button{width:max-content}}
+@media(max-width:620px){.admin-management-form{grid-template-columns:1fr}.admin-reset-form{align-items:stretch;flex-direction:column}.admin-reset-form input{min-width:0;width:100%}}

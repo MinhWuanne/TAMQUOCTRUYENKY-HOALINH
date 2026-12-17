@@ -57,3 +57,13 @@
 - Earlier GM auth batch CI passed typecheck, build and backend tests.
 - GitHub Actions passed for the read-only player/roulette adapter and dashboard batch: npm install, typecheck, build and backend tests. Local verification after the latest commits is still required.
 - No live DB integration test has been run; no CTXD database has been connected or modified.
+
+
+## Batch update — Month card and Chariot
+
+- Added `GET /api/admin/month`, based on the original HT player listing and `player_month_card` detail lookup. The response includes card type, activation/last-receive dates, remaining days and duplicate-record count.
+- Added `GET /api/admin/chariot`, based on the original HT join from `player_chariot.unique_id` to `player.unique_id`, filtered to `improvement_lv = 50`, returning bag VID, star level and aptitude fields.
+- Connected both UI pages to the live APIs with server-side pagination/search, refresh, CSV export, detail view and explicit LIVE READ ONLY labeling. Demo data remains fallback only when the CTXD reader is unavailable.
+- Month-card rows may be duplicated in the source table. The adapter deterministically selects the lowest `vid` and reports the number of records. Original HT `find()` does not specify an order.
+- Remaining days are calculated with MySQL `DATEDIFF(CURDATE(), DATE(last_active_date))`; verify DB/PHP timezone alignment on the target host.
+- No month-card activation, chariot modification or other game-data write route was added.

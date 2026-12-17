@@ -3,7 +3,7 @@ import "./admin.css";
 
 type PageId = "overview" | "players" | "roulette" | "month" | "chariot" | "vip" | "servers" | "audit";
 type Row = Record<string, string | number>;
-type LivePage = "players" | "roulette" | "vip";
+type LivePage = "players" | "roulette" | "vip" | "month" | "chariot";
 type LivePayload = { source: "CTXD_READ_ONLY"; serverLabel: string; page: number; pageSize: number; total: number; items: Row[] };
 
 const nav: { group: string; items: { id: PageId; label: string; icon: string }[] }[] = [
@@ -49,14 +49,14 @@ const data: Record<Exclude<PageId, "overview" | "players" | "servers" | "audit">
     { id: "100005", name: "Phượng Minh", total: 47, available: 0, server: "S3 · Xích Bích" },
   ],
   month: [
-    { id: "100001", name: "Long Hổ", server: "S1 · Hoa Linh", card: "30 ngày", activated: "2026-12-01", expires: "2026-12-31", state: "Còn hạn" },
-    { id: "100002", name: "Thanh Vân", server: "S1 · Hoa Linh", card: "7 ngày", activated: "2026-11-20", expires: "2026-11-27", state: "Hết hạn" },
-    { id: "100003", name: "Vô Danh", server: "S2 · Khai Nguyên", card: "30 ngày", activated: "2026-12-10", expires: "2027-01-09", state: "Còn hạn" },
+    { id: "100001", name: "Long Hổ", server: "S1 · Hoa Linh", card: "30 ngày", activated: "2026-12-01", remainingDays: 14, state: "Còn hạn" },
+    { id: "100002", name: "Thanh Vân", server: "S1 · Hoa Linh", card: "7 ngày", activated: "2026-11-20", remainingDays: 0, state: "Hết hạn" },
+    { id: "100003", name: "Vô Danh", server: "S2 · Khai Nguyên", card: "30 ngày", activated: "2026-12-10", remainingDays: 22, state: "Còn hạn" },
   ],
   chariot: [
-    { id: "CH-001", name: "Long Hổ", server: "S1 · Hoa Linh", vehicle: "Xích Thố", level: 50, attack: 1180, defense: 1160, hp: 1200 },
-    { id: "CH-002", name: "Thanh Vân", server: "S1 · Hoa Linh", vehicle: "Đích Lư", level: 50, attack: 1200, defense: 1200, hp: 1190 },
-    { id: "CH-003", name: "Vô Danh", server: "S2 · Khai Nguyên", vehicle: "Hoàng Phi Điện", level: 50, attack: 1170, defense: 1200, hp: 1200 },
+    { id: "CH-001", name: "Long Hổ", server: "S1 · Hoa Linh", stars: 5, level: 50, attack: 1180, defense: 1160, hp: 1200 },
+    { id: "CH-002", name: "Thanh Vân", server: "S1 · Hoa Linh", stars: 4, level: 50, attack: 1200, defense: 1200, hp: 1190 },
+    { id: "CH-003", name: "Vô Danh", server: "S2 · Khai Nguyên", stars: 6, level: 50, attack: 1170, defense: 1200, hp: 1200 },
   ],
   vip: [
     { id: "100001", name: "Long Hổ", vip: 8, server: "S1 · Hoa Linh", level: 86 },
@@ -69,8 +69,8 @@ const data: Record<Exclude<PageId, "overview" | "players" | "servers" | "audit">
 const columns: Record<"players" | "roulette" | "month" | "chariot" | "vip", { key: string; label: string }[]> = {
   players: [{ key: "id", label: "PLAYER ID" }, { key: "name", label: "NHÂN VẬT" }, { key: "server", label: "MÁY CHỦ" }, { key: "nation", label: "QUỐC GIA" }, { key: "level", label: "CẤP" },  { key: "status", label: "TRẠNG THÁI" }, { key: "vip", label: "VIP" }],
   roulette: [{ key: "id", label: "PLAYER ID" }, { key: "name", label: "NHÂN VẬT" }, { key: "server", label: "MÁY CHỦ" }, { key: "total", label: "TỔNG LƯỢT" }, { key: "available", label: "LƯỢT HIỆN CÓ" }],
-  month: [{ key: "id", label: "PLAYER ID" }, { key: "name", label: "NHÂN VẬT" }, { key: "card", label: "LOẠI THẺ" }, { key: "activated", label: "NGÀY KÍCH HOẠT" }, { key: "expires", label: "NGÀY HẾT HẠN" }, { key: "state", label: "TRẠNG THÁI" }],
-  chariot: [{ key: "id", label: "BAG VID" }, { key: "name", label: "NHÂN VẬT" }, { key: "vehicle", label: "CHIẾN XA" }, { key: "level", label: "CẤP NÂNG" }, { key: "attack", label: "TƯ CHẤT CÔNG" }, { key: "defense", label: "TƯ CHẤT THỦ" }, { key: "hp", label: "TƯ CHẤT HP" }],
+  month: [{ key: "id", label: "PLAYER ID" }, { key: "name", label: "NHÂN VẬT" }, { key: "level", label: "CẤP" }, { key: "card", label: "LOẠI THẺ" }, { key: "activated", label: "NGÀY KÍCH HOẠT" }, { key: "remainingDays", label: "CÒN LẠI (NGÀY)" }, { key: "state", label: "TRẠNG THÁI" }],
+  chariot: [{ key: "id", label: "BAG VID" }, { key: "name", label: "NHÂN VẬT" }, { key: "stars", label: "SAO" }, { key: "level", label: "CẤP CẢI TẠO" }, { key: "attack", label: "TƯ CHẤT CÔNG" }, { key: "defense", label: "TƯ CHẤT THỦ" }, { key: "hp", label: "TƯ CHẤT HP" }],
   vip: [{ key: "id", label: "PLAYER ID" }, { key: "name", label: "NHÂN VẬT" }, { key: "server", label: "MÁY CHỦ" }, { key: "level", label: "CẤP NHÂN VẬT" }, { key: "vip", label: "VIP LEVEL" }],
 };
 
@@ -97,11 +97,12 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
   const [refreshKey, setRefreshKey] = useState(0);
   const pageSize = 5;
   const meta = pageMeta[page];
+  const isLivePage = page === "players" || page === "roulette" || page === "vip" || page === "month" || page === "chariot";
 
   useEffect(() => {
-    if (page !== "players" && page !== "roulette" && page !== "vip") { setLiveState("idle"); return; }
+    if (!isLivePage) { setLiveState("idle"); return; }
     const controller = new AbortController();
-    const endpoint: LivePage = page;
+    const endpoint = page as LivePage;
     const params = new URLSearchParams({ page: String(pageNumber), limit: String(pageSize), q: query });
     setLiveState("loading");
     setLiveError("");
@@ -131,7 +132,8 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
     if (page === "players") return liveState === "live" || liveState === "loading" ? liveRows : players;
     if (page === "roulette") return liveState === "live" || liveState === "loading" ? liveRows : data.roulette;
     if (page === "vip") return liveState === "live" || liveState === "loading" ? liveRows : data.vip;
-    if (page === "month" || page === "chariot") return data[page];
+    if (page === "month") return liveState === "live" || liveState === "loading" ? liveRows : data.month;
+    if (page === "chariot") return liveState === "live" || liveState === "loading" ? liveRows : data.chariot;
     return [];
   }, [page, liveState, liveRows]);
   const filteredRows = useMemo(() => rows.filter((row) => {
@@ -140,7 +142,7 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
     return text.includes(query.toLowerCase()) && serverOk;
   }), [rows, query, serverFilter]);
   // Live pages are paginated by the CTXD API; demo pages are paginated locally.
-  const resultCount = liveState === "live" && (page === "players" || page === "roulette" || page === "vip") ? liveTotal : filteredRows.length;
+  const resultCount = liveState === "live" && isLivePage ? liveTotal : filteredRows.length;
   const safePageNumber = Math.min(pageNumber, Math.max(1, Math.ceil(resultCount / pageSize)));
 
   function notify(message: string) {
@@ -149,7 +151,7 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
   }
 
   const pageCount = Math.max(1, Math.ceil(resultCount / pageSize));
-  const visibleRows = liveState === "live" && (page === "players" || page === "roulette" || page === "vip")
+  const visibleRows = liveState === "live" && isLivePage
     ? filteredRows
     : filteredRows.slice((safePageNumber - 1) * pageSize, safePageNumber * pageSize);
   const selectPage = (id: PageId) => { setPage(id); setQuery(""); setServerFilter("Tất cả máy chủ"); setPageNumber(1); setSelectedRow(null); };
@@ -159,7 +161,7 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
     const csv = [headers.map((column) => column.label).join(","), ...filteredRows.map((row) => headers.map((column) => `"${String(row[column.key] ?? "").replace(/"/g, "\"\"")}"`).join(","))].join("\r\n");
     const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a"); anchor.href = url; const isLiveExport = liveState === "live" && (page === "players" || page === "roulette" || page === "vip");
+    const anchor = document.createElement("a"); anchor.href = url; const isLiveExport = liveState === "live" && isLivePage;
     anchor.download = `ctxd-${page}-${isLiveExport ? "readonly-page" : "demo"}.csv`; anchor.click(); URL.revokeObjectURL(url);
     notify(isLiveExport ? "Đã xuất CSV trang dữ liệu CTXD đang hiển thị." : "Đã xuất dữ liệu minh họa CSV.");
   };
@@ -185,24 +187,24 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
       <main className="admin-main">
         <header className="admin-topbar">
           <div className="breadcrumb">HỆ THỐNG <span>/</span> {meta.eyebrow}</div>
-          <div className="topbar-right"><span className="demo-label"><i /> {liveState === "live" && (page === "players" || page === "roulette" || page === "vip") ? "CTXD · READ ONLY" : "DỮ LIỆU MINH HỌA"}</span><div className="topbar-divider" /><button className="icon-button" onClick={() => notify("Chưa kết nối hệ thống thông báo.")} aria-label="Thông báo">♧</button><div className="topbar-user"><div className="mini-avatar">GM</div><span>{admin.email}</span><button className="logout-button" onClick={onLogout}>Đăng xuất</button></div></div>
+          <div className="topbar-right"><span className="demo-label"><i /> {liveState === "live" && isLivePage ? "CTXD · READ ONLY" : "DỮ LIỆU MINH HỌA"}</span><div className="topbar-divider" /><button className="icon-button" onClick={() => notify("Chưa kết nối hệ thống thông báo.")} aria-label="Thông báo">♧</button><div className="topbar-user"><div className="mini-avatar">GM</div><span>{admin.email}</span><button className="logout-button" onClick={onLogout}>Đăng xuất</button></div></div>
         </header>
 
         <div className="admin-content">
-          <div className="page-heading"><div><div className="eyebrow">{meta.eyebrow}</div><h1>{meta.title}</h1><p>{meta.subtitle}</p></div><div className="heading-actions"><span className="date-chip">◷ &nbsp; {new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium" }).format(new Date())}</span><button className="outline-button" onClick={() => { if (page === "players" || page === "roulette" || page === "vip") setRefreshKey((key) => key + 1); else notify("Phân hệ này chưa có adapter dữ liệu trực tiếp."); }}>↻ &nbsp; Làm mới</button></div></div>
-          <div className="demo-warning"><span>ⓘ</span><div><strong>{liveState === "live" && (page === "players" || page === "roulette" || page === "vip") ? "Đã kết nối dữ liệu CTXD chỉ đọc" : "Chế độ dữ liệu minh họa"}</strong><p>{liveState === "live" && (page === "players" || page === "roulette" || page === "vip") ? `Nguồn: ${liveServerLabel}. Chỉ đọc dữ liệu; mọi thao tác thay đổi vẫn bị khóa.` : "Các phân hệ chưa có adapter đã xác minh vẫn dùng dữ liệu mẫu. Không có thao tác ghi vào database game gốc."}</p></div><span className="warning-tag">{liveState === "live" && (page === "players" || page === "roulette" || page === "vip") ? "LIVE · READ ONLY" : "DEMO"}</span></div>
-          {liveState === "unavailable" && (page === "players" || page === "roulette" || page === "vip") && <div className="live-error" role="status">{liveError} Đang hiển thị dữ liệu mẫu để giữ giao diện hoạt động.</div>}
+          <div className="page-heading"><div><div className="eyebrow">{meta.eyebrow}</div><h1>{meta.title}</h1><p>{meta.subtitle}</p></div><div className="heading-actions"><span className="date-chip">◷ &nbsp; {new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium" }).format(new Date())}</span><button className="outline-button" onClick={() => { if (isLivePage) setRefreshKey((key) => key + 1); else notify("Phân hệ này chưa có adapter dữ liệu trực tiếp."); }}>↻ &nbsp; Làm mới</button></div></div>
+          <div className="demo-warning"><span>ⓘ</span><div><strong>{liveState === "live" && isLivePage ? "Đã kết nối dữ liệu CTXD chỉ đọc" : "Chế độ dữ liệu minh họa"}</strong><p>{liveState === "live" && isLivePage ? `Nguồn: ${liveServerLabel}. Chỉ đọc dữ liệu; mọi thao tác thay đổi vẫn bị khóa.` : "Các phân hệ chưa có adapter đã xác minh vẫn dùng dữ liệu mẫu. Không có thao tác ghi vào database game gốc."}</p></div><span className="warning-tag">{liveState === "live" && isLivePage ? "LIVE · READ ONLY" : "DEMO"}</span></div>
+          {liveState === "unavailable" && isLivePage && <div className="live-error" role="status">{liveError} Đang hiển thị dữ liệu mẫu để giữ giao diện hoạt động.</div>}
 
           {page === "overview" && <Overview onNavigate={selectPage} />}
           {page === "servers" && <Servers onNotify={notify} />}
           {page === "audit" && <Audit />}
           {(page === "players" || page === "roulette" || page === "month" || page === "chariot" || page === "vip") && <section className="data-section">
-            <div className="section-toolbar"><div><h2>{page === "players" ? "Danh sách nhân vật" : meta.title}</h2><p>{liveState === "live" && (page === "players" || page === "roulette" || page === "vip") ? `${liveTotal.toLocaleString("vi-VN")} bản ghi · ${liveServerLabel} · nguồn CTXD chỉ đọc` : `${filteredRows.length} bản ghi mẫu phù hợp · chưa có dữ liệu CTXD`}</p></div><div className="toolbar-actions"><div className="search-box"><span>⌕</span><input value={query} onChange={(e) => { setQuery(e.target.value); setPageNumber(1); }} placeholder="Tìm theo tên hoặc ID..." /></div>{liveState !== "live" && <select value={serverFilter} onChange={(e) => { setServerFilter(e.target.value); setPageNumber(1); }}><option>Tất cả máy chủ</option><option>S1</option><option>S2</option><option>S3</option></select>}<button className="gold-button" onClick={exportRows}>⇩ <span>Xuất CSV</span></button></div></div>
+            <div className="section-toolbar"><div><h2>{page === "players" ? "Danh sách nhân vật" : meta.title}</h2><p>{liveState === "live" && isLivePage ? `${liveTotal.toLocaleString("vi-VN")} bản ghi · ${liveServerLabel} · nguồn CTXD chỉ đọc` : `${filteredRows.length} bản ghi mẫu phù hợp · chưa có dữ liệu CTXD`}</p></div><div className="toolbar-actions"><div className="search-box"><span>⌕</span><input value={query} onChange={(e) => { setQuery(e.target.value); setPageNumber(1); }} placeholder="Tìm theo tên hoặc ID..." /></div>{liveState !== "live" && <select value={serverFilter} onChange={(e) => { setServerFilter(e.target.value); setPageNumber(1); }}><option>Tất cả máy chủ</option><option>S1</option><option>S2</option><option>S3</option></select>}<button className="gold-button" onClick={exportRows}>⇩ <span>Xuất CSV</span></button></div></div>
             <div className="table-wrap"><table><thead><tr>{columns[page].map((col) => <th key={col.key}>{col.label}</th>)}<th>THAO TÁC</th></tr></thead><tbody>
-              {visibleRows.map((row, index) => <tr key={String(row.id) + index}>{columns[page].map((col) => <td key={col.key}>{col.key === "status" || col.key === "state" ? <Status value={row[col.key]} /> : col.key === "vip" ? <span className="vip-value">✦ {row[col.key]}</span> : <span className={col.key === "id" ? "mono" : ""}>{row[col.key]}</span>}</td>)}<td><button className="row-action" onClick={() => { setSelectedRow(row); setSelectedRowIsLive(liveState === "live" && (page === "players" || page === "roulette" || page === "vip")); }}>Chi tiết ↗</button></td></tr>)}
+              {visibleRows.map((row, index) => <tr key={String(row.id) + index}>{columns[page].map((col) => <td key={col.key}>{col.key === "status" || col.key === "state" ? <Status value={row[col.key]} /> : col.key === "vip" ? <span className="vip-value">✦ {row[col.key]}</span> : <span className={col.key === "id" ? "mono" : ""}>{row[col.key]}</span>}</td>)}<td><button className="row-action" onClick={() => { setSelectedRow(row); setSelectedRowIsLive(liveState === "live" && isLivePage); }}>Chi tiết ↗</button></td></tr>)}
               {filteredRows.length === 0 && <tr><td colSpan={columns[page].length + 1} className="empty-cell">{liveState === "loading" ? "Đang tải dữ liệu từ CTXD..." : "Không tìm thấy dữ liệu phù hợp."}</td></tr>}
             </tbody></table></div>
-            <div className="table-footer"><span>Đang hiển thị {resultCount === 0 ? 0 : (safePageNumber - 1) * pageSize + 1}–{Math.min(safePageNumber * pageSize, resultCount)} / {resultCount} bản ghi · {liveState === "live" && (page === "players" || page === "roulette" || page === "vip") ? "CTXD READ ONLY" : "DEMO"}</span><div><button disabled={safePageNumber <= 1} onClick={() => setPageNumber((n) => Math.max(1, n - 1))}>‹</button><button className="current-page">{safePageNumber} / {pageCount}</button><button disabled={safePageNumber >= pageCount} onClick={() => setPageNumber((n) => Math.min(pageCount, n + 1))}>›</button></div></div>
+            <div className="table-footer"><span>Đang hiển thị {resultCount === 0 ? 0 : (safePageNumber - 1) * pageSize + 1}–{Math.min(safePageNumber * pageSize, resultCount)} / {resultCount} bản ghi · {liveState === "live" && isLivePage ? "CTXD READ ONLY" : "DEMO"}</span><div><button disabled={safePageNumber <= 1} onClick={() => setPageNumber((n) => Math.max(1, n - 1))}>‹</button><button className="current-page">{safePageNumber} / {pageCount}</button><button disabled={safePageNumber >= pageCount} onClick={() => setPageNumber((n) => Math.min(pageCount, n + 1))}>›</button></div></div>
           </section>}
           <footer className="admin-footer"><span>© 2026 TAM QUỐC TRUYỀN KỲ · HOA LINH</span><span>WEB GM FOUNDATION <b>v0.1.0</b></span></footer>
         </div>
@@ -253,7 +255,7 @@ function Overview({ onNavigate }: { onNavigate: (id: PageId) => void }) {
         <p className="source-note">Kết nối database không xác nhận tiến trình Java, trạng thái online hoặc tải CPU/RAM của máy chủ game.</p>
       </section>
       <section className="panel quick-actions"><div className="panel-title"><div><span className="eyebrow">QUICK ACCESS</span><h2>Truy cập nhanh</h2></div></div>
-        {[["players","♙","Tra cứu người chơi","Dữ liệu player chỉ đọc"],["roulette","◉","Vòng quay","Tổng lượt và lượt còn lại"],["vip","✦","Quản lý VIP","Hiện vẫn là giao diện demo"],["month","▣","Thẻ tháng","Chưa kết nối adapter"]].map(([id,icon,title,desc]) => <button className="quick-link" key={id} onClick={() => onNavigate(id as PageId)}><span className="quick-icon">{icon}</span><span><strong>{title}</strong><small>{desc}</small></span><b>→</b></button>)}
+        {[["players","♙","Tra cứu người chơi","Dữ liệu player chỉ đọc"],["roulette","◉","Vòng quay","Tổng lượt và lượt còn lại"],["vip","✦","Quản lý VIP","Tra cứu cấp VIP từ player"],["month","▣","Thẻ tháng","Chưa kết nối adapter"]].map(([id,icon,title,desc]) => <button className="quick-link" key={id} onClick={() => onNavigate(id as PageId)}><span className="quick-icon">{icon}</span><span><strong>{title}</strong><small>{desc}</small></span><b>→</b></button>)}
       </section>
     </div>
     <section className="panel activity-panel"><div className="panel-title"><div><span className="eyebrow">ADMIN AUDIT</span><h2>Nhật ký quản trị</h2></div><button className="text-link" onClick={() => onNavigate("audit")}>Mở nhật ký →</button></div>

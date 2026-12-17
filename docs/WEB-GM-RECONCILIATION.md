@@ -147,3 +147,14 @@ Chỉ xem xét từng thao tác sau khi đã có đặc tả: quyền, validatio
 - Player lookup và roulette lookup đọc từ nguồn đã xác minh.
 - Audit log là dữ liệu backend append-only.
 - Chưa có mutation nào được mở khi chưa có đặc tả side-effect Java/cache/push.
+
+
+## 5. Month-card and Chariot read-only adapters
+
+The packaged HT source and SQL snapshot have now been checked directly:
+
+- Month page: HT lists all rows from `player`, then fetches month-card information separately by player ID. The adapter preserves the player-list behavior and adds the associated card metadata. Since the source table has no unique key on `player_id` and HT `find()` has no explicit ordering, the adapter selects the lowest `vid` deterministically and includes the number of rows for that player.
+- Chariot page: HT joins `player_chariot.unique_id` to `player.unique_id`, filters `improvement_lv=50`, and returns `bag_vid`, `star_lv`, `improvement_lv` and three aptitude fields. The adapter follows this read path and does not expose the HT action that changes aptitudes to 1200.
+- Both pages now use server-side pagination/search, refresh, CSV export and LIVE READ ONLY detail view. Demo rows remain only as fallback when the CTXD reader is unavailable.
+
+The bundled SQL is a 2020 snapshot. Validate it against the deployed database and confirm DB/PHP timezone alignment before connecting. No game database has been modified.

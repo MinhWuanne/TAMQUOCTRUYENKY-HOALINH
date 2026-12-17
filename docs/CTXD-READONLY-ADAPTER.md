@@ -7,7 +7,10 @@ This document describes the first Web GM adapters that read original CTXD data. 
 ## Source evidence
 
 ### HT controller/model
-- `source/ht/application/index/controller/User.php` calls UserModel for list/status/name search.
+- `package/qqsg/127.0.0.1/ht/application/index/controller/Month.php` and `model/Month.php`: list all players, search by player name, and fetch month-card details by player ID. `idData()` uses `find()` without explicit ordering; `editMonth()` blocks reactivation while the 7/30-day period remains positive, then inserts or updates the card row.
+- `package/qqsg/127.0.0.1/ht/application/index/controller/Car.php` and `model/Car.php`: join `player_chariot` to `player` on `unique_id`, filter `improvement_lv = 50`, and search by player name. The write action sets all three aptitudes to 1200 and is not ported.
+- `package/qqsg/127.0.0.1/ht/application/index/controller/Vip.php` and `model/Vip.php`: list/search `player`; `editnew()` updates `player.vip_lv` and is not ported.
+- `package/qqsg/127.0.0.1/ht/application/index/controller/User.php` calls UserModel for list/status/name search.
 - `source/ht/application/index/model/User.php` reads `player`, sorts by `player_id DESC`, and searches `player_name LIKE %name%`.
 - `source/ht/application/index/controller/Qs.php` exposes roulette list and name search.
 - `source/ht/application/index/model/Qs.php` joins `turntable_info a` to `player b` on `b.player_id = a.player_id`; returns player name, `total_times`, `has_times`, and player ID.
@@ -17,6 +20,9 @@ File: `package/qqsg/空数据库/s1.sql`
 
 - `player`: `player_id INT`, `player_name VARCHAR(20)`, `player_lv INT`, `status INT`, `vip_lv INT`, `force_id INT`; primary key on `player_id`; indexes include `player_name`, `vip_lv`, `force_id`.
 - `turntable_info`: `player_id INT`, `total_times INT`, `day_times INT`, `has_times INT`; unique key on `player_id`.
+- `player_month_card`: `vid` primary key, `player_id`, `card_id`, `last_active_date`, `last_receive_date`. There is no unique key on `player_id`, so multiple records can exist.
+- `player_chariot`: `bag_vid` primary key, `unique_id`, `star_lv`, `improvement_lv`, `att_aptitude`, `def_aptitude`, `hp_aptitude`.
+- `server_config`: `id` primary key and nullable `time` (Unix timestamp).
 
 This is the schema bundled with the research package. It must be compared with the actual deployed database before connecting.
 
@@ -26,6 +32,18 @@ This is the schema bundled with the research package. It must be compared with t
 - Requires GM session and `vip.read`.
 - Reads `player_id`, `player_name`, `player_lv`, `vip_lv`, and `force_id` from the verified `player` table.
 - The VIP level is a read-only player field. This endpoint does not implement VIP grants or changes.
+
+### GET /api/admin/month
+- Requires GM session and `month.read`.
+- Reproduces the HT player listing/search from `player`, then reads the lowest-`vid` month-card row per player. Returns card type, activation/last-receive dates, remaining days and total card-row count.
+- Original HT `find()` has no explicit order; selecting the lowest `vid` makes this deterministic. Review players with multiple card rows before operational use.
+- Remaining days use MySQL `CURDATE()`/`DATEDIFF`; verify database/PHP timezone alignment on the target host.
+- No activation or edit operation is exposed.
+
+### GET /api/admin/chariot
+- Requires GM session and `chariot.read`.
+- Joins `player_chariot.unique_id` to `player.unique_id`, filters `improvement_lv = 50`, and returns bag VID, star level and attack/defense/HP aptitude values.
+- Search is by player name or bag VID. The HT action that sets aptitudes to 1200 is intentionally not exposed.
 
 ### GET /api/admin/server-config
 - Requires GM session and `servers.read`.
@@ -68,4 +86,4 @@ Do not use the game server's privileged DB account. Enforce grants and network r
 
 ## Deferred modules
 
-Month-card and chariot endpoints are intentionally not exposed yet. The current research repository does not contain their complete HT controller/model implementation and the deployed schema has not been verified. The previous draft SQL assumptions were removed rather than treating guessed columns or joins as production contracts.
+Month-card and chariot read endpoints are now implemented from the packaged HT controller/model and `s1.sql` schema snapshot. The actual deployed database still needs schema validation before the reader connection is enabled. No write operations are exposed.

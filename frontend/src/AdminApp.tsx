@@ -47,14 +47,14 @@ const data: Record<Exclude<PageId, "overview" | "players" | "servers" | "audit">
     { id: "100005", name: "Phượng Minh", total: 47, available: 0, server: "S3 · Xích Bích" },
   ],
   month: [
-    { id: "100001", name: "Long Hổ", card: "30 ngày", activated: "2026-12-01", expires: "2026-12-31", state: "Còn hạn" },
-    { id: "100002", name: "Thanh Vân", card: "7 ngày", activated: "2026-11-20", expires: "2026-11-27", state: "Hết hạn" },
-    { id: "100003", name: "Vô Danh", card: "30 ngày", activated: "2026-12-10", expires: "2027-01-09", state: "Còn hạn" },
+    { id: "100001", name: "Long Hổ", server: "S1 · Hoa Linh", card: "30 ngày", activated: "2026-12-01", expires: "2026-12-31", state: "Còn hạn" },
+    { id: "100002", name: "Thanh Vân", server: "S1 · Hoa Linh", card: "7 ngày", activated: "2026-11-20", expires: "2026-11-27", state: "Hết hạn" },
+    { id: "100003", name: "Vô Danh", server: "S2 · Khai Nguyên", card: "30 ngày", activated: "2026-12-10", expires: "2027-01-09", state: "Còn hạn" },
   ],
   chariot: [
-    { id: "CH-001", name: "Long Hổ", vehicle: "Xích Thố", level: 50, attack: 1180, defense: 1160, hp: 1200 },
-    { id: "CH-002", name: "Thanh Vân", vehicle: "的 Lư", level: 50, attack: 1200, defense: 1200, hp: 1190 },
-    { id: "CH-003", name: "Vô Danh", vehicle: "爪 Hoàng Phi Điện", level: 50, attack: 1170, defense: 1200, hp: 1200 },
+    { id: "CH-001", name: "Long Hổ", server: "S1 · Hoa Linh", vehicle: "Xích Thố", level: 50, attack: 1180, defense: 1160, hp: 1200 },
+    { id: "CH-002", name: "Thanh Vân", server: "S1 · Hoa Linh", vehicle: "Đích Lư", level: 50, attack: 1200, defense: 1200, hp: 1190 },
+    { id: "CH-003", name: "Vô Danh", server: "S2 · Khai Nguyên", vehicle: "Hoàng Phi Điện", level: 50, attack: 1170, defense: 1200, hp: 1200 },
   ],
   vip: [
     { id: "100001", name: "Long Hổ", vip: 8, server: "S1 · Hoa Linh", level: 86 },

@@ -78,7 +78,7 @@ function Status({ value }: { value: string | number }) {
   return <span className={`status-pill ${kind}`}><i />{v}</span>;
 }
 
-export default function AdminApp() {
+export default function AdminApp({ admin, onLogout }: { admin: { displayName: string; email: string; role: string }; onLogout: () => void }) {
   const [page, setPage] = useState<PageId>("overview");
   const [query, setQuery] = useState("");
   const [serverFilter, setServerFilter] = useState("Tất cả máy chủ");
@@ -129,7 +129,7 @@ export default function AdminApp() {
           <div className="brand-copy"><strong>TAM QUỐC</strong><small>TRUYỀN KỲ · GM CONSOLE</small></div>
           <button className="sidebar-toggle" onClick={() => setCollapsed(!collapsed)} aria-label="Thu gọn menu">☰</button>
         </div>
-        <div className="admin-profile"><div className="profile-avatar">GM</div><div className="profile-copy"><strong>Quản trị viên</strong><small>Quyền quản trị hệ thống</small></div><span className="online-dot" /></div>
+        <div className="admin-profile"><div className="profile-avatar">GM</div><div className="profile-copy"><strong>{admin.displayName}</strong><small>{admin.role}</small></div><span className="online-dot" /></div>
         <nav className="admin-nav">
           {nav.map((group) => <div className="nav-group" key={group.group}>
             <div className="nav-caption">{group.group}</div>
@@ -142,7 +142,7 @@ export default function AdminApp() {
       <main className="admin-main">
         <header className="admin-topbar">
           <div className="breadcrumb">HỆ THỐNG <span>/</span> {meta.eyebrow}</div>
-          <div className="topbar-right"><span className="demo-label"><i /> DỮ LIỆU MINH HỌA</span><div className="topbar-divider" /><button className="icon-button" onClick={() => notify("Chưa kết nối hệ thống thông báo.")} aria-label="Thông báo">♧</button><div className="topbar-user"><div className="mini-avatar">GM</div><span>Admin</span></div></div>
+          <div className="topbar-right"><span className="demo-label"><i /> DỮ LIỆU MINH HỌA</span><div className="topbar-divider" /><button className="icon-button" onClick={() => notify("Chưa kết nối hệ thống thông báo.")} aria-label="Thông báo">♧</button><div className="topbar-user"><div className="mini-avatar">GM</div><span>{admin.email}</span><button className="logout-button" onClick={onLogout}>Đăng xuất</button></div></div>
         </header>
 
         <div className="admin-content">
@@ -203,7 +203,28 @@ function Servers({ onNotify }: { onNotify: (message: string) => void }) {
   </div></section>;
 }
 function Audit() {
-  return <section className="data-section"><div className="section-toolbar"><div><h2>Sự kiện hệ thống</h2><p>Nhật ký minh họa, chưa phải audit log từ backend.</p></div><span className="readonly-tag">READ ONLY</span></div><div className="audit-list">
-    {[["10:42:18","ADMIN_LOGIN","Quản trị viên","Đăng nhập vào GM Console","Thành công"],["10:18:06","SERVER_STATUS_CHECK","System","Kiểm tra trạng thái S1, S2, S3","Thành công"],["09:56:31","VIP_LIST_VIEW","Quản trị viên","Mở trang quản lý VIP","Thành công"],["09:31:12","PLAYER_SEARCH","Quản trị viên","Tra cứu nhân vật mẫu","Thành công"]].map((a) => <div className="audit-row" key={a[0]}><time>{a[0]}</time><code>{a[1]}</code><strong>{a[2]}</strong><span>{a[3]}</span><Status value={a[4]} /></div>)}
-  </div></section>;
+  const [events, setEvents] = useState<Array<{ id: string; action: string; displayName: string | null; email: string | null; ipAddress: string | null; createdAt: string }>>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    fetch("/api/admin/audit", { credentials: "include" })
+      .then(async (response) => {
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(body.message || "Không thể tải nhật ký quản trị.");
+        return body.events as typeof events;
+      })
+      .then((items) => { if (active) setEvents(items); })
+      .catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "Lỗi không xác định."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+  return <section className="data-section"><div className="section-toolbar"><div><h2>Sự kiện hệ thống</h2><p>Nhật ký xác thực được ghi trong cơ sở dữ liệu GM riêng.</p></div><span className="readonly-tag">AUDIT · READ ONLY</span></div>
+    {loading && <div className="empty-cell">Đang tải nhật ký...</div>}
+    {!loading && error && <div className="admin-inline-error">{error}</div>}
+    {!loading && !error && events.length === 0 && <div className="empty-cell">Chưa có sự kiện quản trị.</div>}
+    {!loading && !error && events.length > 0 && <div className="audit-list">
+      {events.map((event) => <div className="audit-row" key={event.id}><time>{new Date(event.createdAt).toLocaleString("vi-VN")}</time><code>{event.action}</code><strong>{event.displayName || "Tài khoản đã xóa"}</strong><span>{event.email || "—"} · IP {event.ipAddress || "không xác định"}</span><Status value="Đã ghi nhận" /></div>)}
+    </div>}
+  </section>;
 }

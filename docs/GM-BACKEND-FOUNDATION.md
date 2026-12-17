@@ -52,6 +52,7 @@ The bootstrap command inserts one SUPER_ADMIN and intentionally fails if that em
 - `GET /api/admin/auth/me`: current GM identity and effective permissions.
 - `GET /api/admin/health`: protected GM database health check.
 - `GET /api/admin/players`: intentionally returns HTTP 501 until a verified CTXD read adapter is implemented.
+- `GET /api/admin/audit`: returns the latest 100 authentication audit events; requires `audit.read`.
 
 ## Roles / Vai trò
 
@@ -68,11 +69,14 @@ The role-permission map is currently code-defined. A later phase should add a de
 - Passwords use Node.js scrypt with random salts.
 - GM login is mounted under the existing API auth rate limiter.
 - Audit currently records successful GM login/logout. Sensitive game-data mutations are not implemented.
-- Before production: add CSRF/origin validation, MFA, session revocation on password/role change, login-failure audit, and automated security tests.
+- Browser-origin validation is applied to GM login/logout when an Origin header is present; the session cookie is SameSite=Strict and HttpOnly.
+- Before production: add MFA, session revocation on password/role change, login-failure audit, automated security tests, and review proxy/IP trust.
 - Do not expose the admin API publicly until HTTPS, reverse-proxy trust configuration, rate limiting, and origin policy are reviewed.
 
 ## Not implemented yet / Chưa triển khai
 
+- The GM login screen and session restore/logout flow use the separate GM API.
+- The audit screen reads authentication events from the dedicated GM database.
 - No live CTXD player/VIP/month/roulette/chariot queries.
 - No GM write operations.
 - No server process controls or Java gateway integration.

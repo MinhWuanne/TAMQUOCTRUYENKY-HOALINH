@@ -1,41 +1,52 @@
 # Admin delivery status
 
-## Delivered in this iteration
+## Delivered
 
 ### Admin frontend
-- Kept the GM-first application entry point and existing eight navigation sections.
-- Kept the demo-only warning visible; no mock value is represented as live server data.
-- Added client-side pagination (5 rows per page) to the player, roulette, month-card, chariot and VIP tables.
-- Pagination resets when changing page, search text or server filter.
-- Added CSV export for the currently filtered demo records. Export filenames include `demo`.
-- Added a record detail dialog that explicitly identifies the selected row as demo data.
-- Replaced the hard-coded calendar date with the browser's current local date.
-- Added responsive styling for the detail dialog.
+- GM login screen uses the dedicated /api/admin/auth/login endpoint; player credentials are not accepted by the GM identity store.
+- Session restoration uses /api/admin/auth/me; logout invalidates the server-side GM session.
+- The authenticated header displays the actual GM display name, email and role.
+- The eight existing Admin sections remain available as the navigation shell.
+- Player, VIP, month-card, roulette, chariot, dashboard and server values remain explicitly marked demo data.
+- Player/VIP/month/roulette/chariot tables retain search, server filter, pagination, CSV export and demo-only detail dialog.
+- The audit screen now reads the latest 100 authentication audit events from the dedicated GM database.
+- Login/logout POST endpoints validate the browser Origin when the header is present; GM cookie is HttpOnly and SameSite=Strict.
 
-## Explicitly not delivered / not safe to enable yet
+### Admin backend
+- Separate ADMIN_DATABASE_URL, isolated from the player prototype DATABASE_URL.
+- GM user/session/audit schema under backend/migrations/gm/001_admin_schema.sql.
+- Password hashing with scrypt, random session tokens with SHA-256 token hashes, 8-hour server-side sessions.
+- Backend-enforced role permissions for SUPER_ADMIN, ADMIN, OPERATOR and VIEWER.
+- Protected endpoints: auth login/logout/me, GM database health, read-only audit.
+- /api/admin/players deliberately returns HTTP 501 until a verified CTXD adapter exists.
+- Bootstrap command creates the first SUPER_ADMIN; setup is documented in GM-BACKEND-FOUNDATION.md.
 
-- GM operator login, session management and RBAC.
-- Admin-specific API namespace and database schema.
-- Connection to the original CTXD MySQL schema.
-- Live player/roulette/VIP/month/chariot queries.
-- Live server process health, player online counts, load metrics or configuration editing.
-- Persistent append-only GM audit events.
-- Any write operation against original player, VIP, month-card, roulette, chariot or server configuration tables.
+## Explicitly not delivered / not safe to enable
 
-The current backend authentication is for prototype player accounts. It must not be reused as GM authentication. The existing `DATABASE_URL` may point to the prototype schema; it has not been verified as the original CTXD database. The legacy HT GM source has direct multi-table mutations and counter updates whose transaction, Java cache and push effects are not yet established.
+- No connection to the original CTXD MySQL database or original ThinkPHP GM tables.
+- No live player, VIP, month-card, roulette or chariot queries. All those pages still show demo records.
+- No live dashboard counts, online player counts, JVM health, server load or server configuration reads.
+- No player lock/unlock, nation change, VIP edit, month-card activation, roulette counter edit, chariot edit, server restart or configuration write.
+- No administrator management screen or self-service role assignment.
+- Audit currently records successful GM login/logout only; it does not yet record failed login attempts or game-data mutations.
+- No MFA, automated GM-auth integration/security test suite, or production reverse-proxy trust review.
 
-## Acceptance checklist before enabling real GM data
+The legacy HT GM source contains multi-table and counter mutations whose transaction, online-state, Java cache/push and rollback behavior are not fully established. Do not port those mutations directly.
 
-1. Create a separate GM operator identity and session store, independent from player accounts.
-2. Enforce RBAC in backend middleware for every Admin endpoint.
-3. Add CSRF/origin protection for cookie-authenticated write endpoints.
-4. Add append-only audit records for authentication and every privileged action.
-5. Create a separate, least-privilege read-only DB connection for original CTXD data.
-6. Confirm table/column definitions against the original SQL and deployed server version.
-7. Implement and compare read-only player and roulette queries against HT GM.
-8. Add integration tests using a disposable database snapshot.
-9. Only then plan mutations individually, with transaction, online-state, cache/push, rollback and audit semantics.
+## Required setup before testing GM login
 
-## Local verification required
+1. Create a dedicated empty MySQL database for GM administration.
+2. Apply only backend/migrations/gm/001_admin_schema.sql to that dedicated database.
+3. Configure ADMIN_DATABASE_URL and CLIENT_ORIGIN in the backend environment.
+4. Set GM_BOOTSTRAP_EMAIL, GM_BOOTSTRAP_PASSWORD (12–128 characters) and GM_BOOTSTRAP_NAME temporarily.
+5. Run npm run gm:bootstrap -w backend once, then remove the bootstrap password from the environment.
+6. Start the backend and frontend; sign in using the GM bootstrap identity.
 
-Run `npm run build` and inspect the Admin UI at desktop and mobile widths. This repository update is not a claim that original CTXD data is connected or that production GM authentication is ready.
+Never point ADMIN_DATABASE_URL or the GM migration at the original CTXD game database. Never commit .env or credentials.
+
+## Verification
+
+- GitHub Actions Validate Battle Engine passed for commit 6bca1e18aea4da09591beef179a1e8c15bfa351c: npm install, typecheck, build and backend tests.
+- Local verification after pulling this delivery is still required.
+- Live GM login/audit cannot be exercised until the separate GM database has been provisioned and migrated.
+- Inspect the UI at desktop and mobile widths after local build.

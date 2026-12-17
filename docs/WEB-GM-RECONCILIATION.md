@@ -2,7 +2,7 @@
 
 **Nhánh đối chiếu:** `fix/army-formation-foundation`  
 **Phạm vi:** Web GM hiện có và phần HT GM gốc đã được đưa vào repo nghiên cứu.  
-**Kết luận:** Web GM hiện là UI foundation dùng dữ liệu minh họa. Chưa có Admin API thật, chưa xác thực nhân viên GM và chưa kết nối database gốc.
+**Kết luận:** Web GM hiện có GM login/session/RBAC và audit xác thực trên database GM riêng. Các trang nghiệp vụ game vẫn dùng dữ liệu minh họa; chưa kết nối database CTXD gốc, Java server hoặc ThinkPHP GM.
 
 ## Tình trạng triển khai Admin mới nhất
 
@@ -12,15 +12,23 @@ Các hạng mục UI đã bổ sung trong đợt gần nhất và những phần
 
 | Thành phần | Trạng thái đã xác minh | Kết luận |
 |---|---|---|
-| `frontend/src/App.tsx` | Chỉ render `AdminApp` | Entry point GM đúng hướng |
-| `frontend/src/AdminApp.tsx` | 8 phân hệ, bảng/search/filter demo, thao tác toast | Chưa gọi API |
+| `frontend/src/App.tsx` | Render `AdminAuthGate`; chỉ mở `AdminApp` sau khi xác minh phiên GM | Entry point có đăng nhập riêng |
+| `frontend/src/AdminApp.tsx` | 8 phân hệ; bảng nghiệp vụ vẫn demo; audit gọi Admin API | Không coi số liệu demo là live |
 | `frontend/src/admin.css` | Giao diện GM responsive | Có thể tiếp tục hoàn thiện UI |
-| `backend/src/server.ts` | Express, CORS, Helmet, rate limit, health check | Khung server dùng chung |
+| `backend/src/server.ts` | Express, CORS, Helmet, rate limit, health check, mount `/api/admin` | Admin API tách namespace player |
 | `backend/src/auth.ts` | Đăng ký/đăng nhập tài khoản người chơi bằng `accounts` và `auth_sessions` | Không phải GM operator auth; không tái sử dụng cho quản trị |
-| `backend/src/routes.ts` | API gameplay người chơi; các route được bảo vệ bởi `requireAuth` | Không có namespace `/api/admin` |
+| `backend/src/routes.ts` | API gameplay người chơi; các route được bảo vệ bởi `requireAuth` | Không dùng player auth cho GM |
 | `backend/src/db.ts` | MySQL pool lấy từ `DATABASE_URL` | Chưa chứng minh đang trỏ đến DB gốc |
 | `backend/migrations/001-018` | Schema prototype cho account/character/gameplay/world | Không chạy các migration này lên DB CTXD gốc |
-| Audit | Trang audit dùng mảng dữ liệu minh họa | Chưa có audit store/API GM |
+| GM audit | Trang audit đọc tối đa 100 sự kiện từ GM DB; hiện ghi login/logout thành công | Chưa ghi failed login hoặc mutation nghiệp vụ |
+
+### Xác thực GM
+
+- Tài khoản GM nằm trong database riêng qua ADMIN_DATABASE_URL, không dùng bảng accounts của prototype.
+- Cookie gm_session là HttpOnly, SameSite=Strict, thời hạn 8 giờ; token thô không lưu trong database.
+- RBAC được kiểm tra ở backend cho từng endpoint. VIEWER không có audit.read.
+- Browser Origin được kiểm tra với CLIENT_ORIGIN trên login/logout khi request có Origin.
+- GM migration chỉ được áp dụng trên database GM riêng; tuyệt đối không chạy trên database CTXD gốc.
 
 ## 2. Đối chiếu từng phân hệ
 
@@ -70,7 +78,14 @@ Inventory trước đó ghi nhận:
 
 Đây mới là kết quả rà soát sơ bộ; source đầy đủ chưa có trong repo nghiên cứu GitHub tại thời điểm đối chiếu này. Không tự suy diễn tên cột, công thức, thời hạn, điều kiện hoặc transaction.
 
-## 4. Kế hoạch hoàn thiện theo thứ tự an toàn
+## 4. Trạng thái tích hợp hiện tại
+
+- Đã có màn hình login, restore session, logout, backend role checks và trang audit xác thực.
+- Dashboard, player, VIP, month card, roulette, chariot và server/config vẫn hiển thị dữ liệu demo.
+- GET /api/admin/players trả HTTP 501 có chủ đích cho tới khi schema CTXD và read adapter được xác minh.
+- Chưa có thao tác ghi nào vào database game gốc.
+
+## 5. Kế hoạch hoàn thiện theo thứ tự an toàn
 
 ### Giai đoạn A — hoàn thiện UI nền
 
@@ -100,7 +115,7 @@ Inventory trước đó ghi nhận:
 
 Chỉ xem xét từng thao tác sau khi đã có đặc tả: quyền, validation, transaction, trạng thái online, Java cache/push, rollback, audit và test trên môi trường cô lập.
 
-## 5. Quy tắc không được vi phạm
+## 6. Quy tắc không được vi phạm
 
 - Không kết nối trình duyệt trực tiếp tới MySQL.
 - Không đưa credential DB hoặc legacy GM secret vào frontend.
@@ -109,7 +124,7 @@ Chỉ xem xét từng thao tác sau khi đã có đặc tả: quyền, validatio
 - Không bật mutation chỉ vì HT cũ có nút thao tác.
 - Không coi số liệu hard-code trong `AdminApp.tsx` là trạng thái server thật.
 
-## 6. Tiêu chí hoàn thành đợt Admin foundation
+## 7. Tiêu chí hoàn thành đợt Admin foundation
 
 - UI phân biệt rõ demo/live và có loading/error/empty state.
 - GM operator login/session hoạt động độc lập với player account.

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { adminLogin, adminLogout, adminMe, hashAdminPassword, recordAdminAudit, requireAdminAuth, requireAdminPermission } from "./admin-auth.js";
 import { isAdminDatabaseConfigured, getAdminDb } from "./admin-db.js";
-import type { RowDataPacket } from "mysql2";
+import type { ResultSetHeader, RowDataPacket } from "mysql2";
 import { randomUUID } from "node:crypto";
 import { getCtxdReadOnlyDb, getCtxdServerLabel, isCtxdReadOnlyDatabaseConfigured } from "./ctxd-readonly-db.js";
 
@@ -309,7 +309,7 @@ adminRouter.post("/admins/:id/reset-password", requireSameOrigin, requireAdminAu
   if (id === req.admin!.id) { res.status(400).json({ error: "SELF_PASSWORD_RESET", message: "Không thể đặt lại mật khẩu của chính phiên đang sử dụng." }); return; }
   try {
     const passwordHash = await hashAdminPassword(password);
-    const [result] = await getAdminDb().execute("UPDATE gm_admin_users SET password_hash = ? WHERE id = ?", [passwordHash, id]);
+    const [result] = await getAdminDb().execute<ResultSetHeader>("UPDATE gm_admin_users SET password_hash = ? WHERE id = ?", [passwordHash, id]);
     if (result.affectedRows === 0) { res.status(404).json({ error: "ADMIN_NOT_FOUND" }); return; }
     await getAdminDb().execute("DELETE FROM gm_admin_sessions WHERE admin_user_id = ?", [id]);
     await recordAdminAudit(req.admin!.id, `ADMIN_PASSWORD_RESET:${id}`, req);

@@ -2,6 +2,7 @@ import { Router } from "express";
 import { adminLogin, adminLogout, adminMe, requireAdminAuth, requireAdminPermission } from "./admin-auth.js";
 import { isAdminDatabaseConfigured, getAdminDb } from "./admin-db.js";
 import type { RowDataPacket } from "mysql2";
+import { getCtxdReadOnlyDb, getCtxdServerLabel, isCtxdReadOnlyDatabaseConfigured } from "./ctxd-readonly-db.js";
 
 function requireSameOrigin(req: import("express").Request, res: import("express").Response, next: import("express").NextFunction): void {
   const origin = req.get("origin");
@@ -12,6 +13,35 @@ function requireSameOrigin(req: import("express").Request, res: import("express"
 }
 
 type AuditRow = RowDataPacket & { id: string; action: string; display_name: string | null; email: string | null; ip_address: string | null; created_at: Date };
+type CountRow = RowDataPacket & { total: number };
+type PlayerRow = RowDataPacket & { player_id: number; player_name: string; player_lv: number; status: number; vip_lv: number; force_id: number };
+type RouletteRow = RowDataPacket & { player_id: number; player_name: string; total_times: number; has_times: number };
+
+function pagination(req: import("express").Request): { page: number; limit: number; offset: number } | null {
+  const page = Number(req.query.page ?? 1);
+  const limit = Number(req.query.limit ?? 5);
+  if (!Number.isSafeInteger(page) || page < 1 || page > 100000 ||
+      !Number.isSafeInteger(limit) || limit < 1 || limit > 100) return null;
+  return { page, limit, offset: (page - 1) * limit };
+}
+
+function searchText(req: import("express").Request): string | null {
+  const value = req.query.q;
+  if (value === undefined) return "";
+  if (typeof value !== "string" || value.length > 80) return null;
+  return value.trim();
+}
+
+function requireCtxdReadOnly(res: import("express").Response): boolean {
+  if (!isCtxdReadOnlyDatabaseConfigured()) {
+    res.status(503).json({
+      error: "CTXD_READONLY_DATABASE_NOT_CONFIGURED",
+      message: "Chưa cấu hình tài khoản MySQL chỉ đọc cho database CTXD.",
+    });
+    return false;
+  }
+  return true;
+}
 
 export const adminRouter = Router();
 adminRouter.post("/auth/login", requireSameOrigin, async (req, res, next) => {
@@ -29,16 +59,86 @@ adminRouter.get("/auth/me", (req, res, next) => {
 adminRouter.get("/health", requireAdminAuth, requireAdminPermission("dashboard.read"), async (_req, res, next) => {
   try {
     await getAdminDb().query("SELECT 1");
-    res.json({ status: "ok", service: "gm-admin-api", gmDatabase: "connected", gameDatabase: "not_configured" });
+    let ctxdReadOnly = "not_configured";
+    if (isCtxdReadOnlyDatabaseConfigured()) {
+      try { await getCtxdReadOnlyDb().query("SELECT 1"); ctxdReadOnly = "connected"; }
+      catch { ctxdReadOnly = "disconnected"; }
+    }
+    res.json({ status: "ok", service: "gm-admin-api", gmDatabase: "connected", ctxdReadOnlyDatabase: ctxdReadOnly });
   } catch (error) { next(error); }
 });
 
-// Deliberately unavailable until the original CTXD player schema is mapped and verified.
-adminRouter.get("/players", requireAdminAuth, requireAdminPermission("players.read"), (_req, res) => {
-  res.status(501).json({
-    error: "CTXD_PLAYER_ADAPTER_NOT_CONFIGURED",
-    message: "Chưa kết nối bộ đọc dữ liệu player của CTXD. API này không đọc nhầm schema prototype.",
-  });
+// These adapters issue SELECT statements only and use a separately provisioned CTXD read-only DB account.
+adminRouter.get("/players", requireAdminAuth, requireAdminPermission("players.read"), async (req, res, next) => {
+  const paging = pagination(req);
+  const search = searchText(req);
+  if (!paging || search === null) { res.status(400).json({ error: "INVALID_QUERY", message: "Tham số phân trang hoặc tìm kiếm không hợp lệ." }); return; }
+  if (!requireCtxdReadOnly(res)) return;
+  try {
+    const where = search ? "WHERE player_name LIKE ? OR CAST(player_id AS CHAR) LIKE ?" : "";
+    const params: Array<string | number> = search ? [`%${search}%`, `%${search}%`] : [];
+    const [countRows] = await getCtxdReadOnlyDb().execute<CountRow[]>(`SELECT COUNT(*) AS total FROM player ${where}`, params);
+    const [rows] = await getCtxdReadOnlyDb().execute<PlayerRow[]>(
+      `SELECT player_id, player_name, player_lv, status, vip_lv, force_id
+       FROM player ${where}
+       ORDER BY player_id DESC LIMIT ? OFFSET ?`,
+      [...params, paging.limit, paging.offset],
+    );
+    const serverLabel = getCtxdServerLabel();
+    res.json({
+      source: "CTXD_READ_ONLY",
+      serverLabel,
+      page: paging.page,
+      pageSize: paging.limit,
+      total: Number(countRows[0]?.total ?? 0),
+      items: rows.map((row) => ({
+        id: row.player_id,
+        name: row.player_name,
+        server: serverLabel,
+        level: row.player_lv,
+        vip: row.vip_lv,
+        nation: row.force_id === 1 ? "Ngụy" : row.force_id === 2 ? "Thục" : row.force_id === 3 ? "Ngô" : "Chưa phân quốc",
+        status: row.status === 1 ? "Bị khóa" : row.status === 0 ? "Đang mở" : "Không xác định",
+      })),
+    });
+  } catch (error) { next(error); }
+});
+
+adminRouter.get("/roulette", requireAdminAuth, requireAdminPermission("roulette.read"), async (req, res, next) => {
+  const paging = pagination(req);
+  const search = searchText(req);
+  if (!paging || search === null) { res.status(400).json({ error: "INVALID_QUERY", message: "Tham số phân trang hoặc tìm kiếm không hợp lệ." }); return; }
+  if (!requireCtxdReadOnly(res)) return;
+  try {
+    const where = search ? "WHERE p.player_name LIKE ? OR CAST(p.player_id AS CHAR) LIKE ?" : "";
+    const params: Array<string | number> = search ? [`%${search}%`, `%${search}%`] : [];
+    const [countRows] = await getCtxdReadOnlyDb().execute<CountRow[]>(
+      `SELECT COUNT(*) AS total FROM turntable_info t INNER JOIN player p ON p.player_id = t.player_id ${where}`,
+      params,
+    );
+    const [rows] = await getCtxdReadOnlyDb().execute<RouletteRow[]>(
+      `SELECT p.player_id, p.player_name, t.total_times, t.has_times
+       FROM turntable_info t INNER JOIN player p ON p.player_id = t.player_id
+       ${where}
+       ORDER BY p.player_id DESC LIMIT ? OFFSET ?`,
+      [...params, paging.limit, paging.offset],
+    );
+    const serverLabel = getCtxdServerLabel();
+    res.json({
+      source: "CTXD_READ_ONLY",
+      serverLabel,
+      page: paging.page,
+      pageSize: paging.limit,
+      total: Number(countRows[0]?.total ?? 0),
+      items: rows.map((row) => ({
+        id: row.player_id,
+        name: row.player_name,
+        server: serverLabel,
+        total: row.total_times,
+        available: row.has_times,
+      })),
+    });
+  } catch (error) { next(error); }
 });
 
 

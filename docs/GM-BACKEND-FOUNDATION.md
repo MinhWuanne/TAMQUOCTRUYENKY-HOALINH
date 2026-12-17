@@ -82,3 +82,22 @@ The role-permission map is currently code-defined. A later phase should add a de
 - No server process controls or Java gateway integration.
 - No original CTXD database adapter.
 - No claim of compatibility with the original ThinkPHP GM panel.
+
+
+## CTXD read-only adapter (players and roulette)
+
+The optional `CTXD_READONLY_DATABASE_URL` connects to one original CTXD game database using a dedicated MySQL account that has **SELECT privilege only**. It is independent from both `ADMIN_DATABASE_URL` and the prototype `DATABASE_URL`.
+
+- Set `CTXD_SERVER_LABEL` to the server label shown in results (for example, `S1 · Hoa Linh`).
+- The adapter currently reads only the confirmed HT GM fields:
+  - `player`: `player_id`, `player_name`, `player_lv`, `status`, `vip_lv`, `force_id`.
+  - `turntable_info` joined to `player`: `player_id`, `total_times`, `has_times`, `player_name`.
+- Endpoints: `GET /api/admin/players` and `GET /api/admin/roulette`; both require GM authentication and the corresponding read permission.
+- Query parameters: `page` (1-based), `limit` (1–100, default 5), and `q` (up to 80 characters; searches player name or ID).
+- The SQL uses explicit column allow-lists, prepared values, bounded pagination and SELECT statements only.
+- If the read-only URL is absent, endpoints return HTTP 503. They never fall back to the prototype player database.
+- `/api/admin/health` reports the GM database and optional CTXD read-only database status separately.
+
+The checked-in empty schema file `package/qqsg/空数据库/s1.sql` confirms the above table/column names and data types for this package snapshot. This does not prove that a deployed server has the same schema/version. Compare against a backup or metadata from the exact target server before configuring the connection.
+
+**Database grants must enforce read-only access.** Do not rely only on the API code: create a separate MySQL user with SELECT on the required game database/tables, no INSERT/UPDATE/DELETE/DDL/GRANT privileges, and restrict network access to the backend host. Never run migrations against the CTXD database.

@@ -4,6 +4,10 @@
 **Phạm vi:** Web GM hiện có và phần HT GM gốc đã được đưa vào repo nghiên cứu.  
 **Kết luận:** Web GM hiện là UI foundation dùng dữ liệu minh họa. Chưa có Admin API thật, chưa xác thực nhân viên GM và chưa kết nối database gốc.
 
+## Tình trạng triển khai Admin mới nhất
+
+Các hạng mục UI đã bổ sung trong đợt gần nhất và những phần còn chặn tích hợp dữ liệu thật được theo dõi tại [ADMIN-DELIVERY-STATUS.md](./ADMIN-DELIVERY-STATUS.md).
+
 ## 1. Trạng thái kiến trúc hiện tại
 
 | Thành phần | Trạng thái đã xác minh | Kết luận |

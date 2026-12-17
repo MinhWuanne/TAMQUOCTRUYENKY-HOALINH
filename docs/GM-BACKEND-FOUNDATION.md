@@ -2,9 +2,9 @@
 
 ## Status / Trạng thái
 
-This is an isolated GM authentication and authorization foundation. It is not yet connected to the original CTXD player database, Java server, or original ThinkPHP GM tables.
+This is an isolated GM identity/session/audit service. It includes verified read-only adapters for CTXD data and a SUPER_ADMIN-only GM account-management interface. It does not replace the Java game server or original ThinkPHP write workflows.
 
-Đây là nền tảng đăng nhập và phân quyền GM độc lập. Hiện chưa kết nối database người chơi CTXD gốc, Java server hoặc các bảng GM ThinkPHP gốc.
+Đây là dịch vụ danh tính/session/audit GM độc lập, có adapter chỉ đọc cho dữ liệu CTXD đã đối chiếu và giao diện quản lý tài khoản chỉ dành cho SUPER_ADMIN. Dịch vụ này không thay thế Java server hoặc các thao tác ghi của HT ThinkPHP gốc.
 
 ## Database boundary / Ranh giới cơ sở dữ liệu
 
@@ -51,8 +51,12 @@ The bootstrap command inserts one SUPER_ADMIN and intentionally fails if that em
 - `POST /api/admin/auth/logout`: invalidates the GM session.
 - `GET /api/admin/auth/me`: current GM identity and effective permissions.
 - `GET /api/admin/health`: protected GM database health check.
-- `GET /api/admin/players`: intentionally returns HTTP 501 until a verified CTXD read adapter is implemented.
-- `GET /api/admin/audit`: returns the latest 100 authentication audit events; requires `audit.read`.
+- `GET /api/admin/players`, `/vip`, `/month`, `/roulette`, `/chariot`: CTXD read-only adapters; see `CTXD-READONLY-ADAPTER.md`.
+- `GET /api/admin/audit`: returns the latest 100 GM audit events; requires `audit.read`.
+- `GET /api/admin/admins`: lists GM accounts; SUPER_ADMIN only.
+- `POST /api/admin/admins`: creates ADMIN/OPERATOR/VIEWER accounts with a 12–128 character initial password.
+- `PATCH /api/admin/admins/:id/role` and `/status`: updates the role or enabled state of non-SUPER_ADMIN accounts.
+- `POST /api/admin/admins/:id/reset-password`: resets another GM account password and revokes its sessions.
 
 ## Roles / Vai trò
 
@@ -61,30 +65,30 @@ The bootstrap command inserts one SUPER_ADMIN and intentionally fails if that em
 - `OPERATOR`: read-only operational access.
 - `VIEWER`: dashboard and game-data read access.
 
-The role-permission map is currently code-defined. A later phase should add a dedicated administrator management UI and controlled role assignment.
+The role-permission map is code-defined. The GM account-management UI and APIs are restricted to SUPER_ADMIN. SUPER_ADMIN is provisioned through the bootstrap script and cannot be assigned through the UI.
 
 ## Security notes / Ghi chú bảo mật
 
 - GM sessions are separate from player sessions and store only SHA-256 token hashes.
 - Passwords use Node.js scrypt with random salts.
 - GM login is mounted under the existing API auth rate limiter.
-- Audit currently records successful GM login/logout. Sensitive game-data mutations are not implemented.
+- Audit records successful GM login/logout and GM account creation, role changes, status changes and password resets. Failed-login audit and game-data mutations are not implemented.
 - Browser-origin validation is applied to GM login/logout when an Origin header is present; the session cookie is SameSite=Strict and HttpOnly.
-- Before production: add MFA, session revocation on password/role change, login-failure audit, automated security tests, and review proxy/IP trust.
+- Disabling an account or resetting its password revokes its sessions. Role changes take effect on the next request because the current role is reloaded from the database for each authenticated request.
+- Before production: add MFA, failed-login audit, automated security tests, and review proxy/IP trust.
 - Do not expose the admin API publicly until HTTPS, reverse-proxy trust configuration, rate limiting, and origin policy are reviewed.
 
 ## Not implemented yet / Chưa triển khai
 
 - The GM login screen and session restore/logout flow use the separate GM API.
 - The audit screen reads authentication events from the dedicated GM database.
-- No live CTXD player/VIP/month/roulette/chariot queries.
-- No GM write operations.
+- GM account-management writes affect only the separate GM identity database. No write operations to CTXD game tables are enabled.
 - No server process controls or Java gateway integration.
 - No original CTXD database adapter.
 - No claim of compatibility with the original ThinkPHP GM panel.
 
 
-## CTXD read-only adapter (players and roulette)
+## CTXD read-only adapter (Players, VIP, Month, Roulette, Chariot and server opening date)
 
 The optional `CTXD_READONLY_DATABASE_URL` connects to one original CTXD game database using a dedicated MySQL account that has **SELECT privilege only**. It is independent from both `ADMIN_DATABASE_URL` and the prototype `DATABASE_URL`.
 
@@ -92,7 +96,10 @@ The optional `CTXD_READONLY_DATABASE_URL` connects to one original CTXD game dat
 - The adapter currently reads only the confirmed HT GM fields:
   - `player`: `player_id`, `player_name`, `player_lv`, `status`, `vip_lv`, `force_id`.
   - `turntable_info` joined to `player`: `player_id`, `total_times`, `has_times`, `player_name`.
-- Endpoints: `GET /api/admin/players` and `GET /api/admin/roulette`; both require GM authentication and the corresponding read permission.
+  - `player_month_card` joined to the player listing; lowest `vid` is selected deterministically if duplicate player rows exist.
+  - `player_chariot` joined to `player` on `unique_id`, filtered to `improvement_lv=50`.
+  - `server_config.time` for `id=1`, read only to display the opening date.
+- Endpoints: `GET /api/admin/players`, `/vip`, `/month`, `/roulette`, `/chariot`, `/overview` and `/server-config`; all require GM authentication and the corresponding read permission.
 - Query parameters: `page` (1-based), `limit` (1–100, default 5), and `q` (up to 80 characters; searches player name or ID).
 - The SQL uses explicit column allow-lists, prepared values, bounded pagination and SELECT statements only.
 - If the read-only URL is absent, endpoints return HTTP 503. They never fall back to the prototype player database.

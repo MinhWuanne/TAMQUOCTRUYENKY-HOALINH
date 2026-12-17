@@ -67,3 +67,13 @@
 - Month-card rows may be duplicated in the source table. The adapter deterministically selects the lowest `vid` and reports the number of records. Original HT `find()` does not specify an order.
 - Remaining days are calculated with MySQL `DATEDIFF(CURDATE(), DATE(last_active_date))`; verify DB/PHP timezone alignment on the target host.
 - No month-card activation, chariot modification or other game-data write route was added.
+
+
+## GM identity management batch
+
+- Added a SUPER_ADMIN-only GM account page backed by the separate GM identity database.
+- Added list/create, role update, enable/disable and password reset endpoints. New accounts can be ADMIN, OPERATOR or VIEWER; SUPER_ADMIN remains bootstrap-managed and cannot be assigned through the UI.
+- Passwords use the same scrypt format as GM login. Disabling an account and resetting its password revoke all sessions for that account.
+- The API prevents self-disable, self-role-change, self-password-reset and disabling the final active SUPER_ADMIN. Account changes are written to the GM audit table.
+- These actions modify only `gm_admin_users` and `gm_admin_sessions` in the dedicated GM database; they do not write to CTXD game tables.
+- Latest code batch `f641058` passed GitHub Actions on push and pull-request workflows: install, typecheck, build and backend tests. No live database test has been run.

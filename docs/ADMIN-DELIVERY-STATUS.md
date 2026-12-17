@@ -112,3 +112,9 @@ The packaged HT menu exposes User, Qs and Month. VIP and Car have source files b
 - The original package includes three game instances with server IDs 910001/910002/910003 and database names s1/s2/s3. The web app does not hard-code these values.
 - Configure `CTXD_READONLY_SERVERS` and per-key `CTXD_READONLY_DATABASE_URL_<KEY>`, `CTXD_SERVER_LABEL_<KEY>` and optional `CTXD_SERVER_ID_<KEY>` in backend environment. The old single-URL configuration remains supported.
 - `GET /api/admin/server-catalog` exposes only allowlisted IDs/labels/server IDs, never credentials. Data APIs require the selected `server` key when multiple shards are configured.
+
+
+## Shard topology research
+
+- Added `docs/CTXD-SHARD-TOPOLOGY.md` with package evidence for three game instances, per-shard databases/server IDs, shared List/Common services, HT's default S1 database target and the separate runtime opening-time property.
+- Confirmed the packaged HT panel is not automatically multi-shard: its database config points to S1. Production topology must still be verified before configuring environment URLs.

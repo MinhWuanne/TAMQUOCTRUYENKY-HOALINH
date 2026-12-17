@@ -73,3 +73,8 @@ Web GM đã có đăng nhập GM riêng, RBAC, audit, quản lý tài khoản GM
 2. So sánh từng trang Web GM với HT gốc bằng cùng server, bộ lọc và nhân vật; đặc biệt kiểm tra player_month_card có duplicate rows.
 3. Tiếp tục nghiên cứu Java gateway/session/runtime để xác định cách quan sát trạng thái online và side effects.
 4. Chỉ thiết kế write API sau khi có transaction plan, validation, Java cache/push, rollback và audit cho từng nghiệp vụ.
+
+
+## 7. Shard topology evidence
+
+The package-level server mapping is documented in `CTXD-SHARD-TOPOLOGY.md`: three game instances use `s1/s2/s3` with server IDs `910001/910002/910003`; the List service is a separate `qqsg_list` database. HT PHP points to `s1` by default. The Web GM multi-shard registry uses explicit backend allowlisting and does not expose DB credentials to the browser.

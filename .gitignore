@@ -7,4 +7,6 @@ dist
 coverage
 *.log
 .vscode
-\n# TypeScript incremental build cache\n*.tsbuildinfo\n
+
+# TypeScript incremental build cache
+*.tsbuildinfo

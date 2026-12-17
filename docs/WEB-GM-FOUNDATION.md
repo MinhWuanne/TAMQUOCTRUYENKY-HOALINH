@@ -4,6 +4,10 @@
 **Status:** UI foundation, demo data only  
 **Scope:** Initial Web GM shell and integration boundaries
 
+## Related reconciliation
+
+The verified comparison against the original HT GM source, safety findings, and implementation order are maintained in [WEB-GM-RECONCILIATION.md](./WEB-GM-RECONCILIATION.md).
+
 ## 1. Objective
 
 Move the existing CTXD administration capabilities into a browser-based GM console while retaining the original Java server and database as the intended system of record. This is not a rewrite of the gameplay engine.

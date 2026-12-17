@@ -71,3 +71,5 @@
   .detail-dialog { padding: 18px; }
   .detail-grid { grid-template-columns: 1fr; }
 }
+
+.live-error{margin:-10px 0 20px;padding:11px 14px;border:1px solid #b66d5d55;background:#a64f3b12;color:#d99b8d;font-size:10px;line-height:1.6}.logout-button{white-space:nowrap}

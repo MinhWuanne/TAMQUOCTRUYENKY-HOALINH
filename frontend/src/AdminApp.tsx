@@ -3,6 +3,8 @@ import "./admin.css";
 
 type PageId = "overview" | "players" | "roulette" | "month" | "chariot" | "vip" | "servers" | "audit";
 type Row = Record<string, string | number>;
+type LivePage = "players" | "roulette";
+type LivePayload = { source: "CTXD_READ_ONLY"; serverLabel: string; page: number; pageSize: number; total: number; items: Row[] };
 
 const nav: { group: string; items: { id: PageId; label: string; icon: string }[] }[] = [
   { group: "TỔNG QUAN", items: [{ id: "overview", label: "Bảng điều khiển", icon: "◫" }] },
@@ -65,7 +67,7 @@ const data: Record<Exclude<PageId, "overview" | "players" | "servers" | "audit">
 };
 
 const columns: Record<"players" | "roulette" | "month" | "chariot" | "vip", { key: string; label: string }[]> = {
-  players: [{ key: "id", label: "PLAYER ID" }, { key: "name", label: "NHÂN VẬT" }, { key: "server", label: "MÁY CHỦ" }, { key: "nation", label: "QUỐC GIA" }, { key: "level", label: "CẤP" }, { key: "power", label: "CHIẾN LỰC" }, { key: "status", label: "TRẠNG THÁI" }, { key: "vip", label: "VIP" }],
+  players: [{ key: "id", label: "PLAYER ID" }, { key: "name", label: "NHÂN VẬT" }, { key: "server", label: "MÁY CHỦ" }, { key: "nation", label: "QUỐC GIA" }, { key: "level", label: "CẤP" },  { key: "status", label: "TRẠNG THÁI" }, { key: "vip", label: "VIP" }],
   roulette: [{ key: "id", label: "PLAYER ID" }, { key: "name", label: "NHÂN VẬT" }, { key: "server", label: "MÁY CHỦ" }, { key: "total", label: "TỔNG LƯỢT" }, { key: "available", label: "LƯỢT HIỆN CÓ" }],
   month: [{ key: "id", label: "PLAYER ID" }, { key: "name", label: "NHÂN VẬT" }, { key: "card", label: "LOẠI THẺ" }, { key: "activated", label: "NGÀY KÍCH HOẠT" }, { key: "expires", label: "NGÀY HẾT HẠN" }, { key: "state", label: "TRẠNG THÁI" }],
   chariot: [{ key: "id", label: "BAG VID" }, { key: "name", label: "NHÂN VẬT" }, { key: "vehicle", label: "CHIẾN XA" }, { key: "level", label: "CẤP NÂNG" }, { key: "attack", label: "TƯ CHẤT CÔNG" }, { key: "defense", label: "TƯ CHẤT THỦ" }, { key: "hp", label: "TƯ CHẤT HP" }],
@@ -74,7 +76,7 @@ const columns: Record<"players" | "roulette" | "month" | "chariot" | "vip", { ke
 
 function Status({ value }: { value: string | number }) {
   const v = String(value);
-  const kind = v.includes("hoạt động") || v === "Còn hạn" ? "good" : v === "Bị khóa" || v === "Hết hạn" ? "bad" : "muted";
+  const kind = v.includes("hoạt động") || v.includes("mở") || v === "Còn hạn" ? "good" : v === "Bị khóa" || v === "Hết hạn" ? "bad" : "muted";
   return <span className={`status-pill ${kind}`}><i />{v}</span>;
 }
 
@@ -86,30 +88,68 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
   const [collapsed, setCollapsed] = useState(false);
   const [pageNumber, setPageNumber] = useState(1);
   const [selectedRow, setSelectedRow] = useState<Row | null>(null);
+  const [selectedRowIsLive, setSelectedRowIsLive] = useState(false);
+  const [liveRows, setLiveRows] = useState<Row[]>([]);
+  const [liveTotal, setLiveTotal] = useState(0);
+  const [liveServerLabel, setLiveServerLabel] = useState("");
+  const [liveState, setLiveState] = useState<"idle" | "loading" | "live" | "unavailable">("idle");
+  const [liveError, setLiveError] = useState("");
   const pageSize = 5;
   const meta = pageMeta[page];
 
+  useEffect(() => {
+    if (page !== "players" && page !== "roulette") { setLiveState("idle"); return; }
+    const controller = new AbortController();
+    const endpoint: LivePage = page;
+    const params = new URLSearchParams({ page: String(pageNumber), limit: String(pageSize), q: query });
+    setLiveState("loading");
+    setLiveError("");
+    fetch(`/api/admin/${endpoint}?${params.toString()}`, { credentials: "include", signal: controller.signal })
+      .then(async (response) => {
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(body.message || "Chưa thể đọc dữ liệu CTXD.");
+        return body as LivePayload;
+      })
+      .then((body) => {
+        if (body.source !== "CTXD_READ_ONLY" || !Array.isArray(body.items)) throw new Error("Phản hồi dữ liệu CTXD không hợp lệ.");
+        setLiveRows(body.items);
+        setLiveTotal(Number(body.total) || 0);
+        setLiveServerLabel(body.serverLabel || "CTXD");
+        setLiveState("live");
+      })
+      .catch((reason: unknown) => {
+        if (controller.signal.aborted) return;
+        setLiveRows([]);
+        setLiveState("unavailable");
+        setLiveError(reason instanceof Error ? reason.message : "Không thể kết nối nguồn dữ liệu CTXD.");
+      });
+    return () => controller.abort();
+  }, [page, pageNumber, query]);
+
   const rows = useMemo(() => {
-    if (page === "players") return players;
-    if (page === "roulette" || page === "month" || page === "chariot" || page === "vip") return data[page];
+    if (page === "players") return liveState === "live" ? liveRows : players;
+    if (page === "roulette") return liveState === "live" ? liveRows : data.roulette;
+    if (page === "month" || page === "chariot" || page === "vip") return data[page];
     return [];
-  }, [page]);
+  }, [page, liveState, liveRows]);
   const filteredRows = useMemo(() => rows.filter((row) => {
     const text = Object.values(row).join(" ").toLowerCase();
     const serverOk = serverFilter === "Tất cả máy chủ" || String(row.server ?? "").includes(serverFilter);
     return text.includes(query.toLowerCase()) && serverOk;
   }), [rows, query, serverFilter]);
-  // Keep pagination valid when filters reduce the result set.
-  const safePageNumber = Math.min(pageNumber, Math.max(1, Math.ceil(filteredRows.length / 5)));
+  // Live pages are paginated by the CTXD API; demo pages are paginated locally.
+  const resultCount = liveState === "live" && (page === "players" || page === "roulette") ? liveTotal : filteredRows.length;
+  const safePageNumber = Math.min(pageNumber, Math.max(1, Math.ceil(resultCount / pageSize)));
 
   function notify(message: string) {
     setToast(message);
     window.setTimeout(() => setToast(""), 2600);
   }
 
-
-  const pageCount = Math.max(1, Math.ceil(filteredRows.length / pageSize));
-  const visibleRows = filteredRows.slice((safePageNumber - 1) * pageSize, safePageNumber * pageSize);
+  const pageCount = Math.max(1, Math.ceil(resultCount / pageSize));
+  const visibleRows = liveState === "live" && (page === "players" || page === "roulette")
+    ? filteredRows
+    : filteredRows.slice((safePageNumber - 1) * pageSize, safePageNumber * pageSize);
   const selectPage = (id: PageId) => { setPage(id); setQuery(""); setServerFilter("Tất cả máy chủ"); setPageNumber(1); setSelectedRow(null); };
   const exportRows = () => {
     if (!filteredRows.length) { notify("Không có dữ liệu để xuất."); return; }
@@ -142,28 +182,29 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
       <main className="admin-main">
         <header className="admin-topbar">
           <div className="breadcrumb">HỆ THỐNG <span>/</span> {meta.eyebrow}</div>
-          <div className="topbar-right"><span className="demo-label"><i /> DỮ LIỆU MINH HỌA</span><div className="topbar-divider" /><button className="icon-button" onClick={() => notify("Chưa kết nối hệ thống thông báo.")} aria-label="Thông báo">♧</button><div className="topbar-user"><div className="mini-avatar">GM</div><span>{admin.email}</span><button className="logout-button" onClick={onLogout}>Đăng xuất</button></div></div>
+          <div className="topbar-right"><span className="demo-label"><i /> {liveState === "live" && (page === "players" || page === "roulette") ? "CTXD · READ ONLY" : "DỮ LIỆU MINH HỌA"}</span><div className="topbar-divider" /><button className="icon-button" onClick={() => notify("Chưa kết nối hệ thống thông báo.")} aria-label="Thông báo">♧</button><div className="topbar-user"><div className="mini-avatar">GM</div><span>{admin.email}</span><button className="logout-button" onClick={onLogout}>Đăng xuất</button></div></div>
         </header>
 
         <div className="admin-content">
           <div className="page-heading"><div><div className="eyebrow">{meta.eyebrow}</div><h1>{meta.title}</h1><p>{meta.subtitle}</p></div><div className="heading-actions"><span className="date-chip">◷ &nbsp; {new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium" }).format(new Date())}</span><button className="outline-button" onClick={() => notify("Bản demo chưa kết nối dữ liệu trực tiếp.")}>↻ &nbsp; Làm mới</button></div></div>
-          <div className="demo-warning"><span>ⓘ</span><div><strong>Chế độ giao diện thử nghiệm</strong><p>Dữ liệu bên dưới là dữ liệu mẫu. Các thao tác thay đổi dữ liệu đang bị khóa cho đến khi kết nối Admin API an toàn với server gốc.</p></div><span className="warning-tag">READ ONLY</span></div>
+          <div className="demo-warning"><span>ⓘ</span><div><strong>{liveState === "live" && (page === "players" || page === "roulette") ? "Đã kết nối dữ liệu CTXD chỉ đọc" : "Chế độ dữ liệu minh họa"}</strong><p>{liveState === "live" && (page === "players" || page === "roulette") ? `Nguồn: ${liveServerLabel}. Chỉ đọc dữ liệu; mọi thao tác thay đổi vẫn bị khóa.` : "Các phân hệ chưa có adapter đã xác minh vẫn dùng dữ liệu mẫu. Không có thao tác ghi vào database game gốc."}</p></div><span className="warning-tag">{liveState === "live" && (page === "players" || page === "roulette") ? "LIVE · READ ONLY" : "DEMO"}</span></div>
+          {liveState === "unavailable" && (page === "players" || page === "roulette") && <div className="live-error" role="status">{liveError} Đang hiển thị dữ liệu mẫu để giữ giao diện hoạt động.</div>}
 
           {page === "overview" && <Overview onNavigate={selectPage} />}
           {page === "servers" && <Servers onNotify={notify} />}
           {page === "audit" && <Audit />}
           {(page === "players" || page === "roulette" || page === "month" || page === "chariot" || page === "vip") && <section className="data-section">
-            <div className="section-toolbar"><div><h2>{page === "players" ? "Danh sách nhân vật" : meta.title}</h2><p>{filteredRows.length} bản ghi phù hợp · dữ liệu mô phỏng</p></div><div className="toolbar-actions"><div className="search-box"><span>⌕</span><input value={query} onChange={(e) => { setQuery(e.target.value); setPageNumber(1); }} placeholder="Tìm theo tên hoặc ID..." /></div><select value={serverFilter} onChange={(e) => { setServerFilter(e.target.value); setPageNumber(1); }}><option>Tất cả máy chủ</option><option>S1</option><option>S2</option><option>S3</option></select><button className="gold-button" onClick={exportRows}>⇩ <span>Xuất CSV</span></button></div></div>
+            <div className="section-toolbar"><div><h2>{page === "players" ? "Danh sách nhân vật" : meta.title}</h2><p>{liveState === "live" && (page === "players" || page === "roulette") ? `${liveTotal.toLocaleString("vi-VN")} bản ghi · ${liveServerLabel} · nguồn CTXD chỉ đọc` : `${filteredRows.length} bản ghi mẫu phù hợp · chưa có dữ liệu CTXD`}</p></div><div className="toolbar-actions"><div className="search-box"><span>⌕</span><input value={query} onChange={(e) => { setQuery(e.target.value); setPageNumber(1); }} placeholder="Tìm theo tên hoặc ID..." /></div>{liveState !== "live" && <select value={serverFilter} onChange={(e) => { setServerFilter(e.target.value); setPageNumber(1); }}><option>Tất cả máy chủ</option><option>S1</option><option>S2</option><option>S3</option></select>}<button className="gold-button" onClick={exportRows}>⇩ <span>Xuất CSV</span></button></div></div>
             <div className="table-wrap"><table><thead><tr>{columns[page].map((col) => <th key={col.key}>{col.label}</th>)}<th>THAO TÁC</th></tr></thead><tbody>
-              {visibleRows.map((row, index) => <tr key={String(row.id) + index}>{columns[page].map((col) => <td key={col.key}>{col.key === "status" || col.key === "state" ? <Status value={row[col.key]} /> : col.key === "vip" ? <span className="vip-value">✦ {row[col.key]}</span> : <span className={col.key === "id" ? "mono" : ""}>{row[col.key]}</span>}</td>)}<td><button className="row-action" onClick={() => setSelectedRow(row)}>Chi tiết ↗</button></td></tr>)}
-              {filteredRows.length === 0 && <tr><td colSpan={columns[page].length + 1} className="empty-cell">Không tìm thấy dữ liệu phù hợp.</td></tr>}
+              {visibleRows.map((row, index) => <tr key={String(row.id) + index}>{columns[page].map((col) => <td key={col.key}>{col.key === "status" || col.key === "state" ? <Status value={row[col.key]} /> : col.key === "vip" ? <span className="vip-value">✦ {row[col.key]}</span> : <span className={col.key === "id" ? "mono" : ""}>{row[col.key]}</span>}</td>)}<td><button className="row-action" onClick={() => { setSelectedRow(row); setSelectedRowIsLive(liveState === "live" && (page === "players" || page === "roulette")); }}>Chi tiết ↗</button></td></tr>)}
+              {filteredRows.length === 0 && <tr><td colSpan={columns[page].length + 1} className="empty-cell">{liveState === "loading" ? "Đang tải dữ liệu từ CTXD..." : "Không tìm thấy dữ liệu phù hợp."}</td></tr>}
             </tbody></table></div>
-            <div className="table-footer"><span>Đang hiển thị {filteredRows.length === 0 ? 0 : (pageNumber - 1) * pageSize + 1}–{Math.min(pageNumber * pageSize, filteredRows.length)} / {filteredRows.length} bản ghi · dữ liệu demo</span><div><button disabled={safePageNumber <= 1} onClick={() => setPageNumber((n) => Math.max(1, n - 1))}>‹</button><button className="current-page">{safePageNumber} / {pageCount}</button><button disabled={safePageNumber >= pageCount} onClick={() => setPageNumber((n) => Math.min(pageCount, n + 1))}>›</button></div></div>
+            <div className="table-footer"><span>Đang hiển thị {resultCount === 0 ? 0 : (safePageNumber - 1) * pageSize + 1}–{Math.min(safePageNumber * pageSize, resultCount)} / {resultCount} bản ghi · {liveState === "live" && (page === "players" || page === "roulette") ? "CTXD READ ONLY" : "DEMO"}</span><div><button disabled={safePageNumber <= 1} onClick={() => setPageNumber((n) => Math.max(1, n - 1))}>‹</button><button className="current-page">{safePageNumber} / {pageCount}</button><button disabled={safePageNumber >= pageCount} onClick={() => setPageNumber((n) => Math.min(pageCount, n + 1))}>›</button></div></div>
           </section>}
           <footer className="admin-footer"><span>© 2026 TAM QUỐC TRUYỀN KỲ · HOA LINH</span><span>WEB GM FOUNDATION <b>v0.1.0</b></span></footer>
         </div>
       </main>
-      {selectedRow && <div className="detail-backdrop" role="presentation" onClick={() => setSelectedRow(null)}><section className="detail-dialog" role="dialog" aria-modal="true" aria-label="Chi tiết bản ghi" onClick={(event) => event.stopPropagation()}><div className="panel-title"><div><span className="eyebrow">DEMO RECORD</span><h2>Chi tiết bản ghi</h2></div><button className="icon-button" onClick={() => setSelectedRow(null)} aria-label="Đóng">×</button></div><p className="detail-notice">Đây là dữ liệu minh họa, không phải dữ liệu từ máy chủ CTXD.</p><dl className="detail-grid">{Object.entries(selectedRow).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{String(value)}</dd></div>)}</dl><button className="gold-button" onClick={() => setSelectedRow(null)}>Đóng</button></section></div>}
+      {selectedRow && <div className="detail-backdrop" role="presentation" onClick={() => setSelectedRow(null)}><section className="detail-dialog" role="dialog" aria-modal="true" aria-label="Chi tiết bản ghi" onClick={(event) => event.stopPropagation()}><div className="panel-title"><div><span className="eyebrow">{selectedRowIsLive ? "CTXD READ ONLY" : "DEMO RECORD"}</span><h2>Chi tiết bản ghi</h2></div><button className="icon-button" onClick={() => setSelectedRow(null)} aria-label="Đóng">×</button></div><p className="detail-notice">{selectedRowIsLive ? "Bản ghi đọc trực tiếp từ database CTXD qua tài khoản chỉ đọc. Không thể chỉnh sửa tại đây." : "Đây là dữ liệu minh họa, không phải dữ liệu từ máy chủ CTXD."}</p><dl className="detail-grid">{Object.entries(selectedRow).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{String(value)}</dd></div>)}</dl><button className="gold-button" onClick={() => setSelectedRow(null)}>Đóng</button></section></div>}
       {toast && <div className="admin-toast"><span>ⓘ</span>{toast}</div>}
     </div>
   );

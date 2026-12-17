@@ -72,10 +72,10 @@ The role-permission map is code-defined. The GM account-management UI and APIs a
 - GM sessions are separate from player sessions and store only SHA-256 token hashes.
 - Passwords use Node.js scrypt with random salts.
 - GM login is mounted under the existing API auth rate limiter.
-- Audit records successful GM login/logout and GM account creation, role changes, status changes and password resets. Failed-login audit and game-data mutations are not implemented.
-- Browser-origin validation is applied to GM login/logout and GM account-management mutations when an Origin header is present; the session cookie is SameSite=Strict and HttpOnly.
+- Audit records successful GM login/logout, failed login attempts, and GM account creation, role changes, status changes and password resets. Game-data mutations are not implemented.
+- GM login/logout and GM account-management mutations require an exact Origin match with CLIENT_ORIGIN; missing or mismatched Origin is rejected. The session cookie is SameSite=Strict and HttpOnly.
 - Disabling an account or resetting its password revokes its sessions. Role changes take effect on the next request because the current role is reloaded from the database for each authenticated request.
-- Before production: add MFA, failed-login audit, automated security tests, and review proxy/IP trust.
+- Before production: add MFA, automated security tests, and review proxy/IP trust.
 - Do not expose the admin API publicly until HTTPS, reverse-proxy trust configuration, rate limiting, and origin policy are reviewed.
 
 ## Not implemented yet / Chưa triển khai

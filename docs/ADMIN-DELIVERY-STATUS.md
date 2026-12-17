@@ -89,3 +89,9 @@
 ## HT GM source inventory
 
 The packaged HT menu exposes User, Qs and Month. VIP and Car have source files but their menu entries are commented out in the packaged menu template. The legacy Index login also uses a hard-coded GM secret and is not reused. See `WEB-GM-RECONCILIATION.md` for the module-by-module source and side-effect notes.
+
+
+## GM authentication hardening
+
+- Failed GM login attempts are now recorded in the GM audit table without storing the submitted password or attempted email.
+- GM login/logout and account-management mutations now reject requests with a missing or mismatched Origin header; configure CLIENT_ORIGIN to the exact browser origin.

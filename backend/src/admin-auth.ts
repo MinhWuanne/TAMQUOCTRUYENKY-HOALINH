@@ -72,6 +72,7 @@ export async function adminLogin(req: Request, res: Response): Promise<void> {
   const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
   const password = typeof req.body?.password === "string" ? req.body.password : "";
   if (!/^\S+@\S+\.\S+$/.test(email) || email.length > 190 || password.length > 128) {
+    await recordAdminAudit(null, "ADMIN_LOGIN_FAILED", req);
     res.status(400).json({ error: "INVALID_CREDENTIALS", message: "Thông tin đăng nhập không hợp lệ." }); return;
   }
   const [rows] = await getAdminDb().execute<AdminRow[]>(
@@ -79,6 +80,7 @@ export async function adminLogin(req: Request, res: Response): Promise<void> {
   );
   const admin = rows[0];
   if (!admin || admin.status !== "ACTIVE" || !(await verifyAdminPassword(password, admin.password_hash))) {
+    await recordAdminAudit(null, "ADMIN_LOGIN_FAILED", req);
     res.status(401).json({ error: "INVALID_CREDENTIALS", message: "Email hoặc mật khẩu không chính xác." }); return;
   }
   const token = randomBytes(32).toString("base64url");

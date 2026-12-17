@@ -7,9 +7,8 @@ import { getCtxdReadOnlyDb, getCtxdServerLabel, isCtxdReadOnlyDatabaseConfigured
 
 function requireSameOrigin(req: import("express").Request, res: import("express").Response, next: import("express").NextFunction): void {
   const origin = req.get("origin");
-  if (!origin) { next(); return; }
   const expected = process.env.CLIENT_ORIGIN ?? "http://localhost:5173";
-  if (origin !== expected) { res.status(403).json({ error: "ADMIN_ORIGIN_REJECTED" }); return; }
+  if (!origin || origin !== expected) { res.status(403).json({ error: "ADMIN_ORIGIN_REJECTED" }); return; }
   next();
 }
 

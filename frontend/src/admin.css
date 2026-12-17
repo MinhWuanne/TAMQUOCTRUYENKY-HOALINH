@@ -73,3 +73,5 @@
 }
 
 .live-error{margin:-10px 0 20px;padding:11px 14px;border:1px solid #b66d5d55;background:#a64f3b12;color:#d99b8d;font-size:10px;line-height:1.6}.logout-button{white-space:nowrap}
+
+.source-note{margin:10px 0 0;color:#8190a2;font-size:9px;line-height:1.7}.server-overview>.source-note{padding-top:12px;border-top:1px solid #ffffff10}

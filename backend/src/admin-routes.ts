@@ -64,11 +64,32 @@ adminRouter.get("/health", requireAdminAuth, requireAdminPermission("dashboard.r
       try { await getCtxdReadOnlyDb().query("SELECT 1"); ctxdReadOnly = "connected"; }
       catch { ctxdReadOnly = "disconnected"; }
     }
-    res.json({ status: "ok", service: "gm-admin-api", gmDatabase: "connected", ctxdReadOnlyDatabase: ctxdReadOnly });
+    res.json({ status: "ok", service: "gm-admin-api", gmDatabase: "connected", ctxdReadOnlyDatabase: ctxdReadOnly, ctxdServerLabel: isCtxdReadOnlyDatabaseConfigured() ? getCtxdServerLabel() : null });
   } catch (error) { next(error); }
 });
 
 // These adapters issue SELECT statements only and use a separately provisioned CTXD read-only DB account.
+
+adminRouter.get("/overview", requireAdminAuth, requireAdminPermission("dashboard.read"), async (_req, res, next) => {
+  if (!requireCtxdReadOnly(res)) return;
+  try {
+    const [rows] = await getCtxdReadOnlyDb().execute<(CountRow & { locked_accounts: number; vip5_plus: number })[]>(
+      `SELECT COUNT(*) AS total,
+              COALESCE(SUM(status = 1), 0) AS locked_accounts,
+              COALESCE(SUM(vip_lv >= 5), 0) AS vip5_plus
+       FROM player`,
+    );
+    const row = rows[0];
+    res.json({
+      source: "CTXD_READ_ONLY",
+      serverLabel: getCtxdServerLabel(),
+      totalPlayers: Number(row?.total ?? 0),
+      lockedAccounts: Number(row?.locked_accounts ?? 0),
+      vip5Plus: Number(row?.vip5_plus ?? 0),
+    });
+  } catch (error) { next(error); }
+});
+
 adminRouter.get("/players", requireAdminAuth, requireAdminPermission("players.read"), async (req, res, next) => {
   const paging = pagination(req);
   const search = searchText(req);

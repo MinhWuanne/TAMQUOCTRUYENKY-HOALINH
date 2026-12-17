@@ -211,27 +211,56 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
 }
 
 function Overview({ onNavigate }: { onNavigate: (id: PageId) => void }) {
+  const [summary, setSummary] = useState<{ serverLabel: string; totalPlayers: number; lockedAccounts: number; vip5Plus: number } | null>(null);
+  const [health, setHealth] = useState<{ gmDatabase: string; ctxdReadOnlyDatabase: string; ctxdServerLabel: string | null } | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      fetch("/api/admin/overview", { credentials: "include" }).then(async (response) => {
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(body.message || "Chưa đọc được thống kê CTXD.");
+        return body;
+      }),
+      fetch("/api/admin/health", { credentials: "include" }).then(async (response) => {
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(body.message || "Chưa đọc được trạng thái kết nối.");
+        return body;
+      }),
+    ]).then(([stats, status]) => {
+      if (!active) return;
+      if (stats.source === "CTXD_READ_ONLY") setSummary(stats);
+      setHealth(status);
+    }).catch((reason: unknown) => {
+      if (active) setError(reason instanceof Error ? reason.message : "Không thể tải tổng quan.");
+    });
+    return () => { active = false; };
+  }, []);
+
+  const connected = health?.ctxdReadOnlyDatabase === "connected";
+  const dbState = connected ? "Kết nối" : health?.ctxdReadOnlyDatabase === "disconnected" ? "Mất kết nối" : "Chưa cấu hình";
   return <>
     <div className="stats-grid">
-      <Stat label="TỔNG NHÂN VẬT" value="12,846" delta="+128 tuần này" icon="♙" tone="gold" />
-      <Stat label="ĐANG TRỰC TUYẾN" value="1,284" delta="Trên 3 máy chủ" icon="◉" tone="green" />
-      <Stat label="TÀI KHOẢN BỊ KHÓA" value="36" delta="Cần theo dõi" icon="⊘" tone="red" />
-      <Stat label="VIP LEVEL 5+" value="2,109" delta="16.4% người chơi" icon="✦" tone="blue" />
+      <Stat label="TỔNG NHÂN VẬT" value={summary ? summary.totalPlayers.toLocaleString("vi-VN") : "—"} delta={summary ? summary.serverLabel : "Chờ CTXD read-only"} icon="♙" tone="gold" />
+      <Stat label="TÀI KHOẢN BỊ KHÓA" value={summary ? summary.lockedAccounts.toLocaleString("vi-VN") : "—"} delta="player.status = 1" icon="⊘" tone="red" />
+      <Stat label="VIP LEVEL 5+" value={summary ? summary.vip5Plus.toLocaleString("vi-VN") : "—"} delta="player.vip_lv ≥ 5" icon="✦" tone="blue" />
+      <Stat label="CTXD DATABASE" value={dbState} delta="Kết nối SQL · không phải JVM health" icon="◉" tone={connected ? "green" : "red"} />
     </div>
     <div className="overview-grid">
-      <section className="panel server-overview"><div className="panel-title"><div><span className="eyebrow">REALM STATUS</span><h2>Trạng thái máy chủ</h2></div><button className="text-link" onClick={() => onNavigate("servers")}>Quản lý máy chủ →</button></div>
-        {[["S1","Hoa Linh","Ổn định","42%"],["S2","Khai Nguyên","Ổn định","28%"],["S3","Xích Bích","Bảo trì","0%"]].map(([code,name,state,load]) => <div className="server-row" key={code}><div className="server-code">{code}</div><div className="server-name"><strong>{name}</strong><small>{code === "S3" ? "Đang bảo trì theo lịch" : "Cụm GAME · LIST"}</small></div><Status value={state === "Ổn định" ? "Đang hoạt động" : state} /><div className="load-wrap"><div><span>Tải máy chủ</span><b>{load}</b></div><div className="load-track"><i style={{ width: load }} /></div></div></div>)}
+      <section className="panel server-overview"><div className="panel-title"><div><span className="eyebrow">DATA SOURCE</span><h2>Nguồn dữ liệu game</h2></div><button className="text-link" onClick={() => onNavigate("servers")}>Chi tiết →</button></div>
+        <div className="server-row"><div className="server-code">DB</div><div className="server-name"><strong>{health?.ctxdServerLabel || summary?.serverLabel || "Chưa cấu hình"}</strong><small>Database CTXD · tài khoản SELECT-only</small></div><Status value={connected ? "Đã kết nối" : dbState} /></div>
+        <p className="source-note">Kết nối database không xác nhận tiến trình Java, trạng thái online hoặc tải CPU/RAM của máy chủ game.</p>
       </section>
       <section className="panel quick-actions"><div className="panel-title"><div><span className="eyebrow">QUICK ACCESS</span><h2>Truy cập nhanh</h2></div></div>
-        {[["players","♙","Tra cứu người chơi","Tìm nhân vật theo ID hoặc tên"],["vip","✦","Quản lý VIP","Kiểm tra cấp VIP"],["month","▣","Thẻ tháng","Theo dõi trạng thái thẻ"],["audit","≡","Nhật ký quản trị","Lịch sử thao tác hệ thống"]].map(([id,icon,title,desc]) => <button className="quick-link" key={id} onClick={() => onNavigate(id as PageId)}><span className="quick-icon">{icon}</span><span><strong>{title}</strong><small>{desc}</small></span><b>→</b></button>)}
+        {[["players","♙","Tra cứu người chơi","Dữ liệu player chỉ đọc"],["roulette","◉","Vòng quay","Tổng lượt và lượt còn lại"],["vip","✦","Quản lý VIP","Hiện vẫn là giao diện demo"],["month","▣","Thẻ tháng","Chưa kết nối adapter"]].map(([id,icon,title,desc]) => <button className="quick-link" key={id} onClick={() => onNavigate(id as PageId)}><span className="quick-icon">{icon}</span><span><strong>{title}</strong><small>{desc}</small></span><b>→</b></button>)}
       </section>
     </div>
-    <section className="panel activity-panel"><div className="panel-title"><div><span className="eyebrow">SYSTEM OVERVIEW</span><h2>Hoạt động gần đây</h2></div><button className="text-link" onClick={() => onNavigate("audit")}>Xem nhật ký →</button></div>
-      <div className="activity-list"><Activity time="10:42:18" title="Đăng nhập quản trị" detail="Phiên quản trị mẫu · Admin" tone="green" /><Activity time="10:18:06" title="Đồng bộ trạng thái máy chủ" detail="S1 · Hoa Linh — dữ liệu mô phỏng" tone="blue" /><Activity time="09:56:31" title="Kiểm tra dữ liệu VIP" detail="4 bản ghi trong dữ liệu mẫu" tone="gold" /></div>
+    <section className="panel activity-panel"><div className="panel-title"><div><span className="eyebrow">ADMIN AUDIT</span><h2>Nhật ký quản trị</h2></div><button className="text-link" onClick={() => onNavigate("audit")}>Mở nhật ký →</button></div>
+      <div className="activity-list"><div className="activity-row"><span className="activity-dot gold" /><time>—</time><div><strong>Nhật ký xác thực GM</strong><small>Ghi nhận đăng nhập/đăng xuất trong database GM riêng.</small></div><span className="activity-demo">AUDIT</span></div><div className="activity-row"><span className="activity-dot blue" /><time>—</time><div><strong>Hoạt động gameplay</strong><small>Chưa có adapter nhật ký hành động người chơi từ Java server.</small></div><span className="activity-demo">N/A</span></div></div>
     </section>
+    {error && <div className="live-error">{error} · Các chỉ số chưa được tải từ database CTXD.</div>}
   </>;
 }
-
 function Stat({ label, value, delta, icon, tone }: { label: string; value: string; delta: string; icon: string; tone: string }) {
   return <div className="stat-card"><div className="stat-top"><span>{label}</span><i className={tone}>{icon}</i></div><strong>{value}</strong><small>{delta}</small></div>;
 }
@@ -239,9 +268,23 @@ function Activity({ time, title, detail, tone }: { time: string; title: string; 
   return <div className="activity-row"><span className={`activity-dot ${tone}`} /><time>{time}</time><div><strong>{title}</strong><small>{detail}</small></div><span className="activity-demo">DEMO</span></div>;
 }
 function Servers({ onNotify }: { onNotify: (message: string) => void }) {
-  return <section className="data-section"><div className="section-toolbar"><div><h2>Cụm máy chủ</h2><p>Thông tin minh họa — chưa đọc cấu hình runtime thật.</p></div><button className="gold-button" onClick={() => onNotify("Chưa kết nối trình quản lý cấu hình server.")}>＋ <span>Thêm máy chủ</span></button></div><div className="server-cards">
-    {[["S1","Hoa Linh","Ổn định","GAME 9001 / HTTP 9002","1,284"],["S2","Khai Nguyên","Ổn định","GAME 9003 / HTTP 9004","862"],["S3","Xích Bích","Bảo trì","GAME 9005 / HTTP 9006","0"]].map(([code,name,state,ports,online]) => <article className="server-card" key={code}><div className="server-card-head"><span className="server-code">{code}</span><Status value={state === "Ổn định" ? "Đang hoạt động" : state} /></div><h3>{name}</h3><p>{ports}</p><div className="server-online"><strong>{online}</strong><span>Người chơi online</span></div><button className="row-action" onClick={() => onNotify("Chưa cho phép chỉnh sửa cấu hình trong bản demo.")}>Xem cấu hình →</button></article>)}
-  </div></section>;
+  const [health, setHealth] = useState<{ ctxdReadOnlyDatabase: string; ctxdServerLabel: string | null } | null>(null);
+  useEffect(() => {
+    let active = true;
+    fetch("/api/admin/health", { credentials: "include" })
+      .then(async (response) => {
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(body.message || "Không đọc được trạng thái database.");
+        return body;
+      })
+      .then((body) => { if (active) setHealth(body); })
+      .catch(() => { if (active) setHealth({ ctxdReadOnlyDatabase: "disconnected", ctxdServerLabel: null }); });
+    return () => { active = false; };
+  }, []);
+  const state = health?.ctxdReadOnlyDatabase === "connected" ? "Đã kết nối" : health?.ctxdReadOnlyDatabase === "disconnected" ? "Mất kết nối" : "Chưa cấu hình";
+  return <section className="data-section"><div className="section-toolbar"><div><h2>Nguồn dữ liệu máy chủ</h2><p>Chỉ kiểm tra kết nối database; chưa điều khiển hoặc giám sát tiến trình Java.</p></div><span className="readonly-tag">READ ONLY</span></div>
+    <div className="server-cards"><article className="server-card"><div className="server-card-head"><span className="server-code">DB</span><Status value={state} /></div><h3>{health?.ctxdServerLabel || "CTXD game database"}</h3><p>MySQL · SELECT-only adapter</p><div className="server-online"><strong>{health?.ctxdReadOnlyDatabase === "connected" ? "OK" : "—"}</strong><span>Database connection</span></div><p className="source-note">Không có thông tin xác thực về JVM health, game port, online count, CPU/RAM hoặc trạng thái bảo trì.</p><button className="row-action" onClick={() => onNotify("Trạng thái được kiểm tra khi mở trang; chưa có quyền điều khiển tiến trình game.")}>Giới hạn tích hợp →</button></article></div>
+  </section>;
 }
 function Audit() {
   const [events, setEvents] = useState<Array<{ id: string; action: string; displayName: string | null; email: string | null; ipAddress: string | null; createdAt: string }>>([]);

@@ -248,7 +248,9 @@ adminRouter.get("/schema-check", requireAdminAuth, requireAdminPermission("dashb
     const placeholders = tableNames.map(() => "?").join(",");
     const [columns] = await ctxd.db.execute<SchemaColumnRow[]>(`SELECT c.TABLE_NAME, c.COLUMN_NAME, c.DATA_TYPE, c.COLUMN_KEY FROM information_schema.COLUMNS c WHERE c.TABLE_SCHEMA = DATABASE() AND c.TABLE_NAME IN (${placeholders})`, tableNames);
     const check = inspectCtxdSchema(columns);
-    res.json({ source: "CTXD_READ_ONLY_SCHEMA", serverKey: ctxd.id, serverLabel: ctxd.label, serverId: ctxd.serverId, ...check, snapshot: "packaged s1.sql", checkedAt: new Date().toISOString() });
+    const [clockRows] = await ctxd.db.query<Array<RowDataPacket & { session_time_zone: string; global_time_zone: string; database_now: string; utc_now: string }>>("SELECT @@session.time_zone AS session_time_zone, @@global.time_zone AS global_time_zone, CAST(NOW() AS CHAR) AS database_now, CAST(UTC_TIMESTAMP() AS CHAR) AS utc_now");
+    const clock = clockRows[0];
+    res.json({ source: "CTXD_READ_ONLY_SCHEMA", serverKey: ctxd.id, serverLabel: ctxd.label, serverId: ctxd.serverId, databaseClock: clock ? { sessionTimeZone: clock.session_time_zone, globalTimeZone: clock.global_time_zone, databaseNow: clock.database_now, utcNow: clock.utc_now } : null, ...check, snapshot: "packaged s1.sql", checkedAt: new Date().toISOString() });
   } catch (error) { next(error); }
 });
 adminRouter.get("/admins", requireAdminAuth, requireAdminPermission("admins.manage"), async (_req, res, next) => {

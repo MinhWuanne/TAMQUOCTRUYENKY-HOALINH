@@ -155,3 +155,19 @@ The packaged HT menu exposes User, Qs and Month. VIP and Car have source files b
 - Month-card remaining days use whole elapsed 86,400-second periods based on MySQL `NOW()`, closer to the original PHP floor-based calculation than `DATEDIFF`. MySQL session/global timezone and DB/UTC clocks are exposed in preflight for comparison. PHP timezone must still be checked separately.
 - Chariot count and page query use the same player join and `improvement_lv = 50` filter so pagination totals describe the visible rows.
 - These checks do not replace live staging comparison. No live CTXD database has been connected; no game table has been modified.
+
+
+## Group 3 — GM security and deployment hardening
+
+- Centralized exact-Origin validation for every unsafe method under `/api/admin` (POST/PUT/PATCH/DELETE), so future mutation endpoints inherit the CSRF boundary.
+- Added no-store/no-cache response headers to the GM API.
+- Added a dedicated rate limit for GM write requests in addition to the login-specific limiter.
+- Hardened malformed cookie parsing and validate the stored scrypt hash format before deriving a key, avoiding malformed stored hashes triggering oversized scrypt work.
+- Added opportunistic cleanup of expired GM sessions during successful login.
+- Added a role-permission matrix test: VIEWER is read-only and cannot access audit or account management; ADMIN cannot manage GM accounts; SUPER_ADMIN can.
+- GM account create/role/status/password-reset operations now write their audit row in the same GM database transaction as the account mutation. Disabling/resetting also revokes the target sessions in that transaction.
+- Added `docs/GM-DEPLOYMENT-RUNBOOK.md` covering separate GM schema, database grants, SUPER_ADMIN bootstrap, shard reader accounts, startup verification and production boundaries.
+- Remaining production controls: MFA, IP allowlisting, full browser-level CSRF tests, a reverse-proxy trust review, backup/restore drills and deployment-specific TLS/network validation.
+- No CTXD game write route was added. GM account/session/audit writes remain confined to the dedicated GM database.
+
+- Added a unit test for exact-Origin acceptance/rejection, including missing Origin, foreign origins, lookalike domains and trailing-slash mismatch. This tests the origin decision helper; browser-level CSRF integration tests remain outstanding.

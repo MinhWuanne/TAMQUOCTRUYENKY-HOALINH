@@ -25,7 +25,7 @@ declare global {
   }
 }
 
-const rolePermissions: Record<AdminRole, readonly AdminPermission[]> = {
+export const rolePermissions: Record<AdminRole, readonly AdminPermission[]> = {
   SUPER_ADMIN: ["dashboard.read","players.read","players.write","vip.read","vip.write","month.read","month.write","roulette.read","roulette.write","chariot.read","chariot.write","servers.read","servers.write","audit.read","admins.manage"],
   ADMIN: ["dashboard.read","players.read","players.write","vip.read","vip.write","month.read","month.write","roulette.read","roulette.write","chariot.read","chariot.write","servers.read","servers.write","audit.read"],
   OPERATOR: ["dashboard.read","players.read","vip.read","month.read","roulette.read","chariot.read","servers.read","audit.read"],
@@ -33,10 +33,22 @@ const rolePermissions: Record<AdminRole, readonly AdminPermission[]> = {
 };
 
 function cookies(header = ""): Record<string,string> {
-  return Object.fromEntries(header.split(";").map(part => {
+  const parsed: Record<string, string> = {};
+  for (const part of header.split(";")) {
     const index = part.indexOf("=");
-    return index < 0 ? ["",""] : [part.slice(0,index).trim(), decodeURIComponent(part.slice(index+1).trim())];
-  }).filter(([key]) => key));
+    if (index < 1) continue;
+    const key = part.slice(0, index).trim();
+    const raw = part.slice(index + 1).trim();
+    try { parsed[key] = decodeURIComponent(raw); } catch { /* Ignore malformed cookie values. */ }
+  }
+  return parsed;
+}
+
+export function isValidAdminPasswordHash(encoded: string): boolean {
+  const parts = encoded.split("$");
+  return parts.length === 3 && parts[0] === "scrypt" &&
+    /^[0-9a-f]{32}$/i.test(parts[1] ?? "") &&
+    /^[0-9a-f]{128}$/i.test(parts[2] ?? "");
 }
 function tokenHash(token: string): string { return createHash("sha256").update(token).digest("hex"); }
 function cookie(token: string, maxAge: number): string {
@@ -55,10 +67,10 @@ export async function hashAdminPassword(password: string): Promise<string> {
 }
 
 export async function verifyAdminPassword(password: string, encoded: string): Promise<boolean> {
-  const [algorithm, saltHex, hashHex] = encoded.split("$");
-  if (algorithm !== "scrypt" || !saltHex || !hashHex) return false;
-  const expected = Buffer.from(hashHex, "hex");
-  const actual = await scrypt(password, Buffer.from(saltHex, "hex"), expected.length) as Buffer;
+  if (!isValidAdminPasswordHash(encoded)) return false;
+  const [, saltHex, hashHex] = encoded.split("$");
+  const expected = Buffer.from(hashHex!, "hex");
+  const actual = await scrypt(password, Buffer.from(saltHex!, "hex"), expected.length) as Buffer;
   return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 export async function recordAdminAudit(adminId: string | null, action: string, req: Request): Promise<void> {
@@ -83,6 +95,8 @@ export async function adminLogin(req: Request, res: Response): Promise<void> {
     await recordAdminAudit(null, "ADMIN_LOGIN_FAILED", req);
     res.status(401).json({ error: "INVALID_CREDENTIALS", message: "Email hoặc mật khẩu không chính xác." }); return;
   }
+  // Opportunistically prune expired sessions during successful login.
+  await getAdminDb().execute("DELETE FROM gm_admin_sessions WHERE expires_at <= UTC_TIMESTAMP(3)");
   const token = randomBytes(32).toString("base64url");
   await getAdminDb().execute(
     "INSERT INTO gm_admin_sessions (id, admin_user_id, token_hash, expires_at) VALUES (?, ?, ?, DATE_ADD(UTC_TIMESTAMP(3), INTERVAL 8 HOUR))",
@@ -130,4 +144,9 @@ export function requireAdminPermission(permission: AdminPermission) {
 export function adminMe(req: Request, res: Response): void {
   if (!req.admin) { res.status(401).json({ error: "ADMIN_UNAUTHENTICATED" }); return; }
   res.json({ admin: req.admin, permissions: rolePermissions[req.admin.role] });
+}
+
+
+export function isAllowedAdminOrigin(origin: string | undefined, expected: string): boolean {
+  return typeof origin === "string" && origin.length > 0 && origin === expected;
 }

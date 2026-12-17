@@ -28,6 +28,17 @@ const authLimiter = rateLimit({
 app.use("/api/auth", authLimiter);
 app.use("/api/admin/auth/login", authLimiter);
 
+// Rate-limit all GM write requests; safe read requests are excluded.
+const adminWriteLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 60,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  skip: (req) => !["POST", "PUT", "PATCH", "DELETE"].includes(req.method),
+  message: { error: "ADMIN_WRITE_RATE_LIMIT", message: "Quá nhiều thao tác quản trị. Vui lòng thử lại sau." },
+});
+app.use("/api/admin", adminWriteLimiter);
+
 app.get("/api/health", async (_req, res) => {
   let database = "unavailable";
   try {

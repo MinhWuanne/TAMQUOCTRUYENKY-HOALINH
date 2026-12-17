@@ -72,10 +72,10 @@ The role-permission map is code-defined. The GM account-management UI and APIs a
 - GM sessions are separate from player sessions and store only SHA-256 token hashes.
 - Passwords use Node.js scrypt with random salts.
 - GM login is mounted under the existing API auth rate limiter.
-- Audit records successful GM login/logout, failed login attempts, and GM account creation, role changes, status changes and password resets. Game-data mutations are not implemented.
-- GM login/logout and GM account-management mutations require an exact Origin match with CLIENT_ORIGIN; missing or mismatched Origin is rejected. The session cookie is SameSite=Strict and HttpOnly.
-- Disabling an account or resetting its password revokes its sessions. Role changes take effect on the next request because the current role is reloaded from the database for each authenticated request.
-- Before production: add MFA, automated security tests, and review proxy/IP trust.
+- Audit records successful GM login/logout, failed login attempts, and GM account creation, role changes, status changes and password resets. GM account mutations and their audit rows are committed in the same transaction. Game-data mutations are not implemented.
+- Every unsafe method (POST/PUT/PATCH/DELETE) under `/api/admin` is centrally guarded by an exact Origin match with CLIENT_ORIGIN; missing or mismatched Origin is rejected, including for future endpoints. GM API responses are marked no-store. GM writes have a separate rate limit in addition to login throttling. The session cookie is SameSite=Strict and HttpOnly.
+- Disabling an account or resetting its password revokes its sessions. Role changes take effect on the next request because the current role is reloaded from the database for each authenticated request. Expired sessions are opportunistically pruned on successful login.
+- Before production: add MFA, automated browser/CSRF integration tests, IP allowlisting if required, and review proxy/IP trust. The current test suite covers password hashing and role permissions but is not a full penetration test.
 - Do not expose the admin API publicly until HTTPS, reverse-proxy trust configuration, rate limiting, and origin policy are reviewed.
 
 ## Not implemented yet / Chưa triển khai
@@ -98,7 +98,7 @@ The optional CTXD reader supports an allowlisted multi-shard registry (`CTXD_REA
 - The adapter currently reads only the confirmed HT GM fields:
   - `player`: `player_id`, `player_name`, `player_lv`, `status`, `vip_lv`, `force_id`.
   - `turntable_info` joined to `player`: `player_id`, `total_times`, `has_times`, `player_name`.
-  - `player_month_card` joined to the player listing; lowest `vid` is selected deterministically if duplicate player rows exist.
+  - `player_month_card` joined to the player listing; if more than one row exists for a player, card details are marked ambiguous rather than presenting an arbitrary row as authoritative.
   - `player_chariot` joined to `player` on `unique_id`, filtered to `improvement_lv=50`.
   - `server_config.time` for `id=1`, read only to display the opening date.
 - Endpoints: `GET /api/admin/players`, `/vip`, `/month`, `/roulette`, `/chariot`, `/overview` and `/server-config`; all require GM authentication and the corresponding read permission.

@@ -15,7 +15,7 @@ function requireSameOrigin(req: import("express").Request, res: import("express"
 
 type AuditRow = RowDataPacket & { id: string; action: string; display_name: string | null; email: string | null; ip_address: string | null; created_at: Date };
 type CountRow = RowDataPacket & { total: number };
-type SchemaColumnRow = RowDataPacket & { TABLE_NAME: string; COLUMN_NAME: string };
+type SchemaColumnRow = RowDataPacket & { TABLE_NAME: string; COLUMN_NAME: string; DATA_TYPE: string; COLUMN_KEY: string };
 type ManagedAdminRow = RowDataPacket & { id: string; email: string; display_name: string; role: string; status: "ACTIVE" | "DISABLED"; created_at: Date; updated_at: Date };
 type ManagedAdminStateRow = RowDataPacket & { id: string; role: string; status: "ACTIVE" | "DISABLED" };
 type PlayerRow = RowDataPacket & { player_id: number; player_name: string; player_lv: number; status: number; vip_lv: number; force_id: number };
@@ -246,7 +246,7 @@ adminRouter.get("/schema-check", requireAdminAuth, requireAdminPermission("dashb
   try {
     const tableNames = Object.keys(CTXD_REQUIRED_SCHEMA);
     const placeholders = tableNames.map(() => "?").join(",");
-    const [columns] = await ctxd.db.execute<SchemaColumnRow[]>(`SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (${placeholders})`, tableNames);
+    const [columns] = await ctxd.db.execute<SchemaColumnRow[]>(`SELECT c.TABLE_NAME, c.COLUMN_NAME, c.DATA_TYPE, c.COLUMN_KEY FROM information_schema.COLUMNS c WHERE c.TABLE_SCHEMA = DATABASE() AND c.TABLE_NAME IN (${placeholders})`, tableNames);
     const check = inspectCtxdSchema(columns);
     res.json({ source: "CTXD_READ_ONLY_SCHEMA", serverKey: ctxd.id, serverLabel: ctxd.label, serverId: ctxd.serverId, ...check, snapshot: "packaged s1.sql", checkedAt: new Date().toISOString() });
   } catch (error) { next(error); }

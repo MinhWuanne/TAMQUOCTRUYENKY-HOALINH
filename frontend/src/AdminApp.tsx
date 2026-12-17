@@ -3,7 +3,7 @@ import "./admin.css";
 
 type PageId = "overview" | "players" | "roulette" | "month" | "chariot" | "vip" | "servers" | "audit";
 type Row = Record<string, string | number>;
-type LivePage = "players" | "roulette";
+type LivePage = "players" | "roulette" | "vip";
 type LivePayload = { source: "CTXD_READ_ONLY"; serverLabel: string; page: number; pageSize: number; total: number; items: Row[] };
 
 const nav: { group: string; items: { id: PageId; label: string; icon: string }[] }[] = [
@@ -99,7 +99,7 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
   const meta = pageMeta[page];
 
   useEffect(() => {
-    if (page !== "players" && page !== "roulette") { setLiveState("idle"); return; }
+    if (page !== "players" && page !== "roulette" && page !== "vip") { setLiveState("idle"); return; }
     const controller = new AbortController();
     const endpoint: LivePage = page;
     const params = new URLSearchParams({ page: String(pageNumber), limit: String(pageSize), q: query });
@@ -128,8 +128,9 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
   }, [page, pageNumber, query, refreshKey]);
 
   const rows = useMemo(() => {
-    if (page === "players") return liveState === "live" ? liveRows : players;
-    if (page === "roulette") return liveState === "live" ? liveRows : data.roulette;
+    if (page === "players") return liveState === "live" || liveState === "loading" ? liveRows : players;
+    if (page === "roulette") return liveState === "live" || liveState === "loading" ? liveRows : data.roulette;
+    if (page === "vip") return liveState === "live" || liveState === "loading" ? liveRows : data.vip;
     if (page === "month" || page === "chariot" || page === "vip") return data[page];
     return [];
   }, [page, liveState, liveRows]);
@@ -139,7 +140,7 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
     return text.includes(query.toLowerCase()) && serverOk;
   }), [rows, query, serverFilter]);
   // Live pages are paginated by the CTXD API; demo pages are paginated locally.
-  const resultCount = liveState === "live" && (page === "players" || page === "roulette") ? liveTotal : filteredRows.length;
+  const resultCount = liveState === "live" && (page === "players" || page === "roulette" || page === "vip") ? liveTotal : filteredRows.length;
   const safePageNumber = Math.min(pageNumber, Math.max(1, Math.ceil(resultCount / pageSize)));
 
   function notify(message: string) {
@@ -158,8 +159,9 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
     const csv = [headers.map((column) => column.label).join(","), ...filteredRows.map((row) => headers.map((column) => `"${String(row[column.key] ?? "").replace(/"/g, "\"\"")}"`).join(","))].join("\r\n");
     const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a"); anchor.href = url; anchor.download = `ctxd-${page}-demo.csv`; anchor.click(); URL.revokeObjectURL(url);
-    notify("Đã xuất dữ liệu minh họa CSV.");
+    const anchor = document.createElement("a"); anchor.href = url; const isLiveExport = liveState === "live" && (page === "players" || page === "roulette" || page === "vip");
+    anchor.download = `ctxd-${page}-${isLiveExport ? "readonly-page" : "demo"}.csv`; anchor.click(); URL.revokeObjectURL(url);
+    notify(isLiveExport ? "Đã xuất CSV trang dữ liệu CTXD đang hiển thị." : "Đã xuất dữ liệu minh họa CSV.");
   };
 
   return (
@@ -187,7 +189,7 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
         </header>
 
         <div className="admin-content">
-          <div className="page-heading"><div><div className="eyebrow">{meta.eyebrow}</div><h1>{meta.title}</h1><p>{meta.subtitle}</p></div><div className="heading-actions"><span className="date-chip">◷ &nbsp; {new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium" }).format(new Date())}</span><button className="outline-button" onClick={() => { if (page === "players" || page === "roulette") setRefreshKey((key) => key + 1); else notify("Phân hệ này chưa có adapter dữ liệu trực tiếp."); }}>↻ &nbsp; Làm mới</button></div></div>
+          <div className="page-heading"><div><div className="eyebrow">{meta.eyebrow}</div><h1>{meta.title}</h1><p>{meta.subtitle}</p></div><div className="heading-actions"><span className="date-chip">◷ &nbsp; {new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium" }).format(new Date())}</span><button className="outline-button" onClick={() => { if (page === "players" || page === "roulette" || page === "vip") setRefreshKey((key) => key + 1); else notify("Phân hệ này chưa có adapter dữ liệu trực tiếp."); }}>↻ &nbsp; Làm mới</button></div></div>
           <div className="demo-warning"><span>ⓘ</span><div><strong>{liveState === "live" && (page === "players" || page === "roulette") ? "Đã kết nối dữ liệu CTXD chỉ đọc" : "Chế độ dữ liệu minh họa"}</strong><p>{liveState === "live" && (page === "players" || page === "roulette") ? `Nguồn: ${liveServerLabel}. Chỉ đọc dữ liệu; mọi thao tác thay đổi vẫn bị khóa.` : "Các phân hệ chưa có adapter đã xác minh vẫn dùng dữ liệu mẫu. Không có thao tác ghi vào database game gốc."}</p></div><span className="warning-tag">{liveState === "live" && (page === "players" || page === "roulette") ? "LIVE · READ ONLY" : "DEMO"}</span></div>
           {liveState === "unavailable" && (page === "players" || page === "roulette") && <div className="live-error" role="status">{liveError} Đang hiển thị dữ liệu mẫu để giữ giao diện hoạt động.</div>}
 
@@ -197,7 +199,7 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
           {(page === "players" || page === "roulette" || page === "month" || page === "chariot" || page === "vip") && <section className="data-section">
             <div className="section-toolbar"><div><h2>{page === "players" ? "Danh sách nhân vật" : meta.title}</h2><p>{liveState === "live" && (page === "players" || page === "roulette") ? `${liveTotal.toLocaleString("vi-VN")} bản ghi · ${liveServerLabel} · nguồn CTXD chỉ đọc` : `${filteredRows.length} bản ghi mẫu phù hợp · chưa có dữ liệu CTXD`}</p></div><div className="toolbar-actions"><div className="search-box"><span>⌕</span><input value={query} onChange={(e) => { setQuery(e.target.value); setPageNumber(1); }} placeholder="Tìm theo tên hoặc ID..." /></div>{liveState !== "live" && <select value={serverFilter} onChange={(e) => { setServerFilter(e.target.value); setPageNumber(1); }}><option>Tất cả máy chủ</option><option>S1</option><option>S2</option><option>S3</option></select>}<button className="gold-button" onClick={exportRows}>⇩ <span>Xuất CSV</span></button></div></div>
             <div className="table-wrap"><table><thead><tr>{columns[page].map((col) => <th key={col.key}>{col.label}</th>)}<th>THAO TÁC</th></tr></thead><tbody>
-              {visibleRows.map((row, index) => <tr key={String(row.id) + index}>{columns[page].map((col) => <td key={col.key}>{col.key === "status" || col.key === "state" ? <Status value={row[col.key]} /> : col.key === "vip" ? <span className="vip-value">✦ {row[col.key]}</span> : <span className={col.key === "id" ? "mono" : ""}>{row[col.key]}</span>}</td>)}<td><button className="row-action" onClick={() => { setSelectedRow(row); setSelectedRowIsLive(liveState === "live" && (page === "players" || page === "roulette")); }}>Chi tiết ↗</button></td></tr>)}
+              {visibleRows.map((row, index) => <tr key={String(row.id) + index}>{columns[page].map((col) => <td key={col.key}>{col.key === "status" || col.key === "state" ? <Status value={row[col.key]} /> : col.key === "vip" ? <span className="vip-value">✦ {row[col.key]}</span> : <span className={col.key === "id" ? "mono" : ""}>{row[col.key]}</span>}</td>)}<td><button className="row-action" onClick={() => { setSelectedRow(row); setSelectedRowIsLive(liveState === "live" && (page === "players" || page === "roulette" || page === "vip")); }}>Chi tiết ↗</button></td></tr>)}
               {filteredRows.length === 0 && <tr><td colSpan={columns[page].length + 1} className="empty-cell">{liveState === "loading" ? "Đang tải dữ liệu từ CTXD..." : "Không tìm thấy dữ liệu phù hợp."}</td></tr>}
             </tbody></table></div>
             <div className="table-footer"><span>Đang hiển thị {resultCount === 0 ? 0 : (safePageNumber - 1) * pageSize + 1}–{Math.min(safePageNumber * pageSize, resultCount)} / {resultCount} bản ghi · {liveState === "live" && (page === "players" || page === "roulette") ? "CTXD READ ONLY" : "DEMO"}</span><div><button disabled={safePageNumber <= 1} onClick={() => setPageNumber((n) => Math.max(1, n - 1))}>‹</button><button className="current-page">{safePageNumber} / {pageCount}</button><button disabled={safePageNumber >= pageCount} onClick={() => setPageNumber((n) => Math.min(pageCount, n + 1))}>›</button></div></div>
@@ -268,21 +270,35 @@ function Activity({ time, title, detail, tone }: { time: string; title: string; 
 }
 function Servers({ onNotify }: { onNotify: (message: string) => void }) {
   const [health, setHealth] = useState<{ ctxdReadOnlyDatabase: string; ctxdServerLabel: string | null } | null>(null);
+  const [openTimeUnix, setOpenTimeUnix] = useState<number | null>(null);
+  const [configError, setConfigError] = useState("");
   useEffect(() => {
     let active = true;
-    fetch("/api/admin/health", { credentials: "include" })
-      .then(async (response) => {
+    Promise.all([
+      fetch("/api/admin/health", { credentials: "include" }).then(async (response) => {
         const body = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(body.message || "Không đọc được trạng thái database.");
         return body;
-      })
-      .then((body) => { if (active) setHealth(body); })
-      .catch(() => { if (active) setHealth({ ctxdReadOnlyDatabase: "disconnected", ctxdServerLabel: null }); });
+      }),
+      fetch("/api/admin/server-config", { credentials: "include" }).then(async (response) => {
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(body.message || "Không đọc được cấu hình ngày mở server.");
+        return body;
+      }),
+    ]).then(([status, config]) => {
+      if (!active) return;
+      setHealth(status);
+      setOpenTimeUnix(typeof config.openTimeUnix === "number" ? config.openTimeUnix : null);
+    }).catch((reason: unknown) => {
+      if (!active) return;
+      setHealth({ ctxdReadOnlyDatabase: "disconnected", ctxdServerLabel: null });
+      setConfigError(reason instanceof Error ? reason.message : "Không thể đọc cấu hình server.");
+    });
     return () => { active = false; };
   }, []);
   const state = health?.ctxdReadOnlyDatabase === "connected" ? "Đã kết nối" : health?.ctxdReadOnlyDatabase === "disconnected" ? "Mất kết nối" : "Chưa cấu hình";
   return <section className="data-section"><div className="section-toolbar"><div><h2>Nguồn dữ liệu máy chủ</h2><p>Chỉ kiểm tra kết nối database; chưa điều khiển hoặc giám sát tiến trình Java.</p></div><span className="readonly-tag">READ ONLY</span></div>
-    <div className="server-cards"><article className="server-card"><div className="server-card-head"><span className="server-code">DB</span><Status value={state} /></div><h3>{health?.ctxdServerLabel || "CTXD game database"}</h3><p>MySQL · SELECT-only adapter</p><div className="server-online"><strong>{health?.ctxdReadOnlyDatabase === "connected" ? "OK" : "—"}</strong><span>Database connection</span></div><p className="source-note">Không có thông tin xác thực về JVM health, game port, online count, CPU/RAM hoặc trạng thái bảo trì.</p><button className="row-action" onClick={() => onNotify("Trạng thái được kiểm tra khi mở trang; chưa có quyền điều khiển tiến trình game.")}>Giới hạn tích hợp →</button></article></div>
+    <div className="server-cards"><article className="server-card"><div className="server-card-head"><span className="server-code">DB</span><Status value={state} /></div><h3>{health?.ctxdServerLabel || "CTXD game database"}</h3><p>MySQL · SELECT-only adapter</p><div className="server-online"><strong>{health?.ctxdReadOnlyDatabase === "connected" ? "OK" : "—"}</strong><span>Database connection</span></div><p className="source-note">Ngày mở server (server_config.time): <strong>{openTimeUnix ? new Date(openTimeUnix * 1000).toLocaleDateString("vi-VN") : "Chưa có dữ liệu"}</strong></p>{configError && <p className="source-note">{configError}</p>}<p className="source-note">Không có thông tin xác thực về JVM health, game port, online count, CPU/RAM hoặc trạng thái bảo trì.</p><button className="row-action" onClick={() => onNotify("Trạng thái được kiểm tra khi mở trang; chưa có quyền điều khiển tiến trình game.")}>Giới hạn tích hợp →</button></article></div>
   </section>;
 }
 function Audit() {

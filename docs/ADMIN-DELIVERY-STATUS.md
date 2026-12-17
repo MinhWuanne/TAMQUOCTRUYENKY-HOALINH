@@ -13,9 +13,11 @@
 - Added an independent CTXD MySQL pool using CTXD_READONLY_DATABASE_URL. It is not the GM identity database and is not the player prototype DATABASE_URL.
 - Added GET /api/admin/players with explicit selected fields, name/ID search and bounded server-side pagination.
 - Added GET /api/admin/roulette with the original HT join from turntable_info to player, name/ID search and bounded server-side pagination.
+- Added GET /api/admin/vip using the verified `player.vip_lv` field and the same player identity/level/nation columns.
+- Added GET /api/admin/server-config to read `server_config.id=1.time`, matching the original HT `User::servertime()` query.
 - Added GET /api/admin/overview for verified total-player, locked-account and VIP 5+ counts; it does not invent online counts.
 - Dashboard and Server pages now show actual CTXD DB connection state and one configured database label, not fabricated server ports, online counts or JVM load.
-- Both endpoints require GM authentication and their respective read permission.
+- All CTXD read endpoints require GM authentication and their respective read permission.
 - Both endpoints issue SELECT only, use prepared values and return HTTP 503 when the read-only database is not configured.
 - Frontend player and roulette sections now request these APIs, show the configured source/server label when connected, and clearly fall back to demo records if the CTXD reader is unavailable.
 - Player status is labelled as account state (Đang mở/Bị khóa), not online presence.
@@ -27,7 +29,7 @@
 ## Still demo / not delivered
 
 - Online counts, server load/JVM state and multi-server topology. Dashboard aggregate counts are now read from CTXD, but runtime metrics remain unavailable.
-- VIP, month-card, chariot and server configuration pages. The source/schema evidence for these sections has not yet been promoted into live adapters.
+- VIP list reads `player.vip_lv` through the verified player schema. Month-card and chariot remain demo because their complete HT controller/model and exact schema have not yet been verified. Server page reads `server_config.id=1.time` as a read-only opening date; it does not edit it.
 - Multi-server database routing. The current read-only adapter targets one explicitly configured game database and labels it with CTXD_SERVER_LABEL.
 - Player online status. The HT player.status field is account state, not proof of online/offline runtime state.
 - Any write operation to the CTXD database.
@@ -40,7 +42,7 @@
 - Never point ADMIN_DATABASE_URL at the original CTXD game database.
 - Never run backend migrations against the CTXD game database.
 - The package snapshot schema is not proof that a deployed server has the same schema/version. Compare the target deployment with a backup or schema metadata before connecting.
-- No lock/unlock, nation reassignment, VIP edit, month-card activation, roulette counter edit, chariot edit, server restart or config write is enabled.
+- No lock/unlock, nation reassignment, VIP edit, month-card activation, roulette counter edit, chariot edit, server restart or server-config write is enabled.
 
 ## Required setup before live read testing
 
@@ -49,7 +51,7 @@
 3. Create a separate CTXD MySQL reader account with SELECT only; do not reuse the game server's privileged account.
 4. Set CTXD_READONLY_DATABASE_URL and CTXD_SERVER_LABEL in backend environment after verifying the target schema/version.
 5. Restart backend and verify /api/admin/health reports ctxdReadOnlyDatabase=connected.
-6. Open Players and Roulette in GM Console and confirm row counts against the original HT panel using the same server and search terms.
+6. Open Players, VIP and Roulette in GM Console and confirm row counts against the original HT panel using the same server and search terms.
 
 ## Verification
 - Earlier GM auth batch CI passed typecheck, build and backend tests.

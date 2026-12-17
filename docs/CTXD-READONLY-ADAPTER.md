@@ -22,6 +22,18 @@ This is the schema bundled with the research package. It must be compared with t
 
 ## API contract
 
+### GET /api/admin/vip
+- Requires GM session and `vip.read`.
+- Reads `player_id`, `player_name`, `player_lv`, `vip_lv`, and `force_id` from the verified `player` table.
+- The VIP level is a read-only player field. This endpoint does not implement VIP grants or changes.
+
+### GET /api/admin/server-config
+- Requires GM session and `servers.read`.
+- Reads `server_config.time` for `id = 1`, matching the original HT `User::servertime()` method.
+- Returns the Unix timestamp as `openTimeUnix`; this is a read-only display value. The original HT `editTime()` write behavior is intentionally not ported.
+
+
+
 ### GET /api/admin/overview
 - Requires GM session and `dashboard.read`.
 - Returns total player count, locked account count (`status = 1`) and VIP 5+ count (`vip_lv >= 5`).
@@ -53,3 +65,7 @@ Both endpoints:
 Set `CTXD_READONLY_DATABASE_URL` to a dedicated MySQL account with SELECT only. Set `CTXD_SERVER_LABEL` for the label shown in the UI. The current implementation connects one game database per backend instance. Multi-server routing is not yet implemented.
 
 Do not use the game server's privileged DB account. Enforce grants and network restrictions in MySQL. Do not run migrations against the CTXD database.
+
+## Deferred modules
+
+Month-card and chariot endpoints are intentionally not exposed yet. The current research repository does not contain their complete HT controller/model implementation and the deployed schema has not been verified. The previous draft SQL assumptions were removed rather than treating guessed columns or joins as production contracts.

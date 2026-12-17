@@ -114,8 +114,8 @@ export default function AdminApp() {
   const exportRows = () => {
     if (!filteredRows.length) { notify("Không có dữ liệu để xuất."); return; }
     const headers = columns[page as keyof typeof columns];
-    const csv = [headers.map((column) => column.label).join(","), ...filteredRows.map((row) => headers.map((column) => `"${String(row[column.key] ?? "").replace(/"/g, "\"\"")}"`).join(","))].join("\\r\\n");
-    const blob = new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+    const csv = [headers.map((column) => column.label).join(","), ...filteredRows.map((row) => headers.map((column) => `"${String(row[column.key] ?? "").replace(/"/g, "\"\"")}"`).join(","))].join("\r\n");
+    const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a"); anchor.href = url; anchor.download = `ctxd-${page}-demo.csv`; anchor.click(); URL.revokeObjectURL(url);
     notify("Đã xuất dữ liệu minh họa CSV.");
@@ -153,7 +153,7 @@ export default function AdminApp() {
           {page === "servers" && <Servers onNotify={notify} />}
           {page === "audit" && <Audit />}
           {(page === "players" || page === "roulette" || page === "month" || page === "chariot" || page === "vip") && <section className="data-section">
-            <div className="section-toolbar"><div><h2>{page === "players" ? "Danh sách nhân vật" : meta.title}</h2><p>{filteredRows.length} bản ghi phù hợp · dữ liệu mô phỏng</p></div><div className="toolbar-actions"><div className="search-box"><span>⌕</span><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm theo tên hoặc ID..." /></div><select value={serverFilter} onChange={(e) => setServerFilter(e.target.value)}><option>Tất cả máy chủ</option><option>S1</option><option>S2</option><option>S3</option></select><button className="gold-button" onClick={exportRows}>⇩ <span>Xuất CSV</span></button></div></div>
+            <div className="section-toolbar"><div><h2>{page === "players" ? "Danh sách nhân vật" : meta.title}</h2><p>{filteredRows.length} bản ghi phù hợp · dữ liệu mô phỏng</p></div><div className="toolbar-actions"><div className="search-box"><span>⌕</span><input value={query} onChange={(e) => { setQuery(e.target.value); setPageNumber(1); }} placeholder="Tìm theo tên hoặc ID..." /></div><select value={serverFilter} onChange={(e) => { setServerFilter(e.target.value); setPageNumber(1); }}><option>Tất cả máy chủ</option><option>S1</option><option>S2</option><option>S3</option></select><button className="gold-button" onClick={exportRows}>⇩ <span>Xuất CSV</span></button></div></div>
             <div className="table-wrap"><table><thead><tr>{columns[page].map((col) => <th key={col.key}>{col.label}</th>)}<th>THAO TÁC</th></tr></thead><tbody>
               {visibleRows.map((row, index) => <tr key={String(row.id) + index}>{columns[page].map((col) => <td key={col.key}>{col.key === "status" || col.key === "state" ? <Status value={row[col.key]} /> : col.key === "vip" ? <span className="vip-value">✦ {row[col.key]}</span> : <span className={col.key === "id" ? "mono" : ""}>{row[col.key]}</span>}</td>)}<td><button className="row-action" onClick={() => setSelectedRow(row)}>Chi tiết ↗</button></td></tr>)}
               {filteredRows.length === 0 && <tr><td colSpan={columns[page].length + 1} className="empty-cell">Không tìm thấy dữ liệu phù hợp.</td></tr>}

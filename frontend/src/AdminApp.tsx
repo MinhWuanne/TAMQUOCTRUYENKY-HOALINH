@@ -131,7 +131,7 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
     if (page === "players") return liveState === "live" || liveState === "loading" ? liveRows : players;
     if (page === "roulette") return liveState === "live" || liveState === "loading" ? liveRows : data.roulette;
     if (page === "vip") return liveState === "live" || liveState === "loading" ? liveRows : data.vip;
-    if (page === "month" || page === "chariot" || page === "vip") return data[page];
+    if (page === "month" || page === "chariot") return data[page];
     return [];
   }, [page, liveState, liveRows]);
   const filteredRows = useMemo(() => rows.filter((row) => {

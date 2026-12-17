@@ -16,7 +16,7 @@
 - Added GET /api/admin/vip using the verified `player.vip_lv` field and the same player identity/level/nation columns.
 - Added GET /api/admin/server-config to read `server_config.id=1.time`, matching the original HT `User::servertime()` query.
 - Added GET /api/admin/overview for verified total-player, locked-account and VIP 5+ counts; it does not invent online counts.
-- Dashboard and Server pages now show actual CTXD DB connection state and one configured database label, not fabricated server ports, online counts or JVM load.
+- Dashboard and Server pages now show the selected shard and per-shard DB connection state, not fabricated server ports, online counts or JVM load.
 - All CTXD read endpoints require GM authentication and their respective read permission.
 - All CTXD adapters issue SELECT only, use prepared values and return HTTP 503 when the read-only database is not configured.
 - Frontend player and roulette sections now request these APIs, show the configured source/server label when connected, and clearly fall back to demo records if the CTXD reader is unavailable.
@@ -30,7 +30,7 @@
 
 - Online counts, server load/JVM state and multi-server topology. Dashboard aggregate counts are now read from CTXD, but runtime metrics remain unavailable.
 - VIP reads `player.vip_lv`; Month card reads `player` and `player_month_card`; Chariot reads `player_chariot` joined to `player`; Server reads `server_config.id=1.time`. All four are read-only adapters; no mutation action is enabled.
-- Multi-server database routing. The current read-only adapter targets one explicitly configured game database and labels it with CTXD_SERVER_LABEL.
+- Multi-server registry is implemented through an explicit backend allowlist; each shard has its own pool and public label. Production still needs the correct per-shard environment values.
 - Player online status. The HT player.status field is account state, not proof of online/offline runtime state.
 - Any write operation to the CTXD database.
 - MFA, failed-login audit, and full GM security integration tests.
@@ -51,7 +51,7 @@
 3. Create a separate CTXD MySQL reader account with SELECT only; do not reuse the game server's privileged account.
 4. Set CTXD_READONLY_DATABASE_URL and CTXD_SERVER_LABEL in backend environment after verifying the target schema/version.
 5. Restart backend and verify /api/admin/health reports ctxdReadOnlyDatabase=connected.
-6. Open Players, VIP, Month card, Roulette and Chariot in GM Console and compare row counts/records against the original HT panel using the same server and search terms. Verify month-card duplicate rows and DB/PHP timezone behavior.
+6. Select each configured shard in the global server selector. Open Players, VIP, Month card, Roulette and Chariot and compare row counts/records against the matching HT database. Verify month-card duplicate rows and DB/PHP timezone behavior.
 
 ## Verification
 - Earlier GM auth batch CI passed typecheck, build and backend tests.
@@ -105,3 +105,10 @@ The packaged HT menu exposes User, Qs and Month. VIP and Car have source files b
 - All CTXD read endpoints accept a `server` key and select only from the backend allowlist. Browser input cannot select arbitrary database names or connection URLs.
 - Added a global server selector in GM Console; Dashboard, Players, VIP, Month, Roulette, Chariot and Server config queries use the selected shard.
 - Package research confirms three sample shards (`s1/s2/s3`, game server IDs `910001/910002/910003`); these are examples only, not hard-coded defaults. Production connection URLs and labels must be configured explicitly.
+
+
+## Multi-shard registry
+
+- The original package includes three game instances with server IDs 910001/910002/910003 and database names s1/s2/s3. The web app does not hard-code these values.
+- Configure `CTXD_READONLY_SERVERS` and per-key `CTXD_READONLY_DATABASE_URL_<KEY>`, `CTXD_SERVER_LABEL_<KEY>` and optional `CTXD_SERVER_ID_<KEY>` in backend environment. The old single-URL configuration remains supported.
+- `GET /api/admin/server-catalog` exposes only allowlisted IDs/labels/server IDs, never credentials. Data APIs require the selected `server` key when multiple shards are configured.

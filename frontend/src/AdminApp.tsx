@@ -126,6 +126,7 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
     const params = new URLSearchParams({ page: String(pageNumber), limit: String(pageSize), q: query });
     if (selectedServer) params.set("server", selectedServer);
     setLiveState("loading");
+    setLiveRows([]);
     setLiveError("");
     fetch(`/api/admin/${endpoint}?${params.toString()}`, { credentials: "include", signal: controller.signal })
       .then(async (response) => {
@@ -202,13 +203,13 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
             {group.items.map((item) => <button key={item.id} className={`nav-item ${page === item.id ? "active" : ""}`} onClick={() => selectPage(item.id)}><span className="nav-icon">{item.icon}</span><span>{item.label}</span>{page === item.id && <b />}</button>)}
           </div>)}
         </nav>
-        <div className="sidebar-bottom"><div className="connection-mark"><i /> MÔI TRƯỜNG DEMO</div><small>CTXD WEB · ADMIN FOUNDATION</small></div>
+        <div className="sidebar-bottom"><div className="connection-mark"><i /> {liveState === "live" && isLivePage ? "CTXD READ ONLY" : "MÔI TRƯỜNG DEMO"}</div><small>CTXD WEB · ADMIN FOUNDATION</small></div>
       </aside>
 
       <main className="admin-main">
         <header className="admin-topbar">
           <div className="breadcrumb">HỆ THỐNG <span>/</span> {meta.eyebrow}</div>
-          <div className="topbar-right"><select className="server-selector" aria-label="Chọn máy chủ CTXD" value={selectedServer} disabled={ctxdServers.length === 0} onChange={(event) => { setSelectedServer(event.target.value); setPageNumber(1); setSelectedRow(null); }}><option value="">Chưa cấu hình máy chủ</option>{ctxdServers.map((server) => <option key={server.id} value={server.id}>{server.label}{server.serverId ? ` · ${server.serverId}` : ""}</option>)}</select><span className="demo-label"><i /> {liveState === "live" && isLivePage ? "CTXD · READ ONLY" : "DỮ LIỆU MINH HỌA"}</span><div className="topbar-divider" /><button className="icon-button" onClick={() => notify("Chưa kết nối hệ thống thông báo.")} aria-label="Thông báo">♧</button><div className="topbar-user"><div className="mini-avatar">GM</div><span>{admin.email}</span><button className="logout-button" onClick={onLogout}>Đăng xuất</button></div></div>
+          <div className="topbar-right"><select className="server-selector" aria-label="Chọn máy chủ CTXD" value={selectedServer} disabled={ctxdServers.length === 0} onChange={(event) => { setSelectedServer(event.target.value); setServerFilter("Tất cả máy chủ"); setPageNumber(1); setSelectedRow(null); }}><option value="">Chưa cấu hình máy chủ</option>{ctxdServers.map((server) => <option key={server.id} value={server.id}>{server.label}{server.serverId ? ` · ${server.serverId}` : ""}</option>)}</select><span className="demo-label"><i /> {liveState === "live" && isLivePage ? "CTXD · READ ONLY" : "DỮ LIỆU MINH HỌA"}</span><div className="topbar-divider" /><button className="icon-button" onClick={() => notify("Chưa kết nối hệ thống thông báo.")} aria-label="Thông báo">♧</button><div className="topbar-user"><div className="mini-avatar">GM</div><span>{admin.email}</span><button className="logout-button" onClick={onLogout}>Đăng xuất</button></div></div>
         </header>
 
         <div className="admin-content">
@@ -242,7 +243,7 @@ function Overview({ onNavigate, selectedServer }: { onNavigate: (id: PageId) => 
   const [health, setHealth] = useState<{ gmDatabase: string; ctxdReadOnlyDatabase: string; ctxdServerLabel: string | null; ctxdServers?: CtxdServerHealth[] } | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
-    let active = true;
+    let active = true; setError(""); setSummary(null);
     fetch(`/api/admin/overview?server=${encodeURIComponent(selectedServer)}`, { credentials: "include" })
       .then(async (response) => {
         const body = await response.json().catch(() => ({}));
@@ -298,7 +299,7 @@ function Servers({ onNotify, selectedServer }: { onNotify: (message: string) => 
   const [openTimeUnix, setOpenTimeUnix] = useState<number | null>(null);
   const [configError, setConfigError] = useState("");
   useEffect(() => {
-    let active = true;
+    let active = true; setConfigError(""); setOpenTimeUnix(null);
     fetch("/api/admin/health", { credentials: "include" })
       .then(async (response) => {
         const body = await response.json().catch(() => ({}));

@@ -145,3 +145,13 @@ The packaged HT menu exposes User, Qs and Month. VIP and Car have source files b
 - Added GM-WRITE-OPERATIONS-SAFETY.md covering the original HT mutation side effects for account lock/unlock, nation change, roulette counters, month cards, VIP, chariot and server opening time.
 - Confirmed User::off resets player level as well as setting account status. Nation changes span multiple tables. These are not safe to port as simple one-table actions.
 - No CTXD write API was enabled. Java cache/session/push/scheduler effects remain unverified and must be researched before implementation.
+
+
+## Group 2 — CTXD data validation and query fidelity
+
+- Compared adapter fields with the packaged HT controller/model and `package/qqsg/空数据库/s1.sql`. The SQL dump header is dated 2020-05-09; it is a historical package snapshot, not proof of the deployed 2021/current schema.
+- Schema preflight now checks required columns, MySQL data types and primary/unique key markers, not only column names.
+- Month-card API now flags duplicate `player_month_card` rows as ambiguous. The package schema has no unique key on `player_id`, and HT's `find()` has no explicit ordering; the adapter no longer presents one arbitrary duplicate as an authoritative active card.
+- Month-card remaining days use whole elapsed 86,400-second periods based on MySQL `NOW()`, closer to the original PHP floor-based calculation than `DATEDIFF`. MySQL session/global timezone and DB/UTC clocks are exposed in preflight for comparison. PHP timezone must still be checked separately.
+- Chariot count and page query use the same player join and `improvement_lv = 50` filter so pagination totals describe the visible rows.
+- These checks do not replace live staging comparison. No live CTXD database has been connected; no game table has been modified.

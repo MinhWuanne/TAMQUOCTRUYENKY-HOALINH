@@ -6,6 +6,7 @@ import type { PoolConnection } from "mysql2/promise";
 import { randomUUID } from "node:crypto";
 import { getCtxdReadOnlyDb, getCtxdServer, isCtxdReadOnlyDatabaseConfigured, listCtxdServers } from "./ctxd-readonly-db.js";
 import { CTXD_REQUIRED_SCHEMA, inspectCtxdSchema } from "./ctxd-schema.js";
+import { getGmItemCatalog, getGmItemCatalogDiagnostics, searchGmItemCatalog, type GmItemCategory } from "./gm-item-catalog.js";
 
 function requireSameOrigin(req: import("express").Request, res: import("express").Response, next: import("express").NextFunction): void {
   const origin = req.get("origin");
@@ -108,6 +109,33 @@ adminRouter.get("/health", requireAdminAuth, requireAdminPermission("dashboard.r
 
 adminRouter.get("/server-catalog", requireAdminAuth, requireAdminPermission("dashboard.read"), (_req, res) => {
   res.json({ servers: listCtxdServers() });
+});
+
+
+// Original GM item allowlist, parsed from package/qqsg/127.0.0.1/gm/item.txt.
+// This is a static catalog only; it does not grant items or write to the game database.
+adminRouter.get("/catalog/items", requireAdminAuth, requireAdminPermission("items.read"), (req, res) => {
+  const paging = pagination(req, 25);
+  const search = searchText(req);
+  const categoryValue = req.query.category;
+  const categories: GmItemCategory[] = ["hero", "item", "currency", "resource", "other"];
+  const category = categoryValue === undefined || categoryValue === "all" ? "all" : categoryValue;
+  if (!paging || search === null || (category !== "all" && (typeof category !== "string" || !categories.includes(category as GmItemCategory)))) {
+    res.status(400).json({ error: "INVALID_QUERY", message: "Tham số tìm kiếm, phân loại hoặc phân trang không hợp lệ." }); return;
+  }
+  const all = getGmItemCatalog();
+  const filtered = searchGmItemCatalog(search, category as GmItemCategory | "all");
+  const categoryCounts = Object.fromEntries(categories.map((key) => [key, all.filter((item) => item.category === key).length]));
+  res.json({
+    source: "ORIGINAL_GM_ITEM_TXT",
+    sourcePath: "package/qqsg/127.0.0.1/gm/item.txt",
+    page: paging.page,
+    pageSize: paging.limit,
+    total: filtered.length,
+    categoryCounts,
+    ignoredSourceLines: getGmItemCatalogDiagnostics().ignoredLines,
+    items: filtered.slice(paging.offset, paging.offset + paging.limit),
+  });
 });
 
 // These adapters issue SELECT statements only and use a separately provisioned CTXD read-only DB account.

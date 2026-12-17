@@ -10,7 +10,7 @@ const SESSION_TTL_SECONDS = 60 * 60 * 8;
 
 export type AdminRole = "SUPER_ADMIN" | "ADMIN" | "OPERATOR" | "VIEWER";
 export type AdminPermission =
-  | "dashboard.read" | "players.read" | "players.write"
+  | "dashboard.read" | "items.read" | "players.read" | "players.write"
   | "vip.read" | "vip.write" | "month.read" | "month.write"
   | "roulette.read" | "roulette.write" | "chariot.read" | "chariot.write"
   | "servers.read" | "servers.write" | "audit.read" | "admins.manage";
@@ -26,10 +26,10 @@ declare global {
 }
 
 export const rolePermissions: Record<AdminRole, readonly AdminPermission[]> = {
-  SUPER_ADMIN: ["dashboard.read","players.read","players.write","vip.read","vip.write","month.read","month.write","roulette.read","roulette.write","chariot.read","chariot.write","servers.read","servers.write","audit.read","admins.manage"],
-  ADMIN: ["dashboard.read","players.read","players.write","vip.read","vip.write","month.read","month.write","roulette.read","roulette.write","chariot.read","chariot.write","servers.read","servers.write","audit.read"],
-  OPERATOR: ["dashboard.read","players.read","vip.read","month.read","roulette.read","chariot.read","servers.read","audit.read"],
-  VIEWER: ["dashboard.read","players.read","vip.read","month.read","roulette.read","chariot.read","servers.read"],
+  SUPER_ADMIN: ["dashboard.read","items.read","players.read","players.write","vip.read","vip.write","month.read","month.write","roulette.read","roulette.write","chariot.read","chariot.write","servers.read","servers.write","audit.read","admins.manage"],
+  ADMIN: ["dashboard.read","items.read","players.read","players.write","vip.read","vip.write","month.read","month.write","roulette.read","roulette.write","chariot.read","chariot.write","servers.read","servers.write","audit.read"],
+  OPERATOR: ["dashboard.read","items.read","players.read","vip.read","month.read","roulette.read","chariot.read","servers.read","audit.read"],
+  VIEWER: ["dashboard.read","items.read","players.read","vip.read","month.read","roulette.read","chariot.read","servers.read"],
 };
 
 function cookies(header = ""): Record<string,string> {

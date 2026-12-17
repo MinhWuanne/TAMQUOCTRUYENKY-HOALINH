@@ -25,6 +25,7 @@ test("GM password verification rejects malformed or oversized stored hashes", as
 test("GM role permission matrix keeps viewer read-only and reserves account management", async () => {
   const { rolePermissions } = await import("./admin-auth.js");
   assert.ok(rolePermissions.VIEWER.includes("players.read"));
+  assert.ok(rolePermissions.VIEWER.includes("items.read"));
   assert.equal(rolePermissions.VIEWER.some((permission) => permission.endsWith(".write")), false);
   assert.equal(rolePermissions.VIEWER.includes("admins.manage"), false);
   assert.ok(rolePermissions.OPERATOR.includes("audit.read"));

@@ -181,3 +181,14 @@ The packaged HT menu exposes User, Qs and Month. VIP and Car have source files b
 - Hardened GM DB URL parsing and disabled multi-statement execution in the GM pool. Bootstrap now validates the display-name length against the database column.
 - Updated the deployment runbook and foundation docs with the actual standalone startup requirements and preflight order; removed outdated statements that multi-shard routing was not implemented.
 - No CTXD game DB credentials are required to start and sign into the GM console. CTXD read-only data pages remain unavailable until a dedicated SELECT-only shard reader is configured.
+
+
+## Original GM reward catalog — first integrated feature batch
+
+- Added authenticated, read-only `GET /api/admin/catalog/items` with bounded pagination, search and category filtering.
+- Added a dedicated Admin Web page for the original GM reward allowlist, sourced from `package/qqsg/127.0.0.1/gm/item.txt` in the research repository.
+- Preserves original GM codes and numeric IDs for heroes/items; displays original Chinese names for direct cross-checking.
+- The catalog is static package data and does not require a populated player database or CTXD connection.
+- The parser follows the legacy PHP two-column semicolon format. The malformed `item,21,：战功册` line is intentionally excluded because the original PHP parser would not render it.
+- Added the `items.read` permission to all current GM roles; no write permission or game-database mutation was added.
+- GM mail delivery is not enabled in this batch. The legacy PHP inserts rows into `mail`, but Java-side attachment parsing, grant semantics, online delivery/cache behavior and validation must be traced before implementing a real send operation.

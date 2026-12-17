@@ -83,3 +83,11 @@ The package-level server mapping is documented in `CTXD-SHARD-TOPOLOGY.md`: thre
 ## 8. Write-operation safety review
 
 See GM-WRITE-OPERATIONS-SAFETY.md for the source-backed mutation matrix and the conditions that must be met before any CTXD game-data write is exposed. The current Web GM deliberately remains read-only for game data.
+
+
+## 9. Original GM reward catalog integrated into Web GM
+
+- Added a real Web GM catalog page backed by the original `gm/item.txt` allowlist. The list includes entries classified as hero, item, currency and technology points.
+- The Web GM endpoint is authenticated and read-only; it does not depend on the CTXD player database.
+- Catalog IDs and names are preserved as packaged, including original Chinese labels. The list is not claimed to be the complete static game configuration.
+- Sending mail/rewards remains disabled until Java mail handling is traced and tested. The PHP source alone proves a direct insert into `mail`, not that every attachment format is accepted or delivered correctly by the live game runtime.

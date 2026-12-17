@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import "./admin.css";
 
-type PageId = "overview" | "players" | "roulette" | "month" | "chariot" | "vip" | "servers" | "audit" | "admins";
+type PageId = "overview" | "items" | "players" | "roulette" | "month" | "chariot" | "vip" | "servers" | "audit" | "admins";
 type Row = Record<string, string | number>;
 type LivePage = "players" | "roulette" | "vip" | "month" | "chariot";
 type CtxdServerOption = { id: string; label: string; serverId: string | null };
@@ -11,6 +11,9 @@ type LivePayload = { source: "CTXD_READ_ONLY"; serverLabel: string; page: number
 
 const nav: { group: string; items: { id: PageId; label: string; icon: string }[] }[] = [
   { group: "TỔNG QUAN", items: [{ id: "overview", label: "Bảng điều khiển", icon: "◫" }] },
+  { group: "DANH MỤC GAME", items: [
+    { id: "items", label: "Tướng & vật phẩm", icon: "✧" },
+  ] },
   { group: "QUẢN LÝ NGƯỜI CHƠI", items: [
     { id: "players", label: "Tài khoản & nhân vật", icon: "♙" },
     { id: "vip", label: "Tra cứu VIP", icon: "✦" },
@@ -27,6 +30,7 @@ const nav: { group: string; items: { id: PageId; label: string; icon: string }[]
 
 const pageMeta: Record<PageId, { title: string; subtitle: string; eyebrow: string }> = {
   overview: { title: "Bảng điều khiển", subtitle: "Tổng quan vận hành hệ thống Tam Quốc Truyền Kỳ.", eyebrow: "TỔNG QUAN HỆ THỐNG" },
+  items: { title: "Danh mục tướng & vật phẩm", subtitle: "Tra cứu danh mục phần thưởng được khai báo trong GM gốc; chưa thực hiện thao tác cấp vật phẩm.", eyebrow: "ORIGINAL GM ITEM CATALOG" },
   players: { title: "Tài khoản & nhân vật", subtitle: "Tra cứu người chơi và theo dõi trạng thái nhân vật.", eyebrow: "PLAYER MANAGEMENT" },
   roulette: { title: "Quản lý vòng quay", subtitle: "Theo dõi lượt quay hiện có và tổng lượt quay của nhân vật.", eyebrow: "DRAW MANAGEMENT" },
   month: { title: "Thẻ tháng", subtitle: "Theo dõi trạng thái thẻ 7 ngày và 30 ngày.", eyebrow: "MONTH CARD" },
@@ -46,7 +50,7 @@ const players: Row[] = [
   { id: "100006", name: "Tử Long", server: "S2 · Khai Nguyên", nation: "Ngô", level: 99, status: "Đang hoạt động", power: "2.14M", vip: 12 },
 ];
 
-const data: Record<Exclude<PageId, "overview" | "players" | "servers" | "audit" | "admins">, Row[]> = {
+const data: Record<Exclude<PageId, "overview" | "items" | "players" | "servers" | "audit" | "admins">, Row[]> = {
   roulette: [
     { id: "100001", name: "Long Hổ", total: 126, available: 8, server: "S1 · Hoa Linh" },
     { id: "100002", name: "Thanh Vân", total: 82, available: 3, server: "S1 · Hoa Linh" },
@@ -218,6 +222,7 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
           {isLivePage && <div className="demo-warning"><span>ⓘ</span><div><strong>{liveState === "live" ? "Đã kết nối dữ liệu CTXD chỉ đọc" : liveState === "loading" ? "Đang tải dữ liệu CTXD" : liveState === "unavailable" ? "Không thể kết nối nguồn CTXD" : "Đang chờ nguồn dữ liệu"}</strong><p>{liveState === "live" ? `Nguồn: ${liveServerLabel}. Chỉ đọc dữ liệu; mọi thao tác thay đổi vẫn bị khóa.` : liveState === "loading" ? "Đang truy vấn máy chủ đã chọn. Chưa hiển thị dữ liệu mẫu trong lúc tải." : "Khi nguồn CTXD không khả dụng, giao diện chuyển sang dữ liệu minh họa và giữ nguyên trạng thái chỉ đọc."}</p></div><span className="warning-tag">{liveState === "live" ? "LIVE · READ ONLY" : liveState === "loading" ? "LOADING" : "DEMO"}</span></div>}
           {liveState === "unavailable" && isLivePage && <div className="live-error" role="status">{liveError} Đang hiển thị dữ liệu mẫu để giữ giao diện hoạt động.</div>}
 
+          {page === "items" && <ItemCatalog key={pageRefreshKey} />}
           {page === "overview" && <Overview key={pageRefreshKey} onNavigate={selectPage} selectedServer={selectedServer} />}
           {page === "servers" && <Servers key={pageRefreshKey} onNotify={notify} selectedServer={selectedServer} />}
           {page === "audit" && <Audit key={pageRefreshKey} />}
@@ -239,6 +244,64 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
   );
 }
 
+type GmCatalogItem = { code: string; category: "hero" | "item" | "currency" | "resource" | "other"; id: number | null; name: string; line: number };
+type GmCatalogPayload = { source: "ORIGINAL_GM_ITEM_TXT"; sourcePath: string; page: number; pageSize: number; total: number; categoryCounts: Record<string, number>; ignoredSourceLines: number; items: GmCatalogItem[] };
+
+function ItemCatalog() {
+  const [items, setItems] = useState<GmCatalogItem[]>([]);
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("all");
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [ignoredLines, setIgnoredLines] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+  const pageSize = 25;
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true); setError("");
+    const params = new URLSearchParams({ page: String(page), limit: String(pageSize), q: query });
+    if (category !== "all") params.set("category", category);
+    fetch("/api/admin/catalog/items?" + params.toString(), { credentials: "include", signal: controller.signal })
+      .then(async (response) => {
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(body.message || "Không thể tải danh mục GM gốc.");
+        if (body.source !== "ORIGINAL_GM_ITEM_TXT" || !Array.isArray(body.items)) throw new Error("Nguồn danh mục không hợp lệ.");
+        return body as GmCatalogPayload;
+      })
+      .then((body) => { setItems(body.items); setTotal(body.total); setCounts(body.categoryCounts ?? {}); setIgnoredLines(body.ignoredSourceLines ?? 0); })
+      .catch((reason: unknown) => { if (controller.signal.aborted) return; setItems([]); setTotal(0); setError(reason instanceof Error ? reason.message : "Không thể tải danh mục."); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [query, category, page, refreshKey]);
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const labels: Record<string, string> = { hero: "Tướng", item: "Vật phẩm", currency: "Tài nguyên", resource: "Điểm hệ thống", other: "Khác" };
+  return <section className="data-section">
+    <div className="section-toolbar">
+      <div><h2>Danh mục phần thưởng GM gốc</h2><p>{total.toLocaleString("vi-VN")} mục phù hợp · nguồn danh mục đóng gói cùng server</p></div>
+      <div className="toolbar-actions">
+        <div className="search-box"><span>⌕</span><input value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder="Tìm tên tiếng Trung, mã hoặc ID..." /></div>
+        <select value={category} onChange={(event) => { setCategory(event.target.value); setPage(1); }} aria-label="Lọc loại phần thưởng">
+          <option value="all">Tất cả loại</option><option value="hero">Tướng</option><option value="item">Vật phẩm</option><option value="currency">Tài nguyên</option><option value="resource">Điểm hệ thống</option><option value="other">Khác</option>
+        </select>
+        <button className="outline-button" onClick={() => setRefreshKey((key) => key + 1)}>↻ Làm mới</button>
+      </div>
+    </div>
+    <div className="catalog-summary">
+      {(["hero", "item", "currency", "resource"] as const).map((key) => <div className="catalog-count" key={key}><span>{labels[key]}</span><strong>{(counts[key] ?? 0).toLocaleString("vi-VN")}</strong></div>)}
+    </div>
+    {error && <div className="admin-inline-error">{error}</div>}
+    <div className="table-wrap"><table><thead><tr><th>LOẠI</th><th>MÃ GM GỐC</th><th>ID</th><th>TÊN TRONG GÓI GỐC</th><th>DÒNG NGUỒN</th></tr></thead><tbody>
+      {items.map((item) => <tr key={item.line}><td><span className="catalog-kind">{labels[item.category] ?? item.category}</span></td><td><code>{item.code}</code></td><td className="mono">{item.id ?? "—"}</td><td className="catalog-name">{item.name}</td><td className="mono">{item.line}</td></tr>)}
+      {!loading && !error && items.length === 0 && <tr><td colSpan={5} className="empty-cell">Không tìm thấy mục nào trong danh mục gốc.</td></tr>}
+      {loading && <tr><td colSpan={5} className="empty-cell">Đang tải danh mục...</td></tr>}
+    </tbody></table></div>
+    <div className="table-footer"><span>Trang {page} / {pageCount} · {total.toLocaleString("vi-VN")} mục · danh mục tĩnh, không phụ thuộc database người chơi</span><div><button disabled={page <= 1 || loading} onClick={() => setPage((value) => Math.max(1, value - 1))}>‹</button><button className="current-page">{page} / {pageCount}</button><button disabled={page >= pageCount || loading} onClick={() => setPage((value) => Math.min(pageCount, value + 1))}>›</button></div></div>
+    <p className="source-note">Nguồn: package/qqsg/127.0.0.1/gm/item.txt. Tên được giữ nguyên như bản gốc để đối chiếu ID. {ignoredLines ? ignoredLines + " dòng sai định dạng semicolon của PHP GM gốc không được đưa vào danh sách." : ""} Danh mục này là allowlist phần thưởng của GM, không phải toàn bộ bảng cấu hình vật phẩm trong game. Chức năng gửi thư/cấp vật phẩm sẽ chỉ bật sau khi xác minh Java xử lý attachment.</p>
+  </section>;
+}
 function Overview({ onNavigate, selectedServer }: { onNavigate: (id: PageId) => void; selectedServer: string }) {
   const [summary, setSummary] = useState<{ serverLabel: string; totalPlayers: number; lockedAccounts: number; vip5Plus: number } | null>(null);
   const [health, setHealth] = useState<{ gmDatabase: string; ctxdReadOnlyDatabase: string; ctxdServerLabel: string | null; ctxdServers?: CtxdServerHealth[] } | null>(null);

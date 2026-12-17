@@ -179,7 +179,7 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
         </div>
         <div className="admin-profile"><div className="profile-avatar">GM</div><div className="profile-copy"><strong>{admin.displayName}</strong><small>{admin.role}</small></div><span className="online-dot" /></div>
         <nav className="admin-nav">
-          {nav.filter((group) => admin.role === "SUPER_ADMIN" || !group.items.some((item) => item.id === "admins")).map((group) => <div className="nav-group" key={group.group}>
+          {nav.map((group) => ({ ...group, items: group.items.filter((item) => (item.id !== "admins" || admin.role === "SUPER_ADMIN") && (item.id !== "audit" || admin.role !== "VIEWER")) })).filter((group) => group.items.length > 0).map((group) => <div className="nav-group" key={group.group}>
             <div className="nav-caption">{group.group}</div>
             {group.items.map((item) => <button key={item.id} className={`nav-item ${page === item.id ? "active" : ""}`} onClick={() => selectPage(item.id)}><span className="nav-icon">{item.icon}</span><span>{item.label}</span>{page === item.id && <b />}</button>)}
           </div>)}
@@ -389,25 +389,30 @@ function Audit() {
   const [events, setEvents] = useState<Array<{ id: string; action: string; displayName: string | null; email: string | null; ipAddress: string | null; createdAt: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const pageSize = 20;
   useEffect(() => {
-    let active = true;
-    fetch("/api/admin/audit", { credentials: "include" })
-      .then(async (response) => {
-        const body = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(body.message || "Không thể tải nhật ký quản trị.");
-        return body.events as typeof events;
-      })
-      .then((items) => { if (active) setEvents(items); })
+    let active = true; setLoading(true); setError("");
+    const params = new URLSearchParams({ page: String(page), limit: String(pageSize), q: query });
+    fetch(`/api/admin/audit?${params.toString()}`, { credentials: "include" })
+      .then(async (response) => { const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.message || "Không thể tải nhật ký quản trị."); return body; })
+      .then((body) => { if (active) { setEvents(body.events ?? []); setTotal(Number(body.total) || 0); } })
       .catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "Lỗi không xác định."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, []);
-  return <section className="data-section"><div className="section-toolbar"><div><h2>Sự kiện hệ thống</h2><p>Nhật ký xác thực được ghi trong cơ sở dữ liệu GM riêng.</p></div><span className="readonly-tag">AUDIT · READ ONLY</span></div>
-    {loading && <div className="empty-cell">Đang tải nhật ký...</div>}
-    {!loading && error && <div className="admin-inline-error">{error}</div>}
-    {!loading && !error && events.length === 0 && <div className="empty-cell">Chưa có sự kiện quản trị.</div>}
-    {!loading && !error && events.length > 0 && <div className="audit-list">
-      {events.map((event) => <div className="audit-row" key={event.id}><time>{new Date(event.createdAt).toLocaleString("vi-VN")}</time><code>{event.action}</code><strong>{event.displayName || "Tài khoản đã xóa"}</strong><span>{event.email || "—"} · IP {event.ipAddress || "không xác định"}</span><Status value="Đã ghi nhận" /></div>)}
-    </div>}
+  }, [page, query, refreshKey]);
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  return <section className="data-section"><div className="section-toolbar"><div><h2>Sự kiện quản trị</h2><p>{total.toLocaleString("vi-VN")} sự kiện · lưu trong database GM riêng</p></div><div className="toolbar-actions"><div className="search-box"><span>⌕</span><input value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder="Tìm hành động, email, IP..." /></div><button className="outline-button" onClick={() => setRefreshKey((key) => key + 1)}>↻ Làm mới</button></div></div>
+    <div className="audit-list">
+      {loading && <div className="empty-cell">Đang tải nhật ký...</div>}
+      {!loading && error && <div className="admin-inline-error">{error}</div>}
+      {!loading && !error && events.length === 0 && <div className="empty-cell">Không tìm thấy sự kiện phù hợp.</div>}
+      {!loading && !error && events.map((event) => <div className="audit-row" key={event.id}><time>{new Date(event.createdAt).toLocaleString("vi-VN")}</time><code>{event.action}</code><strong>{event.displayName || "Tài khoản đã xóa"}</strong><span>{event.email || "—"} · IP {event.ipAddress || "không xác định"}</span><Status value="Đã ghi nhận" /></div>)}
+    </div>
+    <div className="table-footer"><span>Trang {page} / {pageCount} · {total.toLocaleString("vi-VN")} sự kiện</span><div><button disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>‹</button><button className="current-page">{page} / {pageCount}</button><button disabled={page >= pageCount} onClick={() => setPage((value) => Math.min(pageCount, value + 1))}>›</button></div></div>
   </section>;
 }
+

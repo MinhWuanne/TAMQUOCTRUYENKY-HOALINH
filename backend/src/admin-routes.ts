@@ -23,9 +23,9 @@ type ServerConfigRow = RowDataPacket & { time: number | null };
 type MonthRow = RowDataPacket & { player_id: number; player_name: string; player_lv: number; card_id: number | null; last_active_date: string | null; last_receive_date: string | null; remaining_days: number | null; card_record_count: number };
 type ChariotRow = RowDataPacket & { bag_vid: number; player_name: string; star_lv: number; improvement_lv: number; att_aptitude: number; def_aptitude: number; hp_aptitude: number };
 
-function pagination(req: import("express").Request): { page: number; limit: number; offset: number } | null {
+function pagination(req: import("express").Request, defaultLimit = 5): { page: number; limit: number; offset: number } | null {
   const page = Number(req.query.page ?? 1);
-  const limit = Number(req.query.limit ?? 5);
+  const limit = Number(req.query.limit ?? defaultLimit);
   if (!Number.isSafeInteger(page) || page < 1 || page > 100000 ||
       !Number.isSafeInteger(limit) || limit < 1 || limit > 100) return null;
   return { page, limit, offset: (page - 1) * limit };
@@ -309,31 +309,29 @@ adminRouter.post("/admins/:id/reset-password", requireSameOrigin, requireAdminAu
   if (id === req.admin!.id) { res.status(400).json({ error: "SELF_PASSWORD_RESET", message: "Không thể đặt lại mật khẩu của chính phiên đang sử dụng." }); return; }
   try {
     const passwordHash = await hashAdminPassword(password);
-    const [existing] = await getAdminDb().execute<ManagedAdminStateRow[]>("SELECT id, role, status FROM gm_admin_users WHERE id = ? LIMIT 1", [id]);
-    if (!existing[0]) { res.status(404).json({ error: "ADMIN_NOT_FOUND" }); return; }
-    await getAdminDb().execute("UPDATE gm_admin_users SET password_hash = ? WHERE id = ?", [passwordHash, id]);
-    await getAdminDb().execute("DELETE FROM gm_admin_sessions WHERE admin_user_id = ?", [id]);
+    const connection = await getAdminDb().getConnection();
+    try {
+      await connection.beginTransaction();
+      const [existing] = await connection.execute<ManagedAdminStateRow[]>("SELECT id, role, status FROM gm_admin_users WHERE id = ? FOR UPDATE", [id]);
+      if (!existing[0]) { await connection.rollback(); res.status(404).json({ error: "ADMIN_NOT_FOUND" }); return; }
+      await connection.execute("UPDATE gm_admin_users SET password_hash = ? WHERE id = ?", [passwordHash, id]);
+      await connection.execute("DELETE FROM gm_admin_sessions WHERE admin_user_id = ?", [id]);
+      await connection.commit();
+    } catch (error) { await connection.rollback(); throw error; }
+    finally { connection.release(); }
     await recordAdminAudit(req.admin!.id, `ADMIN_PASSWORD_RESET:${id}`, req);
     res.json({ success: true });
   } catch (error) { next(error); }
 });
-
-adminRouter.get("/audit", requireAdminAuth, requireAdminPermission("audit.read"), async (_req, res, next) => {
+adminRouter.get("/audit", requireAdminAuth, requireAdminPermission("audit.read"), async (req, res, next) => {
+  const paging = pagination(req, 20); const search = searchText(req);
+  if (!paging || search === null) { res.status(400).json({ error: "INVALID_QUERY", message: "Tham số phân trang hoặc tìm kiếm không hợp lệ." }); return; }
   try {
-    const [rows] = await getAdminDb().execute<AuditRow[]>(
-      `SELECT e.id, e.action, e.ip_address, e.created_at, a.display_name, a.email
-       FROM gm_admin_audit_events e
-       LEFT JOIN gm_admin_users a ON a.id = e.admin_user_id
-       ORDER BY e.created_at DESC
-       LIMIT 100`,
-    );
-    res.json({ events: rows.map((row) => ({
-      id: row.id,
-      action: row.action,
-      displayName: row.display_name,
-      email: row.email,
-      ipAddress: row.ip_address,
-      createdAt: row.created_at.toISOString(),
-    })) });
+    const where = search ? "WHERE e.action LIKE ? OR a.display_name LIKE ? OR a.email LIKE ? OR e.ip_address LIKE ?" : "";
+    const params: string[] = search ? [`%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`] : [];
+    const join = "FROM gm_admin_audit_events e LEFT JOIN gm_admin_users a ON a.id = e.admin_user_id";
+    const [countRows] = await getAdminDb().execute<CountRow[]>(`SELECT COUNT(*) AS total ${join} ${where}`, params);
+    const [rows] = await getAdminDb().execute<AuditRow[]>(`SELECT e.id, e.action, e.ip_address, e.created_at, a.display_name, a.email ${join} ${where} ORDER BY e.created_at DESC LIMIT ? OFFSET ?`, [...params, paging.limit, paging.offset]);
+    res.json({ page: paging.page, pageSize: paging.limit, total: Number(countRows[0]?.total ?? 0), events: rows.map((row) => ({ id: row.id, action: row.action, displayName: row.display_name, email: row.email, ipAddress: row.ip_address, createdAt: row.created_at.toISOString() })) });
   } catch (error) { next(error); }
 });

@@ -77,3 +77,10 @@
 - The API prevents self-disable, self-role-change, self-password-reset and disabling the final active SUPER_ADMIN. Account changes are written to the GM audit table.
 - These actions modify only `gm_admin_users` and `gm_admin_sessions` in the dedicated GM database; they do not write to CTXD game tables.
 - Latest code batch `f641058` passed GitHub Actions on push and pull-request workflows: install, typecheck, build and backend tests. No live database test has been run.
+
+
+## Audit console update
+
+- `GET /api/admin/audit` now supports bounded server-side pagination (20 rows by default) and search across action, GM display name, email and IP address.
+- Audit UI now includes search, refresh and pagination. VIEWER navigation no longer exposes the Audit page because VIEWER does not hold `audit.read`.
+- GM password reset now updates the password hash and deletes the target's sessions in one transaction.

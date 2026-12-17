@@ -1,160 +1,75 @@
 # Đối chiếu Web GM với HT GM gốc
 
-**Nhánh đối chiếu:** `fix/army-formation-foundation`  
-**Phạm vi:** Web GM hiện có và phần HT GM gốc đã được đưa vào repo nghiên cứu.  
-**Kết luận:** Web GM có login/session/RBAC và audit riêng; Players và Roulette đã có adapter API chỉ đọc theo logic HT và schema snapshot đã kiểm tra. Các trang này chỉ hiển thị dữ liệu thật khi cấu hình riêng CTXD_READONLY_DATABASE_URL bằng tài khoản SELECT-only. Các phân hệ còn lại vẫn là demo; chưa có kết nối Java runtime hay thao tác ghi.
+**Phạm vi:** Web GM hiện tại, HT GM đóng gói trong `QQSG-SERVER-RESEARCH`, và schema snapshot `package/qqsg/空数据库/s1.sql`.
 
-## Tình trạng triển khai Admin mới nhất
+## 1. Kết luận hiện tại
 
-Các hạng mục UI đã bổ sung trong đợt gần nhất và những phần còn chặn tích hợp dữ liệu thật được theo dõi tại [ADMIN-DELIVERY-STATUS.md](./ADMIN-DELIVERY-STATUS.md).
+Web GM đã có đăng nhập GM riêng, RBAC, audit, quản lý tài khoản GM riêng, dashboard và các trang đọc CTXD chỉ đọc. Không có API ghi vào bảng game CTXD. Các endpoint chỉ được coi là dữ liệu thật sau khi cấu hình CTXD reader bằng tài khoản MySQL SELECT-only và kiểm tra với đúng schema triển khai.
 
-## 1. Trạng thái kiến trúc hiện tại
+## 2. Phạm vi HT GM gốc
 
-| Thành phần | Trạng thái đã xác minh | Kết luận |
-|---|---|---|
-| `frontend/src/App.tsx` | Render `AdminAuthGate`; chỉ mở `AdminApp` sau khi xác minh phiên GM | Entry point có đăng nhập riêng |
-| `frontend/src/AdminApp.tsx` | 8 phân hệ; bảng nghiệp vụ vẫn demo; audit gọi Admin API | Không coi số liệu demo là live |
-| `frontend/src/admin.css` | Giao diện GM responsive | Có thể tiếp tục hoàn thiện UI |
-| `backend/src/server.ts` | Express, CORS, Helmet, rate limit, health check, mount `/api/admin` | Admin API tách namespace player |
-| `backend/src/auth.ts` | Đăng ký/đăng nhập tài khoản người chơi bằng `accounts` và `auth_sessions` | Không phải GM operator auth; không tái sử dụng cho quản trị |
-| `backend/src/routes.ts` | API gameplay người chơi; các route được bảo vệ bởi `requireAuth` | Không dùng player auth cho GM |
-| `backend/src/db.ts` | MySQL pool lấy từ `DATABASE_URL` | Chưa chứng minh đang trỏ đến DB gốc |
-| `backend/migrations/001-018` | Schema prototype cho account/character/gameplay/world | Không chạy các migration này lên DB CTXD gốc |
-| GM audit | Trang audit đọc tối đa 100 sự kiện từ GM DB; hiện ghi login/logout thành công | Chưa ghi failed login hoặc mutation nghiệp vụ |
+### Menu được bật trong HT
+- `User`: quản lý tài khoản/nhân vật.
+- `Qs`: quản lý vòng quay.
+- `Month`: quản lý thẻ tháng.
+- `Vip` và `Car` có controller/model/view nhưng mục menu đang bị comment trong `view/template/menu.html`; đây không phải phân hệ đang hiển thị mặc định trong HT snapshot.
+- `Index::login` dùng một GM secret hard-code trong controller rồi đặt session `gm=yzok`. Không port cơ chế này sang Web GM.
 
-### Adapter đọc CTXD: Players và Roulette
+### Controller/model đã đối chiếu
 
-- Đã xác minh schema snapshot `package/qqsg/空数据库/s1.sql`: bảng `player` có `player_id`, `player_name`, `player_lv`, `status`, `vip_lv`, `force_id`; bảng `turntable_info` có `player_id`, `total_times`, `day_times`, `has_times` và unique key trên `player_id`.
-- HT `UserModel::getall/allfind` đọc bảng `player`; `QsModel::alldata/finddata` JOIN `turntable_info a` với `player b` theo `player_id` và trả `player_name`, `total_times`, `has_times`, `player_id`.
-- Web API `GET /api/admin/players` và `GET /api/admin/roulette` đã được triển khai với selected columns, prepared values, giới hạn phân trang, tìm kiếm tên/ID và RBAC.
-- `GET /api/admin/overview` trả tổng nhân vật, tài khoản bị khóa (`status=1`) và VIP 5+ (`vip_lv>=5`). Không suy diễn online count từ trường status.
-- `GET /api/admin/vip` dùng `player.vip_lv`; UI VIP đã gọi API này.
-- `GET /api/admin/server-config` đọc `server_config.time`, tương ứng HT `User::servertime()`; UI hiển thị ngày mở server.
-- Dashboard và trang Server hiển thị trạng thái kết nối DB thực tế; trang Server đọc ngày mở từ `server_config.time`, không dựng số online, port hoặc CPU/JVM load giả.
-- Adapter dùng pool riêng `CTXD_READONLY_DATABASE_URL`; không dùng `DATABASE_URL` hoặc `ADMIN_DATABASE_URL`. Database user phải được cấp SELECT-only ở MySQL.
-- Mỗi instance hiện cấu hình một DB game bằng `CTXD_SERVER_LABEL`; chưa có routing nhiều server.
-- `player.status` là trạng thái tài khoản (0 bình thường, 1 bị khóa), không phải trạng thái online.
-- Schema snapshot thuộc package nghiên cứu, không chứng minh schema deployed server không thay đổi. Phải đối chiếu đúng server trước khi kết nối.
-
-### Xác thực GM
-
-- Tài khoản GM nằm trong database riêng qua ADMIN_DATABASE_URL, không dùng bảng accounts của prototype.
-- Cookie gm_session là HttpOnly, SameSite=Strict, thời hạn 8 giờ; token thô không lưu trong database.
-- RBAC được kiểm tra ở backend cho từng endpoint. VIEWER không có audit.read.
-- Browser Origin được kiểm tra với CLIENT_ORIGIN trên login/logout khi request có Origin.
-- GM migration chỉ được áp dụng trên database GM riêng; tuyệt đối không chạy trên database CTXD gốc.
-
-## 2. Đối chiếu từng phân hệ
-
-| Phân hệ Web GM | Bằng chứng HT GM đã kiểm tra | Phần có thể làm trước | Chưa được mở |
+| Phân hệ | Source HT | Logic đọc đã xác minh | Logic ghi gốc chưa port |
 |---|---|---|---|
-| Dashboard | Chưa có nguồn số liệu GM được xác minh đầy đủ | Khung dashboard, hiển thị trạng thái nguồn dữ liệu | Không dùng số liệu demo như số liệu live |
-| Tài khoản & nhân vật | `User.php`, `UserModel.php`; bảng `player`; list, status, find theo tên | API tra cứu read-only, phân trang, tìm theo tên/ID sau khi xác minh schema và kết nối | Khóa/mở khóa, đổi quốc gia |
-| VIP | `Vip.php` có trong inventory rà soát sơ bộ, chưa được đồng bộ vào repo nghiên cứu hiện tại | Giữ UI, chuẩn bị DTO/filter sau khi lấy lại source đầy đủ | Thay VIP level |
-| Thẻ tháng | `Month.php` và `Month1.php` có trong inventory sơ bộ; Month1 gần trùng Month nhưng có typo `plaer_id` | Giữ UI; xác minh controller/model/view và bảng/cột trước khi làm API | Kích hoạt/gia hạn/claim |
-| Vòng quay | `Qs.php`, `QsModel.php`; join `turntable_info` với `player`; đọc `total_times`, `has_times` | API danh sách và tìm kiếm read-only | Sửa `has_times`, reset `total_times` |
-| Chiến xa | `Car.php` có trong inventory rà soát sơ bộ, chưa có source đầy đủ trong repo nghiên cứu hiện tại | Giữ UI; cần controller/model/view và schema để xác minh field | Sửa tư chất/chỉ số |
-| Máy chủ & cấu hình | `User.php` đọc `server_config.id=1.time`; sửa thời gian mở server | Xác minh bảng/cấu hình và trình bày read-only | Sửa thời gian, restart/reload |
-| Nhật ký quản trị | Chưa xác minh được audit log gốc đáng tin cậy | Thiết kế audit mới cho mọi hành động Admin | Không hiển thị log demo như log thật |
+| Account | `controller/User.php`, `model/User.php` | `player`, sort `player_id DESC`, search name, filter status | `off` đặt `status=1` và `player_lv=1`; `on` đặt `status=0`; đổi force cập nhật thêm `player_official` và `player_contend_core` |
+| Roulette | `controller/Qs.php`, `model/Qs.php` | JOIN `turntable_info.player_id` với `player.player_id`; đọc `total_times`, `has_times` | sửa `has_times`; clear đặt `total_times=0` |
+| Month card | `controller/Month.php`, `model/Month.php` | list toàn bộ `player`; tìm theo tên; lấy chi tiết `player_month_card` theo `player_id` | `card_id=1` là 7 ngày, `card_id=2` là 30 ngày; chặn kích hoạt lại nếu còn ngày; insert/update ngày kích hoạt và nhận thưởng |
+| Month1 | `controller/Month1.php` | Bản gần trùng Month | Có typo `plaer_id` trong nhánh update; không dùng làm chuẩn |
+| VIP | `controller/Vip.php`, `model/Vip.php` | list/search bảng `player`, đọc `vip_lv` | cập nhật `player.vip_lv` |
+| Chariot | `controller/Car.php`, `model/Car.php` | JOIN `player_chariot.unique_id` với `player.unique_id`, lọc `improvement_lv=50`, trả `bag_vid`, `star_lv`, ba aptitude | đặt `att_aptitude`, `def_aptitude`, `hp_aptitude` thành 1200 |
+| Server opening date | `controller/User.php::servertime` | đọc `server_config.id=1.time` | `editTime` ghi lại timestamp mở server |
 
-## 3. Rủi ro nghiệp vụ đã xác minh
+### Ghi chú nghiệp vụ
+- `player.status` là trạng thái tài khoản 0/1, không phải online/offline.
+- HT `User::off` có side effect reset level về 1; tuyệt đối không rút gọn thành khóa tài khoản đơn giản.
+- Đổi quốc gia ghi nhiều bảng và reset `official_id=1994`; chưa chứng minh có transaction bao trọn hoặc đồng bộ Java runtime.
+- `player_month_card` không có unique key trên `player_id`; HT `find()` không chỉ định thứ tự. Web adapter chọn `MIN(vid)` cho tính xác định và trả số record liên quan để đối chiếu.
+- Web adapter tính ngày còn lại bằng `DATEDIFF(CURDATE(), DATE(last_active_date))`; cần xác nhận DB timezone tương ứng với PHP host. HT ghi ngày kích hoạt ở dạng date nên thường khớp ở mức ngày.
 
-### 3.1 Tài khoản/người chơi
+## 3. Web GM đã triển khai
 
-HT `User::off` không chỉ đổi trạng thái. Nó đặt:
-- `player.status = 1`
-- `player.player_lv = 1`
+| Phân hệ | API / nguồn | Trạng thái UI |
+|---|---|---|
+| Dashboard | `/api/admin/overview`, `/health` | Thống kê CTXD khi reader kết nối; không dựng online/JVM metrics |
+| Players | `/api/admin/players` | Live read-only, search, phân trang, chi tiết, CSV |
+| VIP | `/api/admin/vip` | Live read-only `player.vip_lv`; không sửa VIP |
+| Month card | `/api/admin/month` | Live read-only player list + thẻ, ngày kích hoạt/nhận, ngày còn lại |
+| Roulette | `/api/admin/roulette` | Live read-only tổng lượt và lượt còn |
+| Chariot | `/api/admin/chariot` | Live read-only chiến xa cải tạo cấp 50 và aptitude |
+| Server | `/api/admin/server-config`, `/health` | Ngày mở server và kết nối DB; không điều khiển Java process |
+| Audit | `/api/admin/audit` | GM audit riêng, tìm kiếm theo action/email/IP và phân trang |
+| GM accounts | `/api/admin/admins` và mutation tương ứng | SUPER_ADMIN-only; quản lý tài khoản trong GM DB riêng |
 
-HT `User::on` đặt `player.status = 0`.
+## 4. Ranh giới database và bảo mật
 
-Các thao tác đổi quốc gia cập nhật nhiều bảng:
-- `player.force_id`
-- `player_official.force_id` và `player_official.official_id = 1994`
-- `player_contend_core.force_id`
+- `DATABASE_URL`: prototype player/game; không dùng làm GM DB hoặc CTXD reader.
+- `ADMIN_DATABASE_URL`: database riêng cho GM users/sessions/audit; chỉ chạy `backend/migrations/gm/001_admin_schema.sql` ở đây.
+- `CTXD_READONLY_DATABASE_URL`: database game gốc, tài khoản MySQL chỉ có SELECT; không chạy migration.
+- GM password dùng scrypt với salt ngẫu nhiên; session token lưu dạng SHA-256 hash; cookie HttpOnly, SameSite=Strict, 8 giờ.
+- Chỉ SUPER_ADMIN quản lý tài khoản GM. UI/API không cho tạo hoặc gán SUPER_ADMIN; tài khoản này khởi tạo bằng bootstrap.
+- Tắt tài khoản hoặc reset mật khẩu sẽ thu hồi session. Không cho tự khóa, tự đổi role, tự reset mật khẩu; không cho khóa SUPER_ADMIN hoạt động cuối cùng.
+- Các thao tác quản lý GM ghi audit event. Các thao tác này chỉ ghi vào GM DB, không ghi vào game DB.
+- Chưa có MFA, failed-login audit hoặc live DB integration test.
 
-Các đoạn controller đã xem không thể hiện transaction bao trọn các cập nhật này, kiểm tra trạng thái online, audit trail hoặc invalidation/push tới Java runtime. Không port nguyên trạng các mutation này sang Web GM.
+## 5. Chưa được xác minh / chưa triển khai
 
-### 3.2 Vòng quay
+- Chưa kết nối CTXD database thực tế; schema trong package là snapshot 2020 và cần so sánh với deployment.
+- Chưa có online count, JVM/process health, CPU/RAM, game port, restart/maintenance controls.
+- Chưa có multi-server routing; một backend instance hiện trỏ tới một DB game.
+- Chưa có bất kỳ mutation nào tới bảng CTXD. Các thao tác gốc về account, VIP, month, roulette, chariot và server time đều bị khóa.
+- Chưa chứng minh browser client có thể giao tiếp trực tiếp với HTTP gateway của Java game server.
 
-HT `Qs::editfile` đọc `turntable_info` theo `player_id`.  
-HT `Qs::editnew` ghi `has_times`.  
-HT `Qs::clear` đặt `total_times = 0`.
+## 6. Hướng tiếp theo
 
-Danh sách dùng join `turntable_info.player_id = player.player_id`, hiển thị tên, tổng lượt và lượt hiện có. Có thể tái tạo phần read-only sau khi xác minh schema và quyền truy cập. Không bật mutation trước khi hiểu counter semantics và side effects.
-
-### 3.3 VIP, thẻ tháng, chiến xa
-
-Inventory trước đó ghi nhận:
-- `Car.php`: chỉnh sửa thuộc tính chiến xa.
-- `Month.php`: kích hoạt thẻ tuần/tháng.
-- `Month1.php`: gần trùng `Month.php`, có typo `plaer_id`.
-- `Vip.php`: chỉnh VIP level.
-
-Đây mới là kết quả rà soát sơ bộ; source đầy đủ chưa có trong repo nghiên cứu GitHub tại thời điểm đối chiếu này. Không tự suy diễn tên cột, công thức, thời hạn, điều kiện hoặc transaction.
-
-## 4. Trạng thái tích hợp hiện tại
-
-- Đã có màn hình login, restore session, logout, backend role checks và trang audit xác thực.
-- Players và Roulette đã có API chỉ đọc; UI tự gọi API và chỉ dùng dữ liệu CTXD khi kết nối thành công. Nếu chưa cấu hình CTXD reader, API trả 503 và UI giữ dữ liệu demo có cảnh báo.
-- VIP đã đọc dữ liệu player.vip_lv. Month card và chariot vẫn là demo do source/schema chưa đủ bằng chứng. Server page đọc ngày mở server và trạng thái DB, nhưng chưa phải giám sát tiến trình Java.
-- Adapter hiện chỉ nhắm tới một database/server mỗi backend instance; chưa triển khai multi-server routing.
-- Chưa có thao tác ghi nào vào database game gốc.
-
-## 5. Kế hoạch hoàn thiện theo thứ tự an toàn
-
-### Giai đoạn A — hoàn thiện UI nền
-
-1. Chuẩn hóa layout, table, pagination, search/filter và loading/empty/error states.
-2. Tách demo data khỏi component; đánh dấu demo ở một nguồn cấu hình duy nhất.
-3. Thay ngày giờ hard-code bằng thời gian hệ thống/API.
-4. Bổ sung trang chi tiết người chơi dạng read-only.
-5. Dashboard chỉ tổng hợp số liệu khi API đã trả nguồn và timestamp rõ ràng.
-
-### Giai đoạn B — nền tảng GM backend
-
-1. Tạo identity riêng cho GM operator; không dùng `accounts` của người chơi.
-2. Thiết kế session an toàn, logout/expiry, RBAC theo từng quyền.
-3. Bảo vệ mutation bằng CSRF/origin validation; kiểm tra quyền ở server trên từng endpoint.
-4. Tạo audit event append-only, ghi operator, action, target, timestamp, result và correlation ID.
-5. Tách Admin API khỏi route gameplay hiện tại bằng namespace `/api/admin`.
-
-### Giai đoạn C — read-only integration
-
-1. Xác minh topology và bản sao DB dùng cho kiểm thử.
-2. Hoàn thiện Player Search/List trước.
-3. Hoàn thiện Roulette List sau đó.
-4. Lấy lại source đầy đủ của Car/Month/Vip và đối chiếu với schema.
-5. Đối chiếu kết quả API với HT gốc trên dữ liệu thử nghiệm.
-
-### Giai đoạn D — mutation có kiểm soát
-
-Chỉ xem xét từng thao tác sau khi đã có đặc tả: quyền, validation, transaction, trạng thái online, Java cache/push, rollback, audit và test trên môi trường cô lập.
-
-## 6. Quy tắc không được vi phạm
-
-- Không kết nối trình duyệt trực tiếp tới MySQL.
-- Không đưa credential DB hoặc legacy GM secret vào frontend.
-- Không trỏ migrations prototype 001-018 vào database CTXD gốc.
-- Không tái sử dụng player login làm GM login.
-- Không bật mutation chỉ vì HT cũ có nút thao tác.
-- Không coi số liệu hard-code trong `AdminApp.tsx` là trạng thái server thật.
-
-## 7. Tiêu chí hoàn thành đợt Admin foundation
-
-- UI phân biệt rõ demo/live và có loading/error/empty state.
-- GM operator login/session hoạt động độc lập với player account.
-- RBAC được thực thi ở backend, không chỉ ẩn nút trên frontend.
-- Player lookup và roulette lookup đọc từ nguồn đã xác minh.
-- Audit log là dữ liệu backend append-only.
-- Chưa có mutation nào được mở khi chưa có đặc tả side-effect Java/cache/push.
-
-
-## 5. Month-card and Chariot read-only adapters
-
-The packaged HT source and SQL snapshot have now been checked directly:
-
-- Month page: HT lists all rows from `player`, then fetches month-card information separately by player ID. The adapter preserves the player-list behavior and adds the associated card metadata. Since the source table has no unique key on `player_id` and HT `find()` has no explicit ordering, the adapter selects the lowest `vid` deterministically and includes the number of rows for that player.
-- Chariot page: HT joins `player_chariot.unique_id` to `player.unique_id`, filters `improvement_lv=50`, and returns `bag_vid`, `star_lv`, `improvement_lv` and three aptitude fields. The adapter follows this read path and does not expose the HT action that changes aptitudes to 1200.
-- Both pages now use server-side pagination/search, refresh, CSV export and LIVE READ ONLY detail view. Demo rows remain only as fallback when the CTXD reader is unavailable.
-
-The bundled SQL is a 2020 snapshot. Validate it against the deployed database and confirm DB/PHP timezone alignment before connecting. No game database has been modified.
+1. Khi sẵn sàng, đối chiếu schema deployment và cấu hình một MySQL reader SELECT-only trên môi trường thử nghiệm.
+2. So sánh từng trang Web GM với HT gốc bằng cùng server, bộ lọc và nhân vật; đặc biệt kiểm tra player_month_card có duplicate rows.
+3. Tiếp tục nghiên cứu Java gateway/session/runtime để xác định cách quan sát trạng thái online và side effects.
+4. Chỉ thiết kế write API sau khi có transaction plan, validation, Java cache/push, rollback và audit cho từng nghiệp vụ.

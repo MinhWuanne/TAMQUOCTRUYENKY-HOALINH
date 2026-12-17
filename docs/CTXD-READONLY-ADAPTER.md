@@ -1,4 +1,4 @@
-# CTXD Read-only Adapter — Players and Roulette
+# CTXD Read-only Adapter — Web GM read-only data modules
 
 ## Purpose
 
@@ -84,6 +84,6 @@ Set `CTXD_READONLY_DATABASE_URL` to a dedicated MySQL account with SELECT only. 
 
 Do not use the game server's privileged DB account. Enforce grants and network restrictions in MySQL. Do not run migrations against the CTXD database.
 
-## Deferred modules
+## Remaining integration boundary
 
-Month-card and chariot read endpoints are now implemented from the packaged HT controller/model and `s1.sql` schema snapshot. The actual deployed database still needs schema validation before the reader connection is enabled. No write operations are exposed.
+The read-only adapters are implemented against the packaged HT controller/model and `s1.sql` schema snapshot. The actual deployed database still needs schema validation before the reader connection is enabled. No write operations are exposed. Online/JVM metrics, multi-server routing and operational controls remain outside this adapter.

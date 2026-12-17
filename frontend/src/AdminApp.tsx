@@ -10,7 +10,7 @@ const nav: { group: string; items: { id: PageId; label: string; icon: string }[]
   { group: "TỔNG QUAN", items: [{ id: "overview", label: "Bảng điều khiển", icon: "◫" }] },
   { group: "QUẢN LÝ NGƯỜI CHƠI", items: [
     { id: "players", label: "Tài khoản & nhân vật", icon: "♙" },
-    { id: "vip", label: "VIP", icon: "✦" },
+    { id: "vip", label: "Tra cứu VIP", icon: "✦" },
     { id: "month", label: "Thẻ tháng", icon: "▣" },
     { id: "roulette", label: "Vòng quay", icon: "◉" },
     { id: "chariot", label: "Chiến xa", icon: "⚑" },
@@ -27,7 +27,7 @@ const pageMeta: Record<PageId, { title: string; subtitle: string; eyebrow: strin
   roulette: { title: "Quản lý vòng quay", subtitle: "Theo dõi lượt quay hiện có và tổng lượt quay của nhân vật.", eyebrow: "DRAW MANAGEMENT" },
   month: { title: "Thẻ tháng", subtitle: "Theo dõi trạng thái thẻ 7 ngày và 30 ngày.", eyebrow: "MONTH CARD" },
   chariot: { title: "Quản lý chiến xa", subtitle: "Tra cứu chiến xa và các chỉ số tư chất.", eyebrow: "CHARIOT MANAGEMENT" },
-  vip: { title: "Quản lý VIP", subtitle: "Tra cứu và quản lý cấp VIP của nhân vật.", eyebrow: "VIP MANAGEMENT" },
+  vip: { title: "Tra cứu VIP", subtitle: "Tra cứu cấp VIP hiện tại của nhân vật; thao tác thay đổi đang bị khóa.", eyebrow: "VIP MANAGEMENT" },
   servers: { title: "Máy chủ & cấu hình", subtitle: "Theo dõi trạng thái cụm máy chủ và cấu hình vận hành.", eyebrow: "SERVER OPERATIONS" },
   audit: { title: "Nhật ký quản trị", subtitle: "Theo dõi các thao tác quản trị và thay đổi dữ liệu.", eyebrow: "AUDIT TRAIL" },
 };

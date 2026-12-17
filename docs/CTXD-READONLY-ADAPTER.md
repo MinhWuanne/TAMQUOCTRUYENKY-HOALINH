@@ -35,9 +35,9 @@ This is the schema bundled with the research package. It must be compared with t
 
 ### GET /api/admin/month
 - Requires GM session and `month.read`.
-- Reproduces the HT player listing/search from `player`, then reads the lowest-`vid` month-card row per player. Returns card type, activation/last-receive dates, remaining days and total card-row count.
-- Original HT `find()` has no explicit order; selecting the lowest `vid` makes this deterministic. Review players with multiple card rows before operational use.
-- Remaining days use MySQL `CURDATE()`/`DATEDIFF`; verify database/PHP timezone alignment on the target host.
+- Reproduces the HT player listing/search from `player`, then inspects `player_month_card` rows per player. When exactly one row exists, it returns the card type, activation/last-receive dates and estimated remaining days. When multiple rows exist, it suppresses the selected row's details and marks the player `Cần đối chiếu` rather than pretending that one row is authoritative.
+- Original HT `find()` has no explicit ordering and the table has no unique key on `player_id`. The adapter's lowest-`vid` selection is only a deterministic probe used to detect duplicates; its data is not presented as authoritative when duplicates exist.
+- Remaining days use whole elapsed 86,400-second periods from midnight of `last_active_date` using MySQL `NOW()`, closer to the PHP floor-based calculation than calendar-day `DATEDIFF`. PHP and MySQL timezone/session settings must still be compared; schema preflight reports DB session/global timezone and DB/UTC clocks.
 - No activation or edit operation is exposed.
 
 ### GET /api/admin/chariot
@@ -86,4 +86,14 @@ Do not use the game server's privileged DB account. Enforce grants and network r
 
 ## Remaining integration boundary
 
-The read-only adapters are implemented against the packaged HT controller/model and `s1.sql` schema snapshot. The actual deployed database still needs schema validation before the reader connection is enabled. No write operations are exposed. Online/JVM metrics, multi-server routing and operational controls remain outside this adapter.
+The read-only adapters are implemented against the packaged HT controller/model and the historical `package/qqsg/空数据库/s1.sql` schema snapshot (dump header dated 2020-05-09). This is not proof of the schema deployed with the 2021 package or a current server. The actual deployed database still needs schema validation before the reader connection is enabled. No write operations are exposed. Online/JVM metrics, multi-server routing and operational controls remain outside this adapter.
+
+
+## Data-validation batch — schema fidelity and ambiguity handling
+
+- Schema preflight now compares required column presence, MySQL data types and key markers, including the unique `turntable_info.player_id` constraint and primary keys used by the adapters.
+- The CLI and Server page report MySQL session/global timezone plus database and UTC clocks. This is diagnostic evidence for comparing PHP `time()` calculations with MySQL `NOW()`; it does not automatically prove the PHP timezone.
+- Month-card rows are not unique by player in the package schema. The API reports duplicate count and suppresses card/date/remaining-day interpretation when more than one row exists.
+- Month-card remaining-day arithmetic uses elapsed whole 86,400-second periods from the activation date, matching the original PHP floor-based approach more closely than calendar-day `DATEDIFF`. PHP/MySQL timezone alignment remains a deployment check.
+- Chariot list count uses the same player join and improvement-level filter as the visible rows, avoiding pagination totals that include orphan chariot records.
+- Schema compatibility is structural only. It does not prove that the target is the intended shard, that the read-only account has only SELECT grants, or that current Java gameplay semantics match the PHP panel.

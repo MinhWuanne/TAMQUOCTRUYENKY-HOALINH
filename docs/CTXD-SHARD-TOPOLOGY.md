@@ -60,4 +60,4 @@ CTXD_SERVER_ID_S3=910003
 
 ## 7. Automated preflight
 
-After configuring the backend environment, run `npm run check:ctxd-readonly` from the repository root. The command tests every allowlisted connection with `SELECT 1`, checks the required table/column set against `information_schema`, prints missing columns and exits non-zero if any shard is unreachable or incompatible. It never prints connection URLs/passwords and does not modify database contents.
+After placing the reader variables in `backend/.env` (or exporting them in the backend process environment), run `npm run check:ctxd-readonly` from the repository root. The command tests every allowlisted connection with `SELECT 1`, checks the required table/column set against `information_schema`, prints missing columns and exits non-zero if any shard is unreachable or incompatible. It never prints connection URLs/passwords and does not modify database contents.

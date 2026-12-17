@@ -30,7 +30,8 @@ async function main(): Promise<void> {
     } catch (error) {
       failed = true;
       const message = error instanceof Error ? error.message : "Unknown connection error";
-      console.error(`[${server.id}] ${server.label} FAILED: ${message}`);
+      const safeMessage = message.replace(/mysql:\/\/[^\\s]+/gi, "mysql://[REDACTED]");
+      console.error(`[${server.id}] ${server.label} FAILED: ${safeMessage}`);
     }
   }
   process.exitCode = failed ? 1 : 0;

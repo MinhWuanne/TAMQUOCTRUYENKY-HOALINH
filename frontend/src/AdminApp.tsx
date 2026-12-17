@@ -312,19 +312,23 @@ function Servers({ onNotify, selectedServer }: { onNotify: (message: string) => 
       })
       .then((status) => { if (active) setHealth(status); })
       .catch(() => { if (active) setHealth({ ctxdReadOnlyDatabase: "disconnected", ctxdServerLabel: null }); });
-    fetch(`/api/admin/server-config?server=${encodeURIComponent(selectedServer)}`, { credentials: "include" })
-      .then(async (response) => {
-        const body = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(body.message || "Không đọc được cấu hình ngày mở server.");
-        return body;
-      })
-      .then((config) => { if (active) setOpenTimeUnix(typeof config.openTimeUnix === "number" ? config.openTimeUnix : null); })
-      .catch((reason: unknown) => { if (active) setConfigError(reason instanceof Error ? reason.message : "Không thể đọc cấu hình server."); });
-    fetch(`/api/admin/schema-check?server=${encodeURIComponent(selectedServer)}`, { credentials: "include" })
-      .then(async (response) => { const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.message || "Không thể kiểm tra schema CTXD."); return body; })
-      .then((result) => { if (active) setSchemaCheck(result); })
-      .catch((reason: unknown) => { if (active) setSchemaError(reason instanceof Error ? reason.message : "Không thể kiểm tra schema."); })
-      .finally(() => { if (active) setSchemaLoading(false); });
+    if (selectedServer) {
+      fetch(`/api/admin/server-config?server=${encodeURIComponent(selectedServer)}`, { credentials: "include" })
+        .then(async (response) => {
+          const body = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(body.message || "Không đọc được cấu hình ngày mở server.");
+          return body;
+        })
+        .then((config) => { if (active) setOpenTimeUnix(typeof config.openTimeUnix === "number" ? config.openTimeUnix : null); })
+        .catch((reason: unknown) => { if (active) setConfigError(reason instanceof Error ? reason.message : "Không thể đọc cấu hình server."); });
+      fetch(`/api/admin/schema-check?server=${encodeURIComponent(selectedServer)}`, { credentials: "include" })
+        .then(async (response) => { const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.message || "Không thể kiểm tra schema CTXD."); return body; })
+        .then((result) => { if (active) setSchemaCheck(result); })
+        .catch((reason: unknown) => { if (active) setSchemaError(reason instanceof Error ? reason.message : "Không thể kiểm tra schema."); })
+        .finally(() => { if (active) setSchemaLoading(false); });
+    } else {
+      setSchemaLoading(false);
+    }
     return () => { active = false; };
   }, [selectedServer, schemaRefreshKey]);
   const selectedHealth = health?.ctxdServers?.find((server) => server.id === selectedServer);

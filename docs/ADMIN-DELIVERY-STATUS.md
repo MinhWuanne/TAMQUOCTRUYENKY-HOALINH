@@ -132,3 +132,9 @@ The packaged HT menu exposes User, Qs and Month. VIP and Car have source files b
 - Added a reusable CTXD schema validator and unit tests for complete/missing-column cases.
 - Added `npm run check:ctxd-readonly` at the repository root. It tests all allowlisted shard connections with `SELECT 1`, compares the schema with the packaged snapshot, prints missing columns and exits non-zero on failure.
 - The preflight does not prove SELECT-only grants; verify MySQL grants separately and do not use privileged game DB accounts.
+
+
+## Preflight usability
+
+- The Server page no longer calls shard-specific endpoints before a server has been selected/configured.
+- The CLI preflight redacts MySQL URLs from error output so connection strings are not printed to the terminal.

@@ -52,7 +52,7 @@ The bootstrap command inserts one SUPER_ADMIN and intentionally fails if that em
 - `GET /api/admin/auth/me`: current GM identity and effective permissions.
 - `GET /api/admin/health`: protected GM database health check.
 - `GET /api/admin/players`, `/vip`, `/month`, `/roulette`, `/chariot`: CTXD read-only adapters; see `CTXD-READONLY-ADAPTER.md`.
-- `GET /api/admin/audit`: returns the latest 100 GM audit events; requires `audit.read`.
+- `GET /api/admin/audit`: paginated GM audit events (20 by default, maximum 100), searchable by action, GM name/email and IP; requires `audit.read`.
 - `GET /api/admin/admins`: lists GM accounts; SUPER_ADMIN only.
 - `POST /api/admin/admins`: creates ADMIN/OPERATOR/VIEWER accounts with a 12–128 character initial password.
 - `PATCH /api/admin/admins/:id/role` and `/status`: updates the role or enabled state of non-SUPER_ADMIN accounts.
@@ -73,7 +73,7 @@ The role-permission map is code-defined. The GM account-management UI and APIs a
 - Passwords use Node.js scrypt with random salts.
 - GM login is mounted under the existing API auth rate limiter.
 - Audit records successful GM login/logout and GM account creation, role changes, status changes and password resets. Failed-login audit and game-data mutations are not implemented.
-- Browser-origin validation is applied to GM login/logout when an Origin header is present; the session cookie is SameSite=Strict and HttpOnly.
+- Browser-origin validation is applied to GM login/logout and GM account-management mutations when an Origin header is present; the session cookie is SameSite=Strict and HttpOnly.
 - Disabling an account or resetting its password revokes its sessions. Role changes take effect on the next request because the current role is reloaded from the database for each authenticated request.
 - Before production: add MFA, failed-login audit, automated security tests, and review proxy/IP trust.
 - Do not expose the admin API publicly until HTTPS, reverse-proxy trust configuration, rate limiting, and origin policy are reviewed.
@@ -81,10 +81,11 @@ The role-permission map is code-defined. The GM account-management UI and APIs a
 ## Not implemented yet / Chưa triển khai
 
 - The GM login screen and session restore/logout flow use the separate GM API.
-- The audit screen reads authentication events from the dedicated GM database.
+- The audit screen reads paginated GM events from the dedicated GM database and supports search/refresh.
+- SUPER_ADMIN can create non-SUPER_ADMIN accounts, change their roles, enable/disable them and reset their passwords. Disabling/resetting revokes sessions.
 - GM account-management writes affect only the separate GM identity database. No write operations to CTXD game tables are enabled.
 - No server process controls or Java gateway integration.
-- No original CTXD database adapter.
+- No original ThinkPHP GM write-workflow integration.
 - No claim of compatibility with the original ThinkPHP GM panel.
 
 
@@ -100,6 +101,7 @@ The optional `CTXD_READONLY_DATABASE_URL` connects to one original CTXD game dat
   - `player_chariot` joined to `player` on `unique_id`, filtered to `improvement_lv=50`.
   - `server_config.time` for `id=1`, read only to display the opening date.
 - Endpoints: `GET /api/admin/players`, `/vip`, `/month`, `/roulette`, `/chariot`, `/overview` and `/server-config`; all require GM authentication and the corresponding read permission.
+- Audit is a separate GM-database endpoint and does not query CTXD tables.
 - Query parameters: `page` (1-based), `limit` (1–100, default 5), and `q` (up to 80 characters; searches player name or ID).
 - The SQL uses explicit column allow-lists, prepared values, bounded pagination and SELECT statements only.
 - If the read-only URL is absent, endpoints return HTTP 503. They never fall back to the prototype player database.

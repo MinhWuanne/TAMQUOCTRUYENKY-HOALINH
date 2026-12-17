@@ -7,7 +7,7 @@
 - HttpOnly, SameSite=Strict GM session cookie with an 8-hour expiry.
 - Backend RBAC roles: SUPER_ADMIN, ADMIN, OPERATOR and VIEWER.
 - Successful GM login/logout events are stored in the dedicated GM database.
-- Audit screen reads the latest 100 authentication events.
+- Audit screen reads paginated GM audit events and supports search by action, operator name/email and IP address.
 
 ### Verified CTXD read-only integration
 - Added an independent CTXD MySQL pool using CTXD_READONLY_DATABASE_URL. It is not the GM identity database and is not the player prototype DATABASE_URL.
@@ -33,7 +33,7 @@
 - Multi-server database routing. The current read-only adapter targets one explicitly configured game database and labels it with CTXD_SERVER_LABEL.
 - Player online status. The HT player.status field is account state, not proof of online/offline runtime state.
 - Any write operation to the CTXD database.
-- Administrator management UI, MFA, failed-login audit, and full GM security integration tests.
+- MFA, failed-login audit, and full GM security integration tests.
 
 ## Safety boundary
 
@@ -55,7 +55,7 @@
 
 ## Verification
 - Earlier GM auth batch CI passed typecheck, build and backend tests.
-- GitHub Actions passed for the read-only player/roulette adapter and dashboard batch: npm install, typecheck, build and backend tests. Latest batch `931377c` passed GitHub Actions: npm install, typecheck, build and backend tests (push and pull-request workflows). Local Windows verification is still required.
+- GitHub Actions passed for the read-only player/roulette adapter and dashboard batch: npm install, typecheck, build and backend tests. Latest batch `cc73018` passed GitHub Actions: npm install, typecheck, build and backend tests (push and pull-request workflows). The GM password hash format also has a dedicated compatibility test. Local Windows verification is still required.
 - No live DB integration test has been run; no CTXD database has been connected or modified.
 
 
@@ -76,7 +76,7 @@
 - Passwords use the same scrypt format as GM login. Disabling an account and resetting its password revoke all sessions for that account.
 - The API prevents self-disable, self-role-change, self-password-reset and disabling the final active SUPER_ADMIN. Account changes are written to the GM audit table.
 - These actions modify only `gm_admin_users` and `gm_admin_sessions` in the dedicated GM database; they do not write to CTXD game tables.
-- Latest code batch `f641058` passed GitHub Actions on push and pull-request workflows: install, typecheck, build and backend tests. No live database test has been run.
+- Latest code batch `cc73018` passed GitHub Actions on push and pull-request workflows: install, typecheck, build and backend tests. No live database test has been run.
 
 
 ## Audit console update
@@ -84,3 +84,8 @@
 - `GET /api/admin/audit` now supports bounded server-side pagination (20 rows by default) and search across action, GM display name, email and IP address.
 - Audit UI now includes search, refresh and pagination. VIEWER navigation no longer exposes the Audit page because VIEWER does not hold `audit.read`.
 - GM password reset now updates the password hash and deletes the target's sessions in one transaction.
+
+
+## HT GM source inventory
+
+The packaged HT menu exposes User, Qs and Month. VIP and Car have source files but their menu entries are commented out in the packaged menu template. The legacy Index login also uses a hard-coded GM secret and is not reused. See `WEB-GM-RECONCILIATION.md` for the module-by-module source and side-effect notes.

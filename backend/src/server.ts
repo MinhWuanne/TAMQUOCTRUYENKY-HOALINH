@@ -5,6 +5,7 @@ import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 import { apiRouter } from "./routes.js";
 import { db } from "./db.js";
+import { adminRouter } from "./admin-routes.js";
 
 const app = express();
 const port = Number(process.env.PORT ?? 3000);
@@ -25,6 +26,18 @@ const authLimiter = rateLimit({
   message: { error: "TOO_MANY_ATTEMPTS", message: "Bạn thao tác quá nhanh. Vui lòng thử lại sau." },
 });
 app.use("/api/auth", authLimiter);
+app.use("/api/admin/auth/login", authLimiter);
+
+// Rate-limit all GM write requests; safe read requests are excluded.
+const adminWriteLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 60,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  skip: (req) => !["POST", "PUT", "PATCH", "DELETE"].includes(req.method),
+  message: { error: "ADMIN_WRITE_RATE_LIMIT", message: "Quá nhiều thao tác quản trị. Vui lòng thử lại sau." },
+});
+app.use("/api/admin", adminWriteLimiter);
 
 app.get("/api/health", async (_req, res) => {
   let database = "unavailable";
@@ -42,6 +55,7 @@ app.get("/api/health", async (_req, res) => {
   });
 });
 
+app.use("/api/admin", adminRouter);
 app.use("/api", apiRouter);
 
 app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

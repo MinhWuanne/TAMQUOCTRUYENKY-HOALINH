@@ -279,7 +279,7 @@ function Overview({ onNavigate, selectedServer }: { onNavigate: (id: PageId) => 
         <p className="source-note">Kết nối database không xác nhận tiến trình Java, trạng thái online hoặc tải CPU/RAM của máy chủ game.</p>
       </section>
       <section className="panel quick-actions"><div className="panel-title"><div><span className="eyebrow">QUICK ACCESS</span><h2>Truy cập nhanh</h2></div></div>
-        {[["players","♙","Tra cứu người chơi","Dữ liệu player chỉ đọc"],["roulette","◉","Vòng quay","Tổng lượt và lượt còn lại"],["vip","✦","Quản lý VIP","Tra cứu cấp VIP từ player"],["month","▣","Thẻ tháng","Theo dõi dữ liệu thẻ tháng CTXD"]].map(([id,icon,title,desc]) => <button className="quick-link" key={id} onClick={() => onNavigate(id as PageId)}><span className="quick-icon">{icon}</span><span><strong>{title}</strong><small>{desc}</small></span><b>→</b></button>)}
+        {[["players","♙","Tra cứu người chơi","Dữ liệu player chỉ đọc"],["roulette","◉","Vòng quay","Tổng lượt và lượt còn lại"],["vip","✦","Tra cứu VIP","Tra cứu cấp VIP từ player"],["month","▣","Thẻ tháng","Theo dõi dữ liệu thẻ tháng CTXD"]].map(([id,icon,title,desc]) => <button className="quick-link" key={id} onClick={() => onNavigate(id as PageId)}><span className="quick-icon">{icon}</span><span><strong>{title}</strong><small>{desc}</small></span><b>→</b></button>)}
       </section>
     </div>
     <section className="panel activity-panel"><div className="panel-title"><div><span className="eyebrow">ADMIN AUDIT</span><h2>Nhật ký quản trị</h2></div><button className="text-link" onClick={() => onNavigate("audit")}>Mở nhật ký →</button></div>

@@ -52,7 +52,7 @@ Web GM đã có đăng nhập GM riêng, RBAC, audit, quản lý tài khoản GM
 
 - `DATABASE_URL`: prototype player/game; không dùng làm GM DB hoặc CTXD reader.
 - `ADMIN_DATABASE_URL`: database riêng cho GM users/sessions/audit; chỉ chạy `backend/migrations/gm/001_admin_schema.sql` ở đây.
-- `CTXD_READONLY_DATABASE_URL`: database game gốc, tài khoản MySQL chỉ có SELECT; không chạy migration.
+- `CTXD_READONLY_SERVERS` + `CTXD_READONLY_DATABASE_URL_<KEY>`: allowlist nhiều shard, mỗi shard có pool riêng và tài khoản MySQL chỉ có SELECT; legacy single URL vẫn hỗ trợ. Không chạy migration.
 - GM password dùng scrypt với salt ngẫu nhiên; session token lưu dạng SHA-256 hash; cookie HttpOnly, SameSite=Strict, 8 giờ.
 - Chỉ SUPER_ADMIN quản lý tài khoản GM. UI/API không cho tạo hoặc gán SUPER_ADMIN; tài khoản này khởi tạo bằng bootstrap.
 - Tắt tài khoản hoặc reset mật khẩu sẽ thu hồi session. Không cho tự khóa, tự đổi role, tự reset mật khẩu; không cho khóa SUPER_ADMIN hoạt động cuối cùng.
@@ -63,7 +63,7 @@ Web GM đã có đăng nhập GM riêng, RBAC, audit, quản lý tài khoản GM
 
 - Chưa kết nối CTXD database thực tế; schema trong package là snapshot 2020 và cần so sánh với deployment.
 - Chưa có online count, JVM/process health, CPU/RAM, game port, restart/maintenance controls.
-- Chưa có multi-server routing; một backend instance hiện trỏ tới một DB game.
+- Multi-server routing đã được thêm theo danh sách allowlist ở backend. Mỗi shard có pool riêng và UI có bộ chọn server; chưa có live database connection test.
 - Chưa có bất kỳ mutation nào tới bảng CTXD. Các thao tác gốc về account, VIP, month, roulette, chariot và server time đều bị khóa.
 - Chưa chứng minh browser client có thể giao tiếp trực tiếp với HTTP gateway của Java game server.
 

@@ -95,3 +95,13 @@ The packaged HT menu exposes User, Qs and Month. VIP and Car have source files b
 
 - Failed GM login attempts are now recorded in the GM audit table without storing the submitted password or attempted email.
 - GM login/logout and account-management mutations now reject requests with a missing or mismatched Origin header; configure CLIENT_ORIGIN to the exact browser origin.
+
+
+## Multi-shard CTXD reader
+
+- Added an allowlisted multi-shard registry using `CTXD_READONLY_SERVERS` and per-shard `CTXD_READONLY_DATABASE_URL_<KEY>`, label and optional game server ID variables.
+- Preserved the legacy single-server `CTXD_READONLY_DATABASE_URL` configuration.
+- Added `GET /api/admin/server-catalog`; health now reports each shard's database connection status.
+- All CTXD read endpoints accept a `server` key and select only from the backend allowlist. Browser input cannot select arbitrary database names or connection URLs.
+- Added a global server selector in GM Console; Dashboard, Players, VIP, Month, Roulette, Chariot and Server config queries use the selected shard.
+- Package research confirms three sample shards (`s1/s2/s3`, game server IDs `910001/910002/910003`); these are examples only, not hard-coded defaults. Production connection URLs and labels must be configured explicitly.

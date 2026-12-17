@@ -5,6 +5,8 @@ import "./admin.css";
 type PageId = "overview" | "players" | "roulette" | "month" | "chariot" | "vip" | "servers" | "audit" | "admins";
 type Row = Record<string, string | number>;
 type LivePage = "players" | "roulette" | "vip" | "month" | "chariot";
+type CtxdServerOption = { id: string; label: string; serverId: string | null };
+type CtxdServerHealth = CtxdServerOption & { status: string };
 type LivePayload = { source: "CTXD_READ_ONLY"; serverLabel: string; page: number; pageSize: number; total: number; items: Row[] };
 
 const nav: { group: string; items: { id: PageId; label: string; icon: string }[] }[] = [
@@ -98,15 +100,31 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
   const [liveState, setLiveState] = useState<"idle" | "loading" | "live" | "unavailable">("idle");
   const [liveError, setLiveError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [ctxdServers, setCtxdServers] = useState<CtxdServerOption[]>([]);
+  const [selectedServer, setSelectedServer] = useState("");
   const pageSize = 5;
   const meta = pageMeta[page];
   const isLivePage = page === "players" || page === "roulette" || page === "vip" || page === "month" || page === "chariot";
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/admin/server-catalog", { credentials: "include" })
+      .then(async (response) => { const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.message || "Không thể tải danh sách máy chủ."); return body.servers as CtxdServerOption[]; })
+      .then((servers) => {
+        if (!active) return;
+        setCtxdServers(servers);
+        setSelectedServer((current) => current && servers.some((server) => server.id === current) ? current : servers[0]?.id ?? "");
+      })
+      .catch(() => { if (active) { setCtxdServers([]); setSelectedServer(""); } });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     if (!isLivePage) { setLiveState("idle"); return; }
     const controller = new AbortController();
     const endpoint = page as LivePage;
     const params = new URLSearchParams({ page: String(pageNumber), limit: String(pageSize), q: query });
+    if (selectedServer) params.set("server", selectedServer);
     setLiveState("loading");
     setLiveError("");
     fetch(`/api/admin/${endpoint}?${params.toString()}`, { credentials: "include", signal: controller.signal })
@@ -129,7 +147,7 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
         setLiveError(reason instanceof Error ? reason.message : "Không thể kết nối nguồn dữ liệu CTXD.");
       });
     return () => controller.abort();
-  }, [page, pageNumber, query, refreshKey]);
+  }, [page, pageNumber, query, refreshKey, selectedServer]);
 
   const rows = useMemo(() => {
     if (page === "players") return liveState === "live" || liveState === "loading" ? liveRows : players;
@@ -190,7 +208,7 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
       <main className="admin-main">
         <header className="admin-topbar">
           <div className="breadcrumb">HỆ THỐNG <span>/</span> {meta.eyebrow}</div>
-          <div className="topbar-right"><span className="demo-label"><i /> {liveState === "live" && isLivePage ? "CTXD · READ ONLY" : "DỮ LIỆU MINH HỌA"}</span><div className="topbar-divider" /><button className="icon-button" onClick={() => notify("Chưa kết nối hệ thống thông báo.")} aria-label="Thông báo">♧</button><div className="topbar-user"><div className="mini-avatar">GM</div><span>{admin.email}</span><button className="logout-button" onClick={onLogout}>Đăng xuất</button></div></div>
+          <div className="topbar-right"><select className="server-selector" aria-label="Chọn máy chủ CTXD" value={selectedServer} disabled={ctxdServers.length === 0} onChange={(event) => { setSelectedServer(event.target.value); setPageNumber(1); setSelectedRow(null); }}><option value="">Chưa cấu hình máy chủ</option>{ctxdServers.map((server) => <option key={server.id} value={server.id}>{server.label}{server.serverId ? ` · ${server.serverId}` : ""}</option>)}</select><span className="demo-label"><i /> {liveState === "live" && isLivePage ? "CTXD · READ ONLY" : "DỮ LIỆU MINH HỌA"}</span><div className="topbar-divider" /><button className="icon-button" onClick={() => notify("Chưa kết nối hệ thống thông báo.")} aria-label="Thông báo">♧</button><div className="topbar-user"><div className="mini-avatar">GM</div><span>{admin.email}</span><button className="logout-button" onClick={onLogout}>Đăng xuất</button></div></div>
         </header>
 
         <div className="admin-content">
@@ -198,8 +216,8 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
           <div className="demo-warning"><span>ⓘ</span><div><strong>{liveState === "live" && isLivePage ? "Đã kết nối dữ liệu CTXD chỉ đọc" : "Chế độ dữ liệu minh họa"}</strong><p>{liveState === "live" && isLivePage ? `Nguồn: ${liveServerLabel}. Chỉ đọc dữ liệu; mọi thao tác thay đổi vẫn bị khóa.` : "Các phân hệ chưa có adapter đã xác minh vẫn dùng dữ liệu mẫu. Không có thao tác ghi vào database game gốc."}</p></div><span className="warning-tag">{liveState === "live" && isLivePage ? "LIVE · READ ONLY" : "DEMO"}</span></div>
           {liveState === "unavailable" && isLivePage && <div className="live-error" role="status">{liveError} Đang hiển thị dữ liệu mẫu để giữ giao diện hoạt động.</div>}
 
-          {page === "overview" && <Overview onNavigate={selectPage} />}
-          {page === "servers" && <Servers onNotify={notify} />}
+          {page === "overview" && <Overview onNavigate={selectPage} selectedServer={selectedServer} />}
+          {page === "servers" && <Servers onNotify={notify} selectedServer={selectedServer} />}
           {page === "audit" && <Audit />}
           {page === "admins" && admin.role === "SUPER_ADMIN" && <AdminUsers onNotify={notify} />}
           {(page === "players" || page === "roulette" || page === "month" || page === "chariot" || page === "vip") && <section className="data-section">
@@ -219,13 +237,13 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
   );
 }
 
-function Overview({ onNavigate }: { onNavigate: (id: PageId) => void }) {
+function Overview({ onNavigate, selectedServer }: { onNavigate: (id: PageId) => void; selectedServer: string }) {
   const [summary, setSummary] = useState<{ serverLabel: string; totalPlayers: number; lockedAccounts: number; vip5Plus: number } | null>(null);
-  const [health, setHealth] = useState<{ gmDatabase: string; ctxdReadOnlyDatabase: string; ctxdServerLabel: string | null } | null>(null);
+  const [health, setHealth] = useState<{ gmDatabase: string; ctxdReadOnlyDatabase: string; ctxdServerLabel: string | null; ctxdServers?: CtxdServerHealth[] } | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
-    fetch("/api/admin/overview", { credentials: "include" })
+    fetch(`/api/admin/overview?server=${encodeURIComponent(selectedServer)}`, { credentials: "include" })
       .then(async (response) => {
         const body = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(body.message || "Chưa đọc được thống kê CTXD.");
@@ -242,10 +260,11 @@ function Overview({ onNavigate }: { onNavigate: (id: PageId) => void }) {
       .then((status) => { if (active) setHealth(status); })
       .catch(() => { if (active) setHealth({ gmDatabase: "unknown", ctxdReadOnlyDatabase: "disconnected", ctxdServerLabel: null }); });
     return () => { active = false; };
-  }, []);
+  }, [selectedServer]);
 
-  const connected = health?.ctxdReadOnlyDatabase === "connected";
-  const dbState = connected ? "Kết nối" : health?.ctxdReadOnlyDatabase === "disconnected" ? "Mất kết nối" : "Chưa cấu hình";
+  const selectedHealth = health?.ctxdServers?.find((server) => server.id === selectedServer);
+  const connected = selectedHealth ? selectedHealth.status === "connected" : health?.ctxdReadOnlyDatabase === "connected";
+  const dbState = connected ? "Kết nối" : selectedHealth?.status === "disconnected" || health?.ctxdReadOnlyDatabase === "disconnected" ? "Mất kết nối" : "Chưa cấu hình";
   return <>
     <div className="stats-grid">
       <Stat label="TỔNG NHÂN VẬT" value={summary ? summary.totalPlayers.toLocaleString("vi-VN") : "—"} delta={summary ? summary.serverLabel : "Chờ CTXD read-only"} icon="♙" tone="gold" />
@@ -255,7 +274,7 @@ function Overview({ onNavigate }: { onNavigate: (id: PageId) => void }) {
     </div>
     <div className="overview-grid">
       <section className="panel server-overview"><div className="panel-title"><div><span className="eyebrow">DATA SOURCE</span><h2>Nguồn dữ liệu game</h2></div><button className="text-link" onClick={() => onNavigate("servers")}>Chi tiết →</button></div>
-        <div className="server-row"><div className="server-code">DB</div><div className="server-name"><strong>{health?.ctxdServerLabel || summary?.serverLabel || "Chưa cấu hình"}</strong><small>Database CTXD · tài khoản SELECT-only</small></div><Status value={connected ? "Đã kết nối" : dbState} /></div>
+        <div className="server-row"><div className="server-code">DB</div><div className="server-name"><strong>{selectedHealth?.label || summary?.serverLabel || "Chưa cấu hình"}</strong><small>Database CTXD · tài khoản SELECT-only</small></div><Status value={connected ? "Đã kết nối" : dbState} /></div>
         <p className="source-note">Kết nối database không xác nhận tiến trình Java, trạng thái online hoặc tải CPU/RAM của máy chủ game.</p>
       </section>
       <section className="panel quick-actions"><div className="panel-title"><div><span className="eyebrow">QUICK ACCESS</span><h2>Truy cập nhanh</h2></div></div>
@@ -274,8 +293,8 @@ function Stat({ label, value, delta, icon, tone }: { label: string; value: strin
 function Activity({ time, title, detail, tone }: { time: string; title: string; detail: string; tone: string }) {
   return <div className="activity-row"><span className={`activity-dot ${tone}`} /><time>{time}</time><div><strong>{title}</strong><small>{detail}</small></div><span className="activity-demo">DEMO</span></div>;
 }
-function Servers({ onNotify }: { onNotify: (message: string) => void }) {
-  const [health, setHealth] = useState<{ ctxdReadOnlyDatabase: string; ctxdServerLabel: string | null } | null>(null);
+function Servers({ onNotify, selectedServer }: { onNotify: (message: string) => void; selectedServer: string }) {
+  const [health, setHealth] = useState<{ ctxdReadOnlyDatabase: string; ctxdServerLabel: string | null; ctxdServers?: CtxdServerHealth[] } | null>(null);
   const [openTimeUnix, setOpenTimeUnix] = useState<number | null>(null);
   const [configError, setConfigError] = useState("");
   useEffect(() => {
@@ -288,7 +307,7 @@ function Servers({ onNotify }: { onNotify: (message: string) => void }) {
       })
       .then((status) => { if (active) setHealth(status); })
       .catch(() => { if (active) setHealth({ ctxdReadOnlyDatabase: "disconnected", ctxdServerLabel: null }); });
-    fetch("/api/admin/server-config", { credentials: "include" })
+    fetch(`/api/admin/server-config?server=${encodeURIComponent(selectedServer)}`, { credentials: "include" })
       .then(async (response) => {
         const body = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(body.message || "Không đọc được cấu hình ngày mở server.");
@@ -297,10 +316,11 @@ function Servers({ onNotify }: { onNotify: (message: string) => void }) {
       .then((config) => { if (active) setOpenTimeUnix(typeof config.openTimeUnix === "number" ? config.openTimeUnix : null); })
       .catch((reason: unknown) => { if (active) setConfigError(reason instanceof Error ? reason.message : "Không thể đọc cấu hình server."); });
     return () => { active = false; };
-  }, []);
-  const state = health?.ctxdReadOnlyDatabase === "connected" ? "Đã kết nối" : health?.ctxdReadOnlyDatabase === "disconnected" ? "Mất kết nối" : "Chưa cấu hình";
+  }, [selectedServer]);
+  const selectedHealth = health?.ctxdServers?.find((server) => server.id === selectedServer);
+  const state = selectedHealth?.status === "connected" ? "Đã kết nối" : selectedHealth?.status === "disconnected" ? "Mất kết nối" : health?.ctxdReadOnlyDatabase === "connected" ? "Đã kết nối" : health?.ctxdReadOnlyDatabase === "disconnected" ? "Mất kết nối" : "Chưa cấu hình";
   return <section className="data-section"><div className="section-toolbar"><div><h2>Nguồn dữ liệu máy chủ</h2><p>Chỉ kiểm tra kết nối database; chưa điều khiển hoặc giám sát tiến trình Java.</p></div><span className="readonly-tag">READ ONLY</span></div>
-    <div className="server-cards"><article className="server-card"><div className="server-card-head"><span className="server-code">DB</span><Status value={state} /></div><h3>{health?.ctxdServerLabel || "CTXD game database"}</h3><p>MySQL · SELECT-only adapter</p><div className="server-online"><strong>{health?.ctxdReadOnlyDatabase === "connected" ? "OK" : "—"}</strong><span>Database connection</span></div><p className="source-note">Ngày mở server (server_config.time): <strong>{openTimeUnix ? new Date(openTimeUnix * 1000).toLocaleDateString("vi-VN") : "Chưa có dữ liệu"}</strong></p>{configError && <p className="source-note">{configError}</p>}<p className="source-note">Không có thông tin xác thực về JVM health, game port, online count, CPU/RAM hoặc trạng thái bảo trì.</p><button className="row-action" onClick={() => onNotify("Trạng thái được kiểm tra khi mở trang; chưa có quyền điều khiển tiến trình game.")}>Giới hạn tích hợp →</button></article></div>
+    <div className="server-cards">{(health?.ctxdServers ?? []).map((server) => <article className="server-card" key={server.id}><div className="server-card-head"><span className="server-code">{server.id.toUpperCase()}</span><Status value={server.status === "connected" ? "Đã kết nối" : "Mất kết nối"} /></div><h3>{server.label}</h3><p>Server ID: {server.serverId ?? "Chưa khai báo"} · MySQL SELECT-only</p><div className="server-online"><strong>{server.status === "connected" ? "OK" : "—"}</strong><span>Database connection</span></div>{server.id === selectedServer && <p className="source-note">Ngày mở server (server_config.time): <strong>{openTimeUnix ? new Date(openTimeUnix * 1000).toLocaleDateString("vi-VN") : "Chưa có dữ liệu"}</strong></p>}</article>)}{(!health?.ctxdServers || health.ctxdServers.length === 0) && <article className="server-card"><h3>Chưa cấu hình database CTXD</h3><p>Thêm server vào backend environment để bật tra cứu chỉ đọc.</p></article>}</div>{configError && <p className="source-note">{configError}</p>}<p className="source-note">Không có thông tin xác thực về JVM health, game port, online count, CPU/RAM hoặc trạng thái bảo trì. Máy chủ được chọn: {selectedHealth?.label ?? "chưa chọn"}.</p><button className="row-action" onClick={() => onNotify("Trạng thái database được kiểm tra khi mở trang; chưa có quyền điều khiển tiến trình game.")}>Giới hạn tích hợp →</button>
   </section>;
 }
 

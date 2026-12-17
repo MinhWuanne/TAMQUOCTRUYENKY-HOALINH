@@ -91,9 +91,10 @@ The role-permission map is code-defined. The GM account-management UI and APIs a
 
 ## CTXD read-only adapter (Players, VIP, Month, Roulette, Chariot and server opening date)
 
-The optional `CTXD_READONLY_DATABASE_URL` connects to one original CTXD game database using a dedicated MySQL account that has **SELECT privilege only**. It is independent from both `ADMIN_DATABASE_URL` and the prototype `DATABASE_URL`.
+The optional CTXD reader supports an allowlisted multi-shard registry (`CTXD_READONLY_SERVERS` plus one `CTXD_READONLY_DATABASE_URL_<KEY>` per shard), using a dedicated MySQL account with **SELECT privilege only**. The legacy `CTXD_READONLY_DATABASE_URL` single-server setting remains supported. It is independent from both `ADMIN_DATABASE_URL` and the prototype `DATABASE_URL`.
 
-- Set `CTXD_SERVER_LABEL` to the server label shown in results (for example, `S1 · Hoa Linh`).
+- Multi-shard mode: set `CTXD_READONLY_SERVERS=s1,s2,s3`; then configure each URL, label and optional game `serverId` using `_S1`, `_S2`, `_S3` suffixes. The browser can select only keys present in this backend allowlist.
+- The legacy single-server mode uses `CTXD_SERVER_LABEL` and defaults to the key `default`.
 - The adapter currently reads only the confirmed HT GM fields:
   - `player`: `player_id`, `player_name`, `player_lv`, `status`, `vip_lv`, `force_id`.
   - `turntable_info` joined to `player`: `player_id`, `total_times`, `has_times`, `player_name`.
@@ -102,10 +103,11 @@ The optional `CTXD_READONLY_DATABASE_URL` connects to one original CTXD game dat
   - `server_config.time` for `id=1`, read only to display the opening date.
 - Endpoints: `GET /api/admin/players`, `/vip`, `/month`, `/roulette`, `/chariot`, `/overview` and `/server-config`; all require GM authentication and the corresponding read permission.
 - Audit is a separate GM-database endpoint and does not query CTXD tables.
-- Query parameters: `page` (1-based), `limit` (1–100, default 5), and `q` (up to 80 characters; searches player name or ID).
+- CTXD data endpoints require `server=<allowlisted-key>` when multiple shards are configured; in legacy single-server mode the only server is selected automatically. Query parameters also include `page` (1-based), `limit` (1–100, default 5), and `q` (up to 80 characters; searches player name or ID).
 - The SQL uses explicit column allow-lists, prepared values, bounded pagination and SELECT statements only.
 - If the read-only URL is absent, endpoints return HTTP 503. They never fall back to the prototype player database.
-- `/api/admin/health` reports the GM database and optional CTXD read-only database status separately.
+- `GET /api/admin/server-catalog` returns the allowlisted server keys and public labels; it never returns connection URLs or credentials.
+- `/api/admin/health` reports connection status for each configured CTXD shard and the GM database separately.
 
 The checked-in empty schema file `package/qqsg/空数据库/s1.sql` confirms the above table/column names and data types for this package snapshot. This does not prove that a deployed server has the same schema/version. Compare against a backup or metadata from the exact target server before configuring the connection.
 

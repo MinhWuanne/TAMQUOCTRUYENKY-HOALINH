@@ -90,3 +90,8 @@
 .admin-management>.source-note{padding:0 19px 16px}
 @media(max-width:1000px){.admin-management-form{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-management-form>.gold-button{width:max-content}}
 @media(max-width:620px){.admin-management-form{grid-template-columns:1fr}.admin-reset-form{align-items:stretch;flex-direction:column}.admin-reset-form input{min-width:0;width:100%}}
+
+
+.server-selector{height:32px;max-width:210px;padding:0 9px;border:1px solid #344256;border-radius:4px;background:#0d1520;color:#d8c8ae;font:10px "Be Vietnam Pro",sans-serif}
+.server-selector:disabled{opacity:.55}
+@media(max-width:760px){.server-selector{max-width:145px}}

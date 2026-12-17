@@ -2,7 +2,7 @@
 
 **Nhánh đối chiếu:** `fix/army-formation-foundation`  
 **Phạm vi:** Web GM hiện có và phần HT GM gốc đã được đưa vào repo nghiên cứu.  
-**Kết luận:** Web GM hiện có GM login/session/RBAC và audit xác thực trên database GM riêng. Các trang nghiệp vụ game vẫn dùng dữ liệu minh họa; chưa kết nối database CTXD gốc, Java server hoặc ThinkPHP GM.
+**Kết luận:** Web GM có login/session/RBAC và audit riêng; Players và Roulette đã có adapter API chỉ đọc theo logic HT và schema snapshot đã kiểm tra. Các trang này chỉ hiển thị dữ liệu thật khi cấu hình riêng CTXD_READONLY_DATABASE_URL bằng tài khoản SELECT-only. Các phân hệ còn lại vẫn là demo; chưa có kết nối Java runtime hay thao tác ghi.
 
 ## Tình trạng triển khai Admin mới nhất
 
@@ -21,6 +21,16 @@ Các hạng mục UI đã bổ sung trong đợt gần nhất và những phần
 | `backend/src/db.ts` | MySQL pool lấy từ `DATABASE_URL` | Chưa chứng minh đang trỏ đến DB gốc |
 | `backend/migrations/001-018` | Schema prototype cho account/character/gameplay/world | Không chạy các migration này lên DB CTXD gốc |
 | GM audit | Trang audit đọc tối đa 100 sự kiện từ GM DB; hiện ghi login/logout thành công | Chưa ghi failed login hoặc mutation nghiệp vụ |
+
+### Adapter đọc CTXD: Players và Roulette
+
+- Đã xác minh schema snapshot `package/qqsg/空数据库/s1.sql`: bảng `player` có `player_id`, `player_name`, `player_lv`, `status`, `vip_lv`, `force_id`; bảng `turntable_info` có `player_id`, `total_times`, `day_times`, `has_times` và unique key trên `player_id`.
+- HT `UserModel::getall/allfind` đọc bảng `player`; `QsModel::alldata/finddata` JOIN `turntable_info a` với `player b` theo `player_id` và trả `player_name`, `total_times`, `has_times`, `player_id`.
+- Web API `GET /api/admin/players` và `GET /api/admin/roulette` đã được triển khai với selected columns, prepared values, giới hạn phân trang, tìm kiếm tên/ID và RBAC.
+- Adapter dùng pool riêng `CTXD_READONLY_DATABASE_URL`; không dùng `DATABASE_URL` hoặc `ADMIN_DATABASE_URL`. Database user phải được cấp SELECT-only ở MySQL.
+- Mỗi instance hiện cấu hình một DB game bằng `CTXD_SERVER_LABEL`; chưa có routing nhiều server.
+- `player.status` là trạng thái tài khoản (0 bình thường, 1 bị khóa), không phải trạng thái online.
+- Schema snapshot thuộc package nghiên cứu, không chứng minh schema deployed server không thay đổi. Phải đối chiếu đúng server trước khi kết nối.
 
 ### Xác thực GM
 
@@ -81,8 +91,9 @@ Inventory trước đó ghi nhận:
 ## 4. Trạng thái tích hợp hiện tại
 
 - Đã có màn hình login, restore session, logout, backend role checks và trang audit xác thực.
-- Dashboard, player, VIP, month card, roulette, chariot và server/config vẫn hiển thị dữ liệu demo.
-- GET /api/admin/players trả HTTP 501 có chủ đích cho tới khi schema CTXD và read adapter được xác minh.
+- Players và Roulette đã có API chỉ đọc; UI tự gọi API và chỉ dùng dữ liệu CTXD khi kết nối thành công. Nếu chưa cấu hình CTXD reader, API trả 503 và UI giữ dữ liệu demo có cảnh báo.
+- Dashboard, VIP, month card, chariot và server/config vẫn hiển thị dữ liệu demo.
+- Adapter hiện chỉ nhắm tới một database/server mỗi backend instance; chưa triển khai multi-server routing.
 - Chưa có thao tác ghi nào vào database game gốc.
 
 ## 5. Kế hoạch hoàn thiện theo thứ tự an toàn

@@ -2,51 +2,54 @@
 
 ## Delivered
 
-### Admin frontend
-- GM login screen uses the dedicated /api/admin/auth/login endpoint; player credentials are not accepted by the GM identity store.
-- Session restoration uses /api/admin/auth/me; logout invalidates the server-side GM session.
-- The authenticated header displays the actual GM display name, email and role.
-- The eight existing Admin sections remain available as the navigation shell.
-- Player, VIP, month-card, roulette, chariot, dashboard and server values remain explicitly marked demo data.
-- Player/VIP/month/roulette/chariot tables retain search, server filter, pagination, CSV export and demo-only detail dialog.
-- The audit screen now reads the latest 100 authentication audit events from the dedicated GM database.
-- Login/logout POST endpoints validate the browser Origin when the header is present; GM cookie is HttpOnly and SameSite=Strict.
+### GM identity and audit
+- Dedicated GM login, session restoration and logout; player prototype accounts are separate.
+- HttpOnly, SameSite=Strict GM session cookie with an 8-hour expiry.
+- Backend RBAC roles: SUPER_ADMIN, ADMIN, OPERATOR and VIEWER.
+- Successful GM login/logout events are stored in the dedicated GM database.
+- Audit screen reads the latest 100 authentication events.
 
-### Admin backend
-- Separate ADMIN_DATABASE_URL, isolated from the player prototype DATABASE_URL.
-- GM user/session/audit schema under backend/migrations/gm/001_admin_schema.sql.
-- Password hashing with scrypt, random session tokens with SHA-256 token hashes, 8-hour server-side sessions.
-- Backend-enforced role permissions for SUPER_ADMIN, ADMIN, OPERATOR and VIEWER.
-- Protected endpoints: auth login/logout/me, GM database health, read-only audit.
-- /api/admin/players deliberately returns HTTP 501 until a verified CTXD adapter exists.
-- Bootstrap command creates the first SUPER_ADMIN; setup is documented in GM-BACKEND-FOUNDATION.md.
+### Verified CTXD read-only integration
+- Added an independent CTXD MySQL pool using CTXD_READONLY_DATABASE_URL. It is not the GM identity database and is not the player prototype DATABASE_URL.
+- Added GET /api/admin/players with explicit selected fields, name/ID search and bounded server-side pagination.
+- Added GET /api/admin/roulette with the original HT join from turntable_info to player, name/ID search and bounded server-side pagination.
+- Both endpoints require GM authentication and their respective read permission.
+- Both endpoints issue SELECT only, use prepared values and return HTTP 503 when the read-only database is not configured.
+- Frontend player and roulette sections now request these APIs, show the configured source/server label when connected, and clearly fall back to demo records if the CTXD reader is unavailable.
+- Player status is labelled as account state (Đang mở/Bị khóa), not online presence.
+- Verified field names against the HT source and package snapshot schema:
+  - player: player_id, player_name, player_lv, status, vip_lv, force_id.
+  - turntable_info: player_id, total_times, has_times.
+- Added a separate DB health indicator for the optional CTXD reader.
 
-## Explicitly not delivered / not safe to enable
+## Still demo / not delivered
 
-- No connection to the original CTXD MySQL database or original ThinkPHP GM tables.
-- No live player, VIP, month-card, roulette or chariot queries. All those pages still show demo records.
-- No live dashboard counts, online player counts, JVM health, server load or server configuration reads.
-- No player lock/unlock, nation change, VIP edit, month-card activation, roulette counter edit, chariot edit, server restart or configuration write.
-- No administrator management screen or self-service role assignment.
-- Audit currently records successful GM login/logout only; it does not yet record failed login attempts or game-data mutations.
-- No MFA, automated GM-auth integration/security test suite, or production reverse-proxy trust review.
+- Dashboard statistics, online counts, server load/JVM state and server topology.
+- VIP, month-card, chariot and server configuration pages. The source/schema evidence for these sections has not yet been promoted into live adapters.
+- Multi-server database routing. The current read-only adapter targets one explicitly configured game database and labels it with CTXD_SERVER_LABEL.
+- Player online status. The HT player.status field is account state, not proof of online/offline runtime state.
+- Any write operation to the CTXD database.
+- Administrator management UI, MFA, failed-login audit, and full GM security integration tests.
 
-The legacy HT GM source contains multi-table and counter mutations whose transaction, online-state, Java cache/push and rollback behavior are not fully established. Do not port those mutations directly.
+## Safety boundary
 
-## Required setup before testing GM login
+- Configure CTXD_READONLY_DATABASE_URL with a dedicated MySQL account that has SELECT privilege only on the required CTXD database/tables. Enforce this in MySQL grants and network ACLs; application code alone is not the security boundary.
+- Never point CTXD_READONLY_DATABASE_URL at the prototype DB or GM identity DB.
+- Never point ADMIN_DATABASE_URL at the original CTXD game database.
+- Never run backend migrations against the CTXD game database.
+- The package snapshot schema is not proof that a deployed server has the same schema/version. Compare the target deployment with a backup or schema metadata before connecting.
+- No lock/unlock, nation reassignment, VIP edit, month-card activation, roulette counter edit, chariot edit, server restart or config write is enabled.
 
-1. Create a dedicated empty MySQL database for GM administration.
-2. Apply only backend/migrations/gm/001_admin_schema.sql to that dedicated database.
-3. Configure ADMIN_DATABASE_URL and CLIENT_ORIGIN in the backend environment.
-4. Set GM_BOOTSTRAP_EMAIL, GM_BOOTSTRAP_PASSWORD (12–128 characters) and GM_BOOTSTRAP_NAME temporarily.
-5. Run npm run gm:bootstrap -w backend once, then remove the bootstrap password from the environment.
-6. Start the backend and frontend; sign in using the GM bootstrap identity.
+## Required setup before live read testing
 
-Never point ADMIN_DATABASE_URL or the GM migration at the original CTXD game database. Never commit .env or credentials.
+1. Provision a dedicated GM database and apply only backend/migrations/gm/001_admin_schema.sql there.
+2. Bootstrap the first SUPER_ADMIN as described in GM-BACKEND-FOUNDATION.md.
+3. Create a separate CTXD MySQL reader account with SELECT only; do not reuse the game server's privileged account.
+4. Set CTXD_READONLY_DATABASE_URL and CTXD_SERVER_LABEL in backend environment after verifying the target schema/version.
+5. Restart backend and verify /api/admin/health reports ctxdReadOnlyDatabase=connected.
+6. Open Players and Roulette in GM Console and confirm row counts against the original HT panel using the same server and search terms.
 
 ## Verification
-
-- GitHub Actions Validate Battle Engine passed for commit 6bca1e18aea4da09591beef179a1e8c15bfa351c: npm install, typecheck, build and backend tests.
-- Local verification after pulling this delivery is still required.
-- Live GM login/audit cannot be exercised until the separate GM database has been provisioned and migrated.
-- Inspect the UI at desktop and mobile widths after local build.
+- Earlier GM auth batch CI passed typecheck, build and backend tests.
+- The CTXD read-only adapter/frontend batch is awaiting its GitHub Actions validation and local pull/build.
+- No live DB integration test has been run; no CTXD database has been connected or modified.

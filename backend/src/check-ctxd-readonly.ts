@@ -24,7 +24,10 @@ async function main(): Promise<void> {
         tableNames,
       );
       const check = inspectCtxdSchema(columns);
+      const [clockRows] = await db.query<Array<RowDataPacket & { session_time_zone: string; global_time_zone: string; database_now: string; utc_now: string }>>("SELECT @@session.time_zone AS session_time_zone, @@global.time_zone AS global_time_zone, CAST(NOW() AS CHAR) AS database_now, CAST(UTC_TIMESTAMP() AS CHAR) AS utc_now");
+      const clock = clockRows[0];
       console.log(`[${server.id}] ${server.label} (serverId=${server.serverId ?? "unset"}) DB=CONNECTED schema=${check.compatible ? "COMPATIBLE" : "INCOMPATIBLE"}`);
+      if (clock) console.log(`  CLOCK sessionTZ=${clock.session_time_zone} globalTZ=${clock.global_time_zone} NOW=${clock.database_now} UTC=${clock.utc_now}`);
       for (const missing of check.missing) console.log(`  MISSING ${missing}`);
       if (!check.compatible) failed = true;
     } catch (error) {

@@ -66,7 +66,7 @@ The role-permission map is currently code-defined. A later phase should add a de
 
 - GM sessions are separate from player sessions and store only SHA-256 token hashes.
 - Passwords use Node.js scrypt with random salts.
-- Login is mounted under the existing API auth rate limiter only if the server wiring is updated; ensure GM login receives its own rate limiter before production exposure.
+- GM login is mounted under the existing API auth rate limiter.
 - Audit currently records successful GM login/logout. Sensitive game-data mutations are not implemented.
 - Before production: add CSRF/origin validation, MFA, session revocation on password/role change, login-failure audit, and automated security tests.
 - Do not expose the admin API publicly until HTTPS, reverse-proxy trust configuration, rate limiting, and origin policy are reviewed.

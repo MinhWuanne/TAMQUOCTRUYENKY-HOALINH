@@ -118,3 +118,10 @@ The packaged HT menu exposes User, Qs and Month. VIP and Car have source files b
 
 - Added `docs/CTXD-SHARD-TOPOLOGY.md` with package evidence for three game instances, per-shard databases/server IDs, shared List/Common services, HT's default S1 database target and the separate runtime opening-time property.
 - Confirmed the packaged HT panel is not automatically multi-shard: its database config points to S1. Production topology must still be verified before configuring environment URLs.
+
+
+## CTXD schema preflight
+
+- Added `GET /api/admin/schema-check?server=<key>` to compare the selected shard against required columns from the packaged `s1.sql` snapshot.
+- Server page now shows table-by-table schema compatibility for `player`, `turntable_info`, `player_month_card`, `player_chariot` and `server_config`.
+- This is a structural preflight only; it does not prove the database account has SELECT-only grants or validate production business data. Compare the live schema and HT results before enabling operations.

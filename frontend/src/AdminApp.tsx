@@ -81,7 +81,7 @@ const columns: Record<"players" | "roulette" | "month" | "chariot" | "vip", { ke
 
 function Status({ value }: { value: string | number }) {
   const v = String(value);
-  const kind = v.includes("hoạt động") || v.includes("mở") || v === "Còn hạn" ? "good" : v === "Bị khóa" || v === "Hết hạn" ? "bad" : "muted";
+  const kind = v.includes("hoạt động") || v.includes("mở") || v === "Còn hạn" || v === "Đã kết nối" || v === "Đạt" ? "good" : v === "Bị khóa" || v === "Đã khóa" || v === "Hết hạn" || v === "Mất kết nối" || v === "Thiếu cột" ? "bad" : "muted";
   return <span className={`status-pill ${kind}`}><i />{v}</span>;
 }
 
@@ -298,8 +298,12 @@ function Servers({ onNotify, selectedServer }: { onNotify: (message: string) => 
   const [health, setHealth] = useState<{ ctxdReadOnlyDatabase: string; ctxdServerLabel: string | null; ctxdServers?: CtxdServerHealth[] } | null>(null);
   const [openTimeUnix, setOpenTimeUnix] = useState<number | null>(null);
   const [configError, setConfigError] = useState("");
+  const [schemaCheck, setSchemaCheck] = useState<{ compatible: boolean; tables: Array<{ name: string; requiredColumns: string[]; missingColumns: string[]; status: string }>; missing: string[]; checkedAt: string } | null>(null);
+  const [schemaLoading, setSchemaLoading] = useState(false);
+  const [schemaError, setSchemaError] = useState("");
+  const [schemaRefreshKey, setSchemaRefreshKey] = useState(0);
   useEffect(() => {
-    let active = true; setConfigError(""); setOpenTimeUnix(null);
+    let active = true; setConfigError(""); setOpenTimeUnix(null); setSchemaCheck(null); setSchemaError(""); setSchemaLoading(true);
     fetch("/api/admin/health", { credentials: "include" })
       .then(async (response) => {
         const body = await response.json().catch(() => ({}));
@@ -316,12 +320,17 @@ function Servers({ onNotify, selectedServer }: { onNotify: (message: string) => 
       })
       .then((config) => { if (active) setOpenTimeUnix(typeof config.openTimeUnix === "number" ? config.openTimeUnix : null); })
       .catch((reason: unknown) => { if (active) setConfigError(reason instanceof Error ? reason.message : "Không thể đọc cấu hình server."); });
+    fetch(`/api/admin/schema-check?server=${encodeURIComponent(selectedServer)}`, { credentials: "include" })
+      .then(async (response) => { const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.message || "Không thể kiểm tra schema CTXD."); return body; })
+      .then((result) => { if (active) setSchemaCheck(result); })
+      .catch((reason: unknown) => { if (active) setSchemaError(reason instanceof Error ? reason.message : "Không thể kiểm tra schema."); })
+      .finally(() => { if (active) setSchemaLoading(false); });
     return () => { active = false; };
-  }, [selectedServer]);
+  }, [selectedServer, schemaRefreshKey]);
   const selectedHealth = health?.ctxdServers?.find((server) => server.id === selectedServer);
   const state = selectedHealth?.status === "connected" ? "Đã kết nối" : selectedHealth?.status === "disconnected" ? "Mất kết nối" : health?.ctxdReadOnlyDatabase === "connected" ? "Đã kết nối" : health?.ctxdReadOnlyDatabase === "disconnected" ? "Mất kết nối" : "Chưa cấu hình";
-  return <section className="data-section"><div className="section-toolbar"><div><h2>Nguồn dữ liệu máy chủ</h2><p>Chỉ kiểm tra kết nối database; chưa điều khiển hoặc giám sát tiến trình Java.</p></div><span className="readonly-tag">READ ONLY</span></div>
-    <div className="server-cards">{(health?.ctxdServers ?? []).map((server) => <article className="server-card" key={server.id}><div className="server-card-head"><span className="server-code">{server.id.toUpperCase()}</span><Status value={server.status === "connected" ? "Đã kết nối" : "Mất kết nối"} /></div><h3>{server.label}</h3><p>Server ID: {server.serverId ?? "Chưa khai báo"} · MySQL SELECT-only</p><div className="server-online"><strong>{server.status === "connected" ? "OK" : "—"}</strong><span>Database connection</span></div>{server.id === selectedServer && <p className="source-note">Ngày mở server (server_config.time): <strong>{openTimeUnix ? new Date(openTimeUnix * 1000).toLocaleDateString("vi-VN") : "Chưa có dữ liệu"}</strong></p>}</article>)}{(!health?.ctxdServers || health.ctxdServers.length === 0) && <article className="server-card"><h3>Chưa cấu hình database CTXD</h3><p>Thêm server vào backend environment để bật tra cứu chỉ đọc.</p></article>}</div>{configError && <p className="source-note">{configError}</p>}<p className="source-note">Không có thông tin xác thực về JVM health, game port, online count, CPU/RAM hoặc trạng thái bảo trì. Máy chủ được chọn: {selectedHealth?.label ?? "chưa chọn"}.</p><button className="row-action" onClick={() => onNotify("Trạng thái database được kiểm tra khi mở trang; chưa có quyền điều khiển tiến trình game.")}>Giới hạn tích hợp →</button>
+  return <section className="data-section"><div className="section-toolbar"><div><h2>Nguồn dữ liệu máy chủ</h2><p>Kiểm tra kết nối và đối chiếu cấu trúc database; chưa điều khiển hoặc giám sát tiến trình Java.</p></div><div className="toolbar-actions"><button className="outline-button" onClick={() => setSchemaRefreshKey((key) => key + 1)}>↻ Kiểm tra lại</button><span className="readonly-tag">READ ONLY</span></div></div>
+    <div className="server-cards">{(health?.ctxdServers ?? []).map((server) => <article className="server-card" key={server.id}><div className="server-card-head"><span className="server-code">{server.id.toUpperCase()}</span><Status value={server.status === "connected" ? "Đã kết nối" : "Mất kết nối"} /></div><h3>{server.label}</h3><p>Server ID: {server.serverId ?? "Chưa khai báo"} · MySQL SELECT-only</p><div className="server-online"><strong>{server.status === "connected" ? "OK" : "—"}</strong><span>Database connection</span></div>{server.id === selectedServer && <p className="source-note">Ngày mở server (server_config.time): <strong>{openTimeUnix ? new Date(openTimeUnix * 1000).toLocaleDateString("vi-VN") : "Chưa có dữ liệu"}</strong></p>}</article>)}{(!health?.ctxdServers || health.ctxdServers.length === 0) && <article className="server-card"><h3>Chưa cấu hình database CTXD</h3><p>Thêm server vào backend environment để bật tra cứu chỉ đọc.</p></article>}</div><div className="schema-check-panel"><div className="schema-check-head"><strong>Đối chiếu schema CTXD</strong><Status value={schemaLoading ? "Đang kiểm tra" : schemaCheck ? schemaCheck.compatible ? "Đạt" : "Thiếu cột" : "Chưa kiểm tra"} /></div>{schemaError && <p className="source-note">{schemaError}</p>}{schemaCheck && <><div className="schema-table-grid">{schemaCheck.tables.map((table) => <div key={table.name}><strong>{table.name}</strong><Status value={table.status === "ok" ? "Đạt" : "Thiếu cột"} /><small>{table.missingColumns.length ? `Thiếu: ${table.missingColumns.join(", ")}` : `Đủ ${table.requiredColumns.length} cột bắt buộc`}</small></div>)}</div><p className="source-note">Kiểm tra lúc {new Date(schemaCheck.checkedAt).toLocaleString("vi-VN")} · đối chiếu snapshot package s1.sql.</p></>}</div>{configError && <p className="source-note">{configError}</p>}<p className="source-note">Không có thông tin xác thực về JVM health, game port, online count, CPU/RAM hoặc trạng thái bảo trì. Máy chủ được chọn: {selectedHealth?.label ?? "chưa chọn"}.</p><button className="row-action" onClick={() => onNotify("Trạng thái database được kiểm tra khi mở trang; chưa có quyền điều khiển tiến trình game.")}>Giới hạn tích hợp →</button>
   </section>;
 }
 

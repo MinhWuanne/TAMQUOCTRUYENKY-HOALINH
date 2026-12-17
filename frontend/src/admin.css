@@ -95,3 +95,11 @@
 .server-selector{height:32px;max-width:210px;padding:0 9px;border:1px solid #344256;border-radius:4px;background:#0d1520;color:#d8c8ae;font:10px "Be Vietnam Pro",sans-serif}
 .server-selector:disabled{opacity:.55}
 @media(max-width:760px){.server-selector{max-width:145px}}
+
+
+.schema-check-panel{margin-top:18px;padding:16px 18px;border:1px solid #2b394b;border-radius:7px;background:#111b29}
+.schema-check-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;color:#d8c8ae;font-size:11px}
+.schema-table-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
+.schema-table-grid>div{display:grid;grid-template-columns:1fr auto;gap:7px;align-items:center;padding:10px;border:1px solid #2b394b;border-radius:5px}
+.schema-table-grid>div strong{font-size:10px;color:#e0e4e8}
+.schema-table-grid>div small{grid-column:1/-1;color:#8493a5;font-size:9px;overflow-wrap:anywhere}

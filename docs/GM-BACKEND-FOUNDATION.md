@@ -107,6 +107,7 @@ The optional CTXD reader supports an allowlisted multi-shard registry (`CTXD_REA
 - The SQL uses explicit column allow-lists, prepared values, bounded pagination and SELECT statements only.
 - If the read-only URL is absent, endpoints return HTTP 503. They never fall back to the prototype player database.
 - `GET /api/admin/server-catalog` returns the allowlisted server keys and public labels; it never returns connection URLs or credentials.
+- `GET /api/admin/schema-check?server=<key>` checks the required tables/columns against `information_schema` for the selected shard. It does not read or modify game records.
 - `/api/admin/health` reports connection status for each configured CTXD shard and the GM database separately.
 
 The checked-in empty schema file `package/qqsg/空数据库/s1.sql` confirms the above table/column names and data types for this package snapshot. This does not prove that a deployed server has the same schema/version. Compare against a backup or metadata from the exact target server before configuring the connection.

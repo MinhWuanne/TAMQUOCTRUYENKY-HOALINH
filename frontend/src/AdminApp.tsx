@@ -100,6 +100,7 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
   const [liveState, setLiveState] = useState<"idle" | "loading" | "live" | "unavailable">("idle");
   const [liveError, setLiveError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [pageRefreshKey, setPageRefreshKey] = useState(0);
   const [ctxdServers, setCtxdServers] = useState<CtxdServerOption[]>([]);
   const [selectedServer, setSelectedServer] = useState("");
   const pageSize = 5;
@@ -203,24 +204,24 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
             {group.items.map((item) => <button key={item.id} className={`nav-item ${page === item.id ? "active" : ""}`} onClick={() => selectPage(item.id)}><span className="nav-icon">{item.icon}</span><span>{item.label}</span>{page === item.id && <b />}</button>)}
           </div>)}
         </nav>
-        <div className="sidebar-bottom"><div className="connection-mark"><i /> {liveState === "live" && isLivePage ? "CTXD READ ONLY" : "MÔI TRƯỜNG DEMO"}</div><small>CTXD WEB · ADMIN FOUNDATION</small></div>
+        <div className="sidebar-bottom"><div className="connection-mark"><i /> {liveState === "live" && isLivePage ? "CTXD READ ONLY" : "GM CONSOLE"}</div><small>CTXD WEB · ADMIN FOUNDATION</small></div>
       </aside>
 
       <main className="admin-main">
         <header className="admin-topbar">
           <div className="breadcrumb">HỆ THỐNG <span>/</span> {meta.eyebrow}</div>
-          <div className="topbar-right"><select className="server-selector" aria-label="Chọn máy chủ CTXD" value={selectedServer} disabled={ctxdServers.length === 0} onChange={(event) => { setSelectedServer(event.target.value); setServerFilter("Tất cả máy chủ"); setPageNumber(1); setSelectedRow(null); }}><option value="">Chưa cấu hình máy chủ</option>{ctxdServers.map((server) => <option key={server.id} value={server.id}>{server.label}{server.serverId ? ` · ${server.serverId}` : ""}</option>)}</select><span className="demo-label"><i /> {liveState === "live" && isLivePage ? "CTXD · READ ONLY" : "DỮ LIỆU MINH HỌA"}</span><div className="topbar-divider" /><button className="icon-button" onClick={() => notify("Chưa kết nối hệ thống thông báo.")} aria-label="Thông báo">♧</button><div className="topbar-user"><div className="mini-avatar">GM</div><span>{admin.email}</span><button className="logout-button" onClick={onLogout}>Đăng xuất</button></div></div>
+          <div className="topbar-right"><select className="server-selector" aria-label="Chọn máy chủ CTXD" value={selectedServer} disabled={ctxdServers.length === 0} onChange={(event) => { setSelectedServer(event.target.value); setServerFilter("Tất cả máy chủ"); setPageNumber(1); setSelectedRow(null); }}><option value="">Chưa cấu hình máy chủ</option>{ctxdServers.map((server) => <option key={server.id} value={server.id}>{server.label}{server.serverId ? ` · ${server.serverId}` : ""}</option>)}</select><span className="demo-label"><i /> {liveState === "live" && isLivePage ? "CTXD · READ ONLY" : "GM CONSOLE"}</span><div className="topbar-divider" /><button className="icon-button" onClick={() => notify("Chưa kết nối hệ thống thông báo.")} aria-label="Thông báo">♧</button><div className="topbar-user"><div className="mini-avatar">GM</div><span>{admin.email}</span><button className="logout-button" onClick={onLogout}>Đăng xuất</button></div></div>
         </header>
 
         <div className="admin-content">
-          <div className="page-heading"><div><div className="eyebrow">{meta.eyebrow}</div><h1>{meta.title}</h1><p>{meta.subtitle}</p></div><div className="heading-actions"><span className="date-chip">◷ &nbsp; {new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium" }).format(new Date())}</span><button className="outline-button" onClick={() => { if (isLivePage) setRefreshKey((key) => key + 1); else notify("Phân hệ này chưa có adapter dữ liệu trực tiếp."); }}>↻ &nbsp; Làm mới</button></div></div>
-          <div className="demo-warning"><span>ⓘ</span><div><strong>{liveState === "live" && isLivePage ? "Đã kết nối dữ liệu CTXD chỉ đọc" : "Chế độ dữ liệu minh họa"}</strong><p>{liveState === "live" && isLivePage ? `Nguồn: ${liveServerLabel}. Chỉ đọc dữ liệu; mọi thao tác thay đổi vẫn bị khóa.` : "Các phân hệ chưa có adapter đã xác minh vẫn dùng dữ liệu mẫu. Không có thao tác ghi vào database game gốc."}</p></div><span className="warning-tag">{liveState === "live" && isLivePage ? "LIVE · READ ONLY" : "DEMO"}</span></div>
+          <div className="page-heading"><div><div className="eyebrow">{meta.eyebrow}</div><h1>{meta.title}</h1><p>{meta.subtitle}</p></div><div className="heading-actions"><span className="date-chip">◷ &nbsp; {new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium" }).format(new Date())}</span><button className="outline-button" onClick={() => { setPageRefreshKey((key) => key + 1); if (isLivePage) setRefreshKey((key) => key + 1); }}>↻ &nbsp; Làm mới</button></div></div>
+          {isLivePage && <div className="demo-warning"><span>ⓘ</span><div><strong>{liveState === "live" ? "Đã kết nối dữ liệu CTXD chỉ đọc" : liveState === "loading" ? "Đang tải dữ liệu CTXD" : liveState === "unavailable" ? "Không thể kết nối nguồn CTXD" : "Đang chờ nguồn dữ liệu"}</strong><p>{liveState === "live" ? `Nguồn: ${liveServerLabel}. Chỉ đọc dữ liệu; mọi thao tác thay đổi vẫn bị khóa.` : liveState === "loading" ? "Đang truy vấn máy chủ đã chọn. Chưa hiển thị dữ liệu mẫu trong lúc tải." : "Khi nguồn CTXD không khả dụng, giao diện chuyển sang dữ liệu minh họa và giữ nguyên trạng thái chỉ đọc."}</p></div><span className="warning-tag">{liveState === "live" ? "LIVE · READ ONLY" : liveState === "loading" ? "LOADING" : "DEMO"}</span></div>}
           {liveState === "unavailable" && isLivePage && <div className="live-error" role="status">{liveError} Đang hiển thị dữ liệu mẫu để giữ giao diện hoạt động.</div>}
 
-          {page === "overview" && <Overview onNavigate={selectPage} selectedServer={selectedServer} />}
-          {page === "servers" && <Servers onNotify={notify} selectedServer={selectedServer} />}
-          {page === "audit" && <Audit />}
-          {page === "admins" && admin.role === "SUPER_ADMIN" && <AdminUsers onNotify={notify} />}
+          {page === "overview" && <Overview key={pageRefreshKey} onNavigate={selectPage} selectedServer={selectedServer} />}
+          {page === "servers" && <Servers key={pageRefreshKey} onNotify={notify} selectedServer={selectedServer} />}
+          {page === "audit" && <Audit key={pageRefreshKey} />}
+          {page === "admins" && admin.role === "SUPER_ADMIN" && <AdminUsers key={pageRefreshKey} onNotify={notify} />}
           {(page === "players" || page === "roulette" || page === "month" || page === "chariot" || page === "vip") && <section className="data-section">
             <div className="section-toolbar"><div><h2>{page === "players" ? "Danh sách nhân vật" : meta.title}</h2><p>{liveState === "live" && isLivePage ? `${liveTotal.toLocaleString("vi-VN")} bản ghi · ${liveServerLabel} · nguồn CTXD chỉ đọc` : `${filteredRows.length} bản ghi mẫu phù hợp · chưa có dữ liệu CTXD`}</p></div><div className="toolbar-actions"><div className="search-box"><span>⌕</span><input value={query} onChange={(e) => { setQuery(e.target.value); setPageNumber(1); }} placeholder="Tìm theo tên hoặc ID..." /></div>{liveState !== "live" && <select value={serverFilter} onChange={(e) => { setServerFilter(e.target.value); setPageNumber(1); }}><option>Tất cả máy chủ</option><option>S1</option><option>S2</option><option>S3</option></select>}<button className="gold-button" onClick={exportRows}>⇩ <span>Xuất CSV</span></button></div></div>
             <div className="table-wrap"><table><thead><tr>{columns[page].map((col) => <th key={col.key}>{col.label}</th>)}<th>THAO TÁC</th></tr></thead><tbody>

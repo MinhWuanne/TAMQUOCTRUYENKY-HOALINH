@@ -125,3 +125,10 @@ The packaged HT menu exposes User, Qs and Month. VIP and Car have source files b
 - Added `GET /api/admin/schema-check?server=<key>` to compare the selected shard against required columns from the packaged `s1.sql` snapshot.
 - Server page now shows table-by-table schema compatibility for `player`, `turntable_info`, `player_month_card`, `player_chariot` and `server_config`.
 - This is a structural preflight only; it does not prove the database account has SELECT-only grants or validate production business data. Compare the live schema and HT results before enabling operations.
+
+
+## Read-only database preflight
+
+- Added a reusable CTXD schema validator and unit tests for complete/missing-column cases.
+- Added `npm run check:ctxd-readonly` at the repository root. It tests all allowlisted shard connections with `SELECT 1`, compares the schema with the packaged snapshot, prints missing columns and exits non-zero on failure.
+- The preflight does not prove SELECT-only grants; verify MySQL grants separately and do not use privileged game DB accounts.

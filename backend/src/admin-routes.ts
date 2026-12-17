@@ -4,6 +4,7 @@ import { isAdminDatabaseConfigured, getAdminDb } from "./admin-db.js";
 import type { RowDataPacket } from "mysql2";
 import { randomUUID } from "node:crypto";
 import { getCtxdReadOnlyDb, getCtxdServer, isCtxdReadOnlyDatabaseConfigured, listCtxdServers } from "./ctxd-readonly-db.js";
+import { CTXD_REQUIRED_SCHEMA, inspectCtxdSchema } from "./ctxd-schema.js";
 
 function requireSameOrigin(req: import("express").Request, res: import("express").Response, next: import("express").NextFunction): void {
   const origin = req.get("origin");
@@ -240,44 +241,16 @@ adminRouter.get("/chariot", requireAdminAuth, requireAdminPermission("chariot.re
     res.json({ source: "CTXD_READ_ONLY", serverLabel, page: paging.page, pageSize: paging.limit, total: Number(countRows[0]?.total ?? 0), items: rows.map((row) => ({ id: row.bag_vid, name: row.player_name, server: serverLabel, stars: row.star_lv, level: row.improvement_lv, attack: row.att_aptitude, defense: row.def_aptitude, hp: row.hp_aptitude })) });
   } catch (error) { next(error); }
 });
-const CTXD_REQUIRED_SCHEMA: Record<string, string[]> = {
-  player: ["player_id", "player_name", "player_lv", "status", "vip_lv", "force_id", "unique_id"],
-  turntable_info: ["player_id", "total_times", "has_times"],
-  player_month_card: ["vid", "player_id", "card_id", "last_active_date", "last_receive_date"],
-  player_chariot: ["bag_vid", "unique_id", "star_lv", "improvement_lv", "att_aptitude", "def_aptitude", "hp_aptitude"],
-  server_config: ["id", "time"],
-};
-
 adminRouter.get("/schema-check", requireAdminAuth, requireAdminPermission("dashboard.read"), async (req, res, next) => {
   const ctxd = requireCtxdReadOnly(req, res); if (!ctxd) return;
   try {
     const tableNames = Object.keys(CTXD_REQUIRED_SCHEMA);
     const placeholders = tableNames.map(() => "?").join(",");
     const [columns] = await ctxd.db.execute<SchemaColumnRow[]>(`SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (${placeholders})`, tableNames);
-    const available = new Set(columns.map((column) => `${column.TABLE_NAME}.${column.COLUMN_NAME}`));
-    const tables = tableNames.map((name) => {
-      const requiredColumns = CTXD_REQUIRED_SCHEMA[name]!;
-      const missingColumns = requiredColumns.filter((column) => !available.has(`${name}.${column}`));
-      return { name, requiredColumns, missingColumns, status: missingColumns.length === 0 ? "ok" : "missing" };
-    });
-    const missing = tables.flatMap((table) => table.missingColumns.map((column) => `${table.name}.${column}`));
-    res.json({ source: "CTXD_READ_ONLY_SCHEMA", serverKey: ctxd.id, serverLabel: ctxd.label, serverId: ctxd.serverId, compatible: missing.length === 0, tables, missing, snapshot: "packaged s1.sql", checkedAt: new Date().toISOString() });
+    const check = inspectCtxdSchema(columns);
+    res.json({ source: "CTXD_READ_ONLY_SCHEMA", serverKey: ctxd.id, serverLabel: ctxd.label, serverId: ctxd.serverId, ...check, snapshot: "packaged s1.sql", checkedAt: new Date().toISOString() });
   } catch (error) { next(error); }
 });
-adminRouter.get("/server-config", requireAdminAuth, requireAdminPermission("servers.read"), async (req, res, next) => {
-  const ctxd = requireCtxdReadOnly(req, res); if (!ctxd) return;
-  try {
-    const [rows] = await ctxd.db.execute<ServerConfigRow[]>(
-      "SELECT time FROM server_config WHERE id = 1 LIMIT 1",
-    );
-    res.json({
-      source: "CTXD_READ_ONLY",
-      serverLabel: ctxd.label,
-      openTimeUnix: rows[0]?.time === null || rows[0]?.time === undefined ? null : Number(rows[0].time),
-    });
-  } catch (error) { next(error); }
-});
-
 adminRouter.get("/admins", requireAdminAuth, requireAdminPermission("admins.manage"), async (_req, res, next) => {
   try {
     const [rows] = await getAdminDb().execute<ManagedAdminRow[]>("SELECT id, email, display_name, role, status, created_at, updated_at FROM gm_admin_users ORDER BY created_at DESC");

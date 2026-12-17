@@ -73,3 +73,8 @@ export function getCtxdReadOnlyDb(id?: string): mysql.Pool {
 export function getCtxdServerLabel(id?: string): string {
   return getCtxdServer(id)?.label ?? "CTXD";
 }
+
+export async function closeCtxdReadOnlyPools(): Promise<void> {
+  await Promise.all([...pools.values()].map((pool) => pool.end()));
+  pools.clear();
+}

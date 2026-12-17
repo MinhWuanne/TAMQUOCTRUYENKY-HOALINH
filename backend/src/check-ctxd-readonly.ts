@@ -1,0 +1,43 @@
+import "dotenv/config";
+import type { RowDataPacket } from "mysql2";
+import { closeCtxdReadOnlyPools, getCtxdReadOnlyDb, listCtxdServers } from "./ctxd-readonly-db.js";
+import { CTXD_REQUIRED_SCHEMA, inspectCtxdSchema } from "./ctxd-schema.js";
+
+type SchemaColumnRow = RowDataPacket & { TABLE_NAME: string; COLUMN_NAME: string };
+
+async function main(): Promise<void> {
+  const servers = listCtxdServers();
+  if (servers.length === 0) {
+    console.error("No CTXD read-only servers are configured.");
+    process.exitCode = 1;
+    return;
+  }
+  let failed = false;
+  for (const server of servers) {
+    try {
+      const db = getCtxdReadOnlyDb(server.id);
+      await db.query("SELECT 1");
+      const tableNames = Object.keys(CTXD_REQUIRED_SCHEMA);
+      const placeholders = tableNames.map(() => "?").join(",");
+      const [columns] = await db.execute<SchemaColumnRow[]>(
+        `SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (${placeholders})`,
+        tableNames,
+      );
+      const check = inspectCtxdSchema(columns);
+      console.log(`[${server.id}] ${server.label} (serverId=${server.serverId ?? "unset"}) DB=CONNECTED schema=${check.compatible ? "COMPATIBLE" : "INCOMPATIBLE"}`);
+      for (const missing of check.missing) console.log(`  MISSING ${missing}`);
+      if (!check.compatible) failed = true;
+    } catch (error) {
+      failed = true;
+      const message = error instanceof Error ? error.message : "Unknown connection error";
+      console.error(`[${server.id}] ${server.label} FAILED: ${message}`);
+    }
+  }
+  process.exitCode = failed ? 1 : 0;
+}
+
+try {
+  await main();
+} finally {
+  await closeCtxdReadOnlyPools();
+}

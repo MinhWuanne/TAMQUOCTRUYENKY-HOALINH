@@ -56,3 +56,8 @@ CTXD_SERVER_ID_S3=910003
 - This is evidence from a packaged snapshot, not proof of the current production topology. Confirm the real database names, server IDs, labels, hosts and ports before configuring the reader.
 - Do not run the GM migration or prototype migrations against any game shard or the List database.
 - No game database has been modified by this research or by the Web GM adapters.
+
+
+## 7. Automated preflight
+
+After configuring the backend environment, run `npm run check:ctxd-readonly` from the repository root. The command tests every allowlisted connection with `SELECT 1`, checks the required table/column set against `information_schema`, prints missing columns and exits non-zero if any shard is unreachable or incompatible. It never prints connection URLs/passwords and does not modify database contents.

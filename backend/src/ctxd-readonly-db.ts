@@ -27,6 +27,7 @@ export function getCtxdReadOnlyDb(): mysql.Pool {
     enableKeepAlive: true,
     multipleStatements: false,
     charset: "utf8mb4",
+    dateStrings: true,
   });
   return pool;
 }

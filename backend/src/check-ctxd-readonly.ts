@@ -3,7 +3,7 @@ import type { RowDataPacket } from "mysql2";
 import { closeCtxdReadOnlyPools, getCtxdReadOnlyDb, listCtxdServers } from "./ctxd-readonly-db.js";
 import { CTXD_REQUIRED_SCHEMA, inspectCtxdSchema } from "./ctxd-schema.js";
 
-type SchemaColumnRow = RowDataPacket & { TABLE_NAME: string; COLUMN_NAME: string };
+type SchemaColumnRow = RowDataPacket & { TABLE_NAME: string; COLUMN_NAME: string; DATA_TYPE: string; COLUMN_KEY: string };
 
 async function main(): Promise<void> {
   const servers = listCtxdServers();
@@ -20,7 +20,7 @@ async function main(): Promise<void> {
       const tableNames = Object.keys(CTXD_REQUIRED_SCHEMA);
       const placeholders = tableNames.map(() => "?").join(",");
       const [columns] = await db.execute<SchemaColumnRow[]>(
-        `SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (${placeholders})`,
+        `SELECT c.TABLE_NAME, c.COLUMN_NAME, c.DATA_TYPE, c.COLUMN_KEY FROM information_schema.COLUMNS c WHERE c.TABLE_SCHEMA = DATABASE() AND c.TABLE_NAME IN (${placeholders})`,
         tableNames,
       );
       const check = inspectCtxdSchema(columns);

@@ -39,7 +39,7 @@ Use a dedicated MySQL account restricted to the GM database. Do not commit `.env
 2. Apply `backend/migrations/gm/001_admin_schema.sql` to that database only.
 3. Configure `ADMIN_DATABASE_URL` in the backend environment.
 4. Set the bootstrap email/password temporarily in the environment.
-5. Run `npx tsx backend/scripts/create-gm-admin.ts` from the repository root once.
+5. Run `npm run gm:bootstrap -w backend` from the repository root once (or `npm run gm:bootstrap` from the backend directory).
 6. Remove the bootstrap password from the environment immediately after success.
 7. Start the API and sign in through `POST /api/admin/auth/login`.
 

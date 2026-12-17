@@ -84,6 +84,9 @@ export default function AdminApp() {
   const [serverFilter, setServerFilter] = useState("Tất cả máy chủ");
   const [toast, setToast] = useState("");
   const [collapsed, setCollapsed] = useState(false);
+  const [pageNumber, setPageNumber] = useState(1);
+  const [selectedRow, setSelectedRow] = useState<Row | null>(null);
+  const pageSize = 5;
   const meta = pageMeta[page];
 
   const rows = useMemo(() => {
@@ -96,14 +99,27 @@ export default function AdminApp() {
     const serverOk = serverFilter === "Tất cả máy chủ" || String(row.server ?? "").includes(serverFilter);
     return text.includes(query.toLowerCase()) && serverOk;
   }), [rows, query, serverFilter]);
+  // Keep pagination valid when filters reduce the result set.
+  const safePageNumber = Math.min(pageNumber, Math.max(1, Math.ceil(filteredRows.length / 5)));
 
   function notify(message: string) {
     setToast(message);
     window.setTimeout(() => setToast(""), 2600);
   }
 
-  const pageItems = nav.flatMap((group) => group.items);
-  const selectPage = (id: PageId) => { setPage(id); setQuery(""); setServerFilter("Tất cả máy chủ"); };
+
+  const pageCount = Math.max(1, Math.ceil(filteredRows.length / pageSize));
+  const visibleRows = filteredRows.slice((safePageNumber - 1) * pageSize, safePageNumber * pageSize);
+  const selectPage = (id: PageId) => { setPage(id); setQuery(""); setServerFilter("Tất cả máy chủ"); setPageNumber(1); setSelectedRow(null); };
+  const exportRows = () => {
+    if (!filteredRows.length) { notify("Không có dữ liệu để xuất."); return; }
+    const headers = columns[page as keyof typeof columns];
+    const csv = [headers.map((column) => column.label).join(","), ...filteredRows.map((row) => headers.map((column) => `"${String(row[column.key] ?? "").replace(/"/g, "\"\"")}"`).join(","))].join("\\r\\n");
+    const blob = new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a"); anchor.href = url; anchor.download = `ctxd-${page}-demo.csv`; anchor.click(); URL.revokeObjectURL(url);
+    notify("Đã xuất dữ liệu minh họa CSV.");
+  };
 
   return (
     <div className={`admin-shell ${collapsed ? "sidebar-collapsed" : ""}`}>
@@ -130,23 +146,24 @@ export default function AdminApp() {
         </header>
 
         <div className="admin-content">
-          <div className="page-heading"><div><div className="eyebrow">{meta.eyebrow}</div><h1>{meta.title}</h1><p>{meta.subtitle}</p></div><div className="heading-actions"><span className="date-chip">◷ &nbsp; 17/12/2026</span><button className="outline-button" onClick={() => notify("Bản demo chưa kết nối dữ liệu trực tiếp.")}>↻ &nbsp; Làm mới</button></div></div>
+          <div className="page-heading"><div><div className="eyebrow">{meta.eyebrow}</div><h1>{meta.title}</h1><p>{meta.subtitle}</p></div><div className="heading-actions"><span className="date-chip">◷ &nbsp; {new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium" }).format(new Date())}</span><button className="outline-button" onClick={() => notify("Bản demo chưa kết nối dữ liệu trực tiếp.")}>↻ &nbsp; Làm mới</button></div></div>
           <div className="demo-warning"><span>ⓘ</span><div><strong>Chế độ giao diện thử nghiệm</strong><p>Dữ liệu bên dưới là dữ liệu mẫu. Các thao tác thay đổi dữ liệu đang bị khóa cho đến khi kết nối Admin API an toàn với server gốc.</p></div><span className="warning-tag">READ ONLY</span></div>
 
           {page === "overview" && <Overview onNavigate={selectPage} />}
           {page === "servers" && <Servers onNotify={notify} />}
           {page === "audit" && <Audit />}
           {(page === "players" || page === "roulette" || page === "month" || page === "chariot" || page === "vip") && <section className="data-section">
-            <div className="section-toolbar"><div><h2>{page === "players" ? "Danh sách nhân vật" : meta.title}</h2><p>{filteredRows.length} bản ghi phù hợp · dữ liệu mô phỏng</p></div><div className="toolbar-actions"><div className="search-box"><span>⌕</span><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm theo tên hoặc ID..." /></div><select value={serverFilter} onChange={(e) => setServerFilter(e.target.value)}><option>Tất cả máy chủ</option><option>S1</option><option>S2</option><option>S3</option></select><button className="gold-button" onClick={() => notify("Chức năng xuất dữ liệu sẽ được bổ sung sau.")}>⇩ <span>Xuất dữ liệu</span></button></div></div>
+            <div className="section-toolbar"><div><h2>{page === "players" ? "Danh sách nhân vật" : meta.title}</h2><p>{filteredRows.length} bản ghi phù hợp · dữ liệu mô phỏng</p></div><div className="toolbar-actions"><div className="search-box"><span>⌕</span><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm theo tên hoặc ID..." /></div><select value={serverFilter} onChange={(e) => setServerFilter(e.target.value)}><option>Tất cả máy chủ</option><option>S1</option><option>S2</option><option>S3</option></select><button className="gold-button" onClick={exportRows}>⇩ <span>Xuất CSV</span></button></div></div>
             <div className="table-wrap"><table><thead><tr>{columns[page].map((col) => <th key={col.key}>{col.label}</th>)}<th>THAO TÁC</th></tr></thead><tbody>
-              {filteredRows.map((row, index) => <tr key={String(row.id) + index}>{columns[page].map((col) => <td key={col.key}>{col.key === "status" || col.key === "state" ? <Status value={row[col.key]} /> : col.key === "vip" ? <span className="vip-value">✦ {row[col.key]}</span> : <span className={col.key === "id" ? "mono" : ""}>{row[col.key]}</span>}</td>)}<td><button className="row-action" onClick={() => notify("Chi tiết sẽ được kết nối với Admin API ở giai đoạn tiếp theo.")}>Chi tiết ↗</button></td></tr>)}
+              {visibleRows.map((row, index) => <tr key={String(row.id) + index}>{columns[page].map((col) => <td key={col.key}>{col.key === "status" || col.key === "state" ? <Status value={row[col.key]} /> : col.key === "vip" ? <span className="vip-value">✦ {row[col.key]}</span> : <span className={col.key === "id" ? "mono" : ""}>{row[col.key]}</span>}</td>)}<td><button className="row-action" onClick={() => setSelectedRow(row)}>Chi tiết ↗</button></td></tr>)}
               {filteredRows.length === 0 && <tr><td colSpan={columns[page].length + 1} className="empty-cell">Không tìm thấy dữ liệu phù hợp.</td></tr>}
             </tbody></table></div>
-            <div className="table-footer"><span>Đang hiển thị {filteredRows.length} / {rows.length} bản ghi</span><div><button disabled>‹</button><button className="current-page">1</button><button disabled>›</button></div></div>
+            <div className="table-footer"><span>Đang hiển thị {filteredRows.length === 0 ? 0 : (pageNumber - 1) * pageSize + 1}–{Math.min(pageNumber * pageSize, filteredRows.length)} / {filteredRows.length} bản ghi · dữ liệu demo</span><div><button disabled={safePageNumber <= 1} onClick={() => setPageNumber((n) => Math.max(1, n - 1))}>‹</button><button className="current-page">{safePageNumber} / {pageCount}</button><button disabled={safePageNumber >= pageCount} onClick={() => setPageNumber((n) => Math.min(pageCount, n + 1))}>›</button></div></div>
           </section>}
           <footer className="admin-footer"><span>© 2026 TAM QUỐC TRUYỀN KỲ · HOA LINH</span><span>WEB GM FOUNDATION <b>v0.1.0</b></span></footer>
         </div>
       </main>
+      {selectedRow && <div className="detail-backdrop" role="presentation" onClick={() => setSelectedRow(null)}><section className="detail-dialog" role="dialog" aria-modal="true" aria-label="Chi tiết bản ghi" onClick={(event) => event.stopPropagation()}><div className="panel-title"><div><span className="eyebrow">DEMO RECORD</span><h2>Chi tiết bản ghi</h2></div><button className="icon-button" onClick={() => setSelectedRow(null)} aria-label="Đóng">×</button></div><p className="detail-notice">Đây là dữ liệu minh họa, không phải dữ liệu từ máy chủ CTXD.</p><dl className="detail-grid">{Object.entries(selectedRow).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{String(value)}</dd></div>)}</dl><button className="gold-button" onClick={() => setSelectedRow(null)}>Đóng</button></section></div>}
       {toast && <div className="admin-toast"><span>ⓘ</span>{toast}</div>}
     </div>
   );

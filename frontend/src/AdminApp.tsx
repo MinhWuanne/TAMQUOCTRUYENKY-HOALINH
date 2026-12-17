@@ -149,7 +149,7 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
   }
 
   const pageCount = Math.max(1, Math.ceil(resultCount / pageSize));
-  const visibleRows = liveState === "live" && (page === "players" || page === "roulette")
+  const visibleRows = liveState === "live" && (page === "players" || page === "roulette" || page === "vip")
     ? filteredRows
     : filteredRows.slice((safePageNumber - 1) * pageSize, safePageNumber * pageSize);
   const selectPage = (id: PageId) => { setPage(id); setQuery(""); setServerFilter("Tất cả máy chủ"); setPageNumber(1); setSelectedRow(null); };
@@ -274,26 +274,22 @@ function Servers({ onNotify }: { onNotify: (message: string) => void }) {
   const [configError, setConfigError] = useState("");
   useEffect(() => {
     let active = true;
-    Promise.all([
-      fetch("/api/admin/health", { credentials: "include" }).then(async (response) => {
+    fetch("/api/admin/health", { credentials: "include" })
+      .then(async (response) => {
         const body = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(body.message || "Không đọc được trạng thái database.");
         return body;
-      }),
-      fetch("/api/admin/server-config", { credentials: "include" }).then(async (response) => {
+      })
+      .then((status) => { if (active) setHealth(status); })
+      .catch(() => { if (active) setHealth({ ctxdReadOnlyDatabase: "disconnected", ctxdServerLabel: null }); });
+    fetch("/api/admin/server-config", { credentials: "include" })
+      .then(async (response) => {
         const body = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(body.message || "Không đọc được cấu hình ngày mở server.");
         return body;
-      }),
-    ]).then(([status, config]) => {
-      if (!active) return;
-      setHealth(status);
-      setOpenTimeUnix(typeof config.openTimeUnix === "number" ? config.openTimeUnix : null);
-    }).catch((reason: unknown) => {
-      if (!active) return;
-      setHealth({ ctxdReadOnlyDatabase: "disconnected", ctxdServerLabel: null });
-      setConfigError(reason instanceof Error ? reason.message : "Không thể đọc cấu hình server.");
-    });
+      })
+      .then((config) => { if (active) setOpenTimeUnix(typeof config.openTimeUnix === "number" ? config.openTimeUnix : null); })
+      .catch((reason: unknown) => { if (active) setConfigError(reason instanceof Error ? reason.message : "Không thể đọc cấu hình server."); });
     return () => { active = false; };
   }, []);
   const state = health?.ctxdReadOnlyDatabase === "connected" ? "Đã kết nối" : health?.ctxdReadOnlyDatabase === "disconnected" ? "Mất kết nối" : "Chưa cấu hình";

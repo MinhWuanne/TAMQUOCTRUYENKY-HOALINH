@@ -47,7 +47,26 @@ ADMIN_DATABASE_URL=mysql://gm_admin_app:URL_ENCODED_PASSWORD@GM_DB_HOST:3306/ctx
 GM_EXPECTED_DATABASE_NAME=ctxd_gm_admin
 ```
 
-`DATABASE_URL` is optional for the standalone GM console. It is required only if you also run the separate player-prototype API. The backend now initializes that pool lazily, so missing prototype DB configuration does not prevent GM startup.
+`DATABASE_URL` is optional for the standalone GM console. It is required only if you also run the separate player-prototype API. The backend initializes that pool lazily, so missing prototype DB configuration does not prevent GM startup.
+
+### MySQL 8 caching_sha2_password over local non-TLS TCP
+
+mysql2 3.26.0 and later rejects unauthenticated RSA public-key retrieval by default. For a local MySQL connection that uses `caching_sha2_password` without TLS, pin the RSA public key belonging to that MySQL instance:
+
+1. Connect to the MySQL server through a trusted local administrative connection.
+2. Run:
+
+   ```sql
+   SHOW STATUS LIKE 'Caching_sha2_password_rsa_public_key';
+   ```
+
+3. Copy the PEM value, including the BEGIN/END lines, into `ADMIN_DATABASE_SERVER_PUBLIC_KEY` in `backend/.env`. Store it as one line with literal `\\n` separators, for example:
+
+   ```env
+   ADMIN_DATABASE_SERVER_PUBLIC_KEY="-----BEGIN PUBLIC KEY-----\\nPASTE_KEY_BODY_HERE\\n-----END PUBLIC KEY-----"
+   ```
+
+The backend converts those separators to PEM newlines and passes the pinned key to mysql2. Do not set `allowPublicKeyRetrieval=true`; do not use a public key copied from an untrusted host. If TLS is configured and verified, use TLS instead and the pinned RSA key is unnecessary. If the server RSA key is rotated, update this value from a trusted local connection.
 
 If the backend is deployed behind a reverse proxy, configure the proxy to forward the original host/protocol correctly and restrict direct access to the Node port. Review Express proxy trust before relying on `req.ip` for audit/rate-limit identity. Do not enable broad proxy trust on an internet-facing server.
 
@@ -111,7 +130,6 @@ npm run dev
 ```
 
 The root `npm run dev` starts both the backend API and frontend development server. To start only the API, use `npm run dev -w backend`.
-```
 
 For staging/production, run the built backend under a process supervisor and serve the frontend over HTTPS behind a reverse proxy. Keep the GM API inaccessible directly from untrusted networks.
 

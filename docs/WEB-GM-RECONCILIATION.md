@@ -78,3 +78,8 @@ Web GM đã có đăng nhập GM riêng, RBAC, audit, quản lý tài khoản GM
 ## 7. Shard topology evidence
 
 The package-level server mapping is documented in `CTXD-SHARD-TOPOLOGY.md`: three game instances use `s1/s2/s3` with server IDs `910001/910002/910003`; the List service is a separate `qqsg_list` database. HT PHP points to `s1` by default. The Web GM multi-shard registry uses explicit backend allowlisting and does not expose DB credentials to the browser.
+
+
+## 8. Write-operation safety review
+
+See GM-WRITE-OPERATIONS-SAFETY.md for the source-backed mutation matrix and the conditions that must be met before any CTXD game-data write is exposed. The current Web GM deliberately remains read-only for game data.

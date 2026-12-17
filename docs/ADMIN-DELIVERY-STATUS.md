@@ -138,3 +138,10 @@ The packaged HT menu exposes User, Qs and Month. VIP and Car have source files b
 
 - The Server page no longer calls shard-specific endpoints before a server has been selected/configured.
 - The CLI preflight redacts MySQL URLs from error output so connection strings are not printed to the terminal.
+
+
+## Game-data write safety review
+
+- Added GM-WRITE-OPERATIONS-SAFETY.md covering the original HT mutation side effects for account lock/unlock, nation change, roulette counters, month cards, VIP, chariot and server opening time.
+- Confirmed User::off resets player level as well as setting account status. Nation changes span multiple tables. These are not safe to port as simple one-table actions.
+- No CTXD write API was enabled. Java cache/session/push/scheduler effects remain unverified and must be researched before implementation.

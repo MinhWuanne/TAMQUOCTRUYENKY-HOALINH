@@ -94,6 +94,7 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
   const [liveServerLabel, setLiveServerLabel] = useState("");
   const [liveState, setLiveState] = useState<"idle" | "loading" | "live" | "unavailable">("idle");
   const [liveError, setLiveError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
   const pageSize = 5;
   const meta = pageMeta[page];
 
@@ -124,7 +125,7 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
         setLiveError(reason instanceof Error ? reason.message : "Không thể kết nối nguồn dữ liệu CTXD.");
       });
     return () => controller.abort();
-  }, [page, pageNumber, query]);
+  }, [page, pageNumber, query, refreshKey]);
 
   const rows = useMemo(() => {
     if (page === "players") return liveState === "live" ? liveRows : players;
@@ -186,7 +187,7 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
         </header>
 
         <div className="admin-content">
-          <div className="page-heading"><div><div className="eyebrow">{meta.eyebrow}</div><h1>{meta.title}</h1><p>{meta.subtitle}</p></div><div className="heading-actions"><span className="date-chip">◷ &nbsp; {new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium" }).format(new Date())}</span><button className="outline-button" onClick={() => notify("Bản demo chưa kết nối dữ liệu trực tiếp.")}>↻ &nbsp; Làm mới</button></div></div>
+          <div className="page-heading"><div><div className="eyebrow">{meta.eyebrow}</div><h1>{meta.title}</h1><p>{meta.subtitle}</p></div><div className="heading-actions"><span className="date-chip">◷ &nbsp; {new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium" }).format(new Date())}</span><button className="outline-button" onClick={() => { if (page === "players" || page === "roulette") setRefreshKey((key) => key + 1); else notify("Phân hệ này chưa có adapter dữ liệu trực tiếp."); }}>↻ &nbsp; Làm mới</button></div></div>
           <div className="demo-warning"><span>ⓘ</span><div><strong>{liveState === "live" && (page === "players" || page === "roulette") ? "Đã kết nối dữ liệu CTXD chỉ đọc" : "Chế độ dữ liệu minh họa"}</strong><p>{liveState === "live" && (page === "players" || page === "roulette") ? `Nguồn: ${liveServerLabel}. Chỉ đọc dữ liệu; mọi thao tác thay đổi vẫn bị khóa.` : "Các phân hệ chưa có adapter đã xác minh vẫn dùng dữ liệu mẫu. Không có thao tác ghi vào database game gốc."}</p></div><span className="warning-tag">{liveState === "live" && (page === "players" || page === "roulette") ? "LIVE · READ ONLY" : "DEMO"}</span></div>
           {liveState === "unavailable" && (page === "players" || page === "roulette") && <div className="live-error" role="status">{liveError} Đang hiển thị dữ liệu mẫu để giữ giao diện hoạt động.</div>}
 
@@ -216,24 +217,22 @@ function Overview({ onNavigate }: { onNavigate: (id: PageId) => void }) {
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
-    Promise.all([
-      fetch("/api/admin/overview", { credentials: "include" }).then(async (response) => {
+    fetch("/api/admin/overview", { credentials: "include" })
+      .then(async (response) => {
         const body = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(body.message || "Chưa đọc được thống kê CTXD.");
         return body;
-      }),
-      fetch("/api/admin/health", { credentials: "include" }).then(async (response) => {
+      })
+      .then((stats) => { if (active && stats.source === "CTXD_READ_ONLY") setSummary(stats); })
+      .catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "Không thể tải thống kê CTXD."); });
+    fetch("/api/admin/health", { credentials: "include" })
+      .then(async (response) => {
         const body = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(body.message || "Chưa đọc được trạng thái kết nối.");
         return body;
-      }),
-    ]).then(([stats, status]) => {
-      if (!active) return;
-      if (stats.source === "CTXD_READ_ONLY") setSummary(stats);
-      setHealth(status);
-    }).catch((reason: unknown) => {
-      if (active) setError(reason instanceof Error ? reason.message : "Không thể tải tổng quan.");
-    });
+      })
+      .then((status) => { if (active) setHealth(status); })
+      .catch(() => { if (active) setHealth({ gmDatabase: "unknown", ctxdReadOnlyDatabase: "disconnected", ctxdServerLabel: null }); });
     return () => { active = false; };
   }, []);
 

@@ -80,7 +80,7 @@ Both endpoints:
 
 ## Configuration
 
-Set `CTXD_READONLY_DATABASE_URL` to a dedicated MySQL account with SELECT only. Set `CTXD_SERVER_LABEL` for the label shown in the UI. The current implementation connects one game database per backend instance. Multi-server routing is not yet implemented.
+Preferred multi-shard configuration uses `CTXD_READONLY_SERVERS` and one `CTXD_READONLY_DATABASE_URL_<KEY>` per allowlisted shard, plus its public label and optional server ID. The legacy single-server `CTXD_READONLY_DATABASE_URL` plus `CTXD_SERVER_LABEL` remains supported. Each URL must use a dedicated MySQL account with SELECT only. Browser input can select only keys explicitly allowlisted by backend environment; it cannot provide arbitrary database names or connection URLs.
 
 Do not use the game server's privileged DB account. Enforce grants and network restrictions in MySQL. Do not run migrations against the CTXD database.
 

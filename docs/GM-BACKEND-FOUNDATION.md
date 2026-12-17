@@ -26,6 +26,7 @@ Add to `backend/.env`:
 
 ```env
 ADMIN_DATABASE_URL=mysql://gm_user:strong_password@127.0.0.1:3306/ctxd_gm_admin
+GM_EXPECTED_DATABASE_NAME=ctxd_gm_admin
 GM_BOOTSTRAP_EMAIL=admin@example.invalid
 GM_BOOTSTRAP_PASSWORD=replace-with-a-unique-12-plus-character-secret
 GM_BOOTSTRAP_NAME=System Administrator
@@ -38,10 +39,11 @@ Use a dedicated MySQL account restricted to the GM database. Do not commit `.env
 1. Create a new empty database for GM administration.
 2. Apply `backend/migrations/gm/001_admin_schema.sql` to that database only.
 3. Configure `ADMIN_DATABASE_URL` in the backend environment.
-4. Set the bootstrap email/password temporarily in the environment.
-5. Run `npm run gm:bootstrap -w backend` from the repository root once (or `npm run gm:bootstrap` from the backend directory).
-6. Remove the bootstrap password from the environment immediately after success.
-7. Start the API and sign in through `POST /api/admin/auth/login`.
+4. Run `npm run gm:check -w backend` to confirm the expected GM database and required InnoDB tables/columns are present. This command does not migrate or modify the database.
+5. Set the bootstrap email/password temporarily in the environment.
+6. Run `npm run gm:bootstrap -w backend` from the repository root once (or `npm run gm:bootstrap` from the backend directory).
+7. Remove the bootstrap password from the environment immediately after success.
+8. Start the API and sign in through `POST /api/admin/auth/login`.
 
 The bootstrap command inserts one SUPER_ADMIN and intentionally fails if that email already exists. It does not reset passwords or create duplicate admins.
 
@@ -78,16 +80,14 @@ The role-permission map is code-defined. The GM account-management UI and APIs a
 - Before production: add MFA, automated browser/CSRF integration tests, IP allowlisting if required, and review proxy/IP trust. The current test suite covers password hashing and role permissions but is not a full penetration test.
 - Do not expose the admin API publicly until HTTPS, reverse-proxy trust configuration, rate limiting, and origin policy are reviewed.
 
-## Not implemented yet / Chưa triển khai
+## Remaining boundaries / Giới hạn còn lại
 
-- The GM login screen and session restore/logout flow use the separate GM API.
-- The audit screen reads paginated GM events from the dedicated GM database and supports search/refresh.
-- SUPER_ADMIN can create non-SUPER_ADMIN accounts, change their roles, enable/disable them and reset their passwords. Disabling/resetting revokes sessions.
-- GM account-management writes affect only the separate GM identity database. No write operations to CTXD game tables are enabled.
-- No server process controls or Java gateway integration.
+- No server process controls, JVM health metrics or Java gateway integration.
 - No original ThinkPHP GM write-workflow integration.
-- No claim of compatibility with the original ThinkPHP GM panel.
-
+- No claim of full behavioral compatibility with the original ThinkPHP GM panel.
+- No game-data mutation endpoint is enabled; all CTXD data adapters remain SELECT-only.
+- The GM console can start without the optional prototype `DATABASE_URL`; player-prototype API routes still require that separate database when used.
+- Before production, complete MFA, browser-level security testing, proxy/IP trust review, backup/restore drills and deployment-specific TLS/network validation.
 
 ## CTXD read-only adapter (Players, VIP, Month, Roulette, Chariot and server opening date)
 

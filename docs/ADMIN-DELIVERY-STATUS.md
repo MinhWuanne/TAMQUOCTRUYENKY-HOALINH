@@ -33,7 +33,7 @@
 - Multi-server registry is implemented through an explicit backend allowlist; each shard has its own pool and public label. Production still needs the correct per-shard environment values.
 - Player online status. The HT player.status field is account state, not proof of online/offline runtime state.
 - Any write operation to the CTXD database.
-- MFA, failed-login audit, and full GM security integration tests.
+- MFA, browser-level CSRF/security integration tests, and deployment-specific proxy/network validation.
 
 ## Safety boundary
 
@@ -65,7 +65,7 @@
 - Added `GET /api/admin/chariot`, based on the original HT join from `player_chariot.unique_id` to `player.unique_id`, filtered to `improvement_lv = 50`, returning bag VID, star level and aptitude fields.
 - Connected both UI pages to the live APIs with server-side pagination/search, refresh, CSV export, detail view and explicit LIVE READ ONLY labeling. Demo data remains fallback only when the CTXD reader is unavailable.
 - Month-card rows may be duplicated in the source table. The adapter deterministically selects the lowest `vid` and reports the number of records. Original HT `find()` does not specify an order.
-- Remaining days are calculated with MySQL `DATEDIFF(CURDATE(), DATE(last_active_date))`; verify DB/PHP timezone alignment on the target host.
+- Remaining days use elapsed whole 86,400-second periods from the activation date; verify DB/PHP timezone alignment on the target host.
 - No month-card activation, chariot modification or other game-data write route was added.
 
 
@@ -171,3 +171,13 @@ The packaged HT menu exposes User, Qs and Month. VIP and Car have source files b
 - No CTXD game write route was added. GM account/session/audit writes remain confined to the dedicated GM database.
 
 - Added a unit test for exact-Origin acceptance/rejection, including missing Origin, foreign origins, lookalike domains and trailing-slash mismatch. This tests the origin decision helper; browser-level CSRF integration tests remain outstanding.
+
+
+## Group 4 — standalone GM startup and database preflight
+
+- Made the player-prototype MySQL pool lazy. The standalone GM console no longer requires `DATABASE_URL` merely to start; prototype player API routes still require that separate database when used.
+- Added `npm run gm:check -w backend`. It verifies that `ADMIN_DATABASE_URL` points to the expected dedicated GM database (default `ctxd_gm_admin`), and that `gm_admin_users`, `gm_admin_sessions`, and `gm_admin_audit_events` exist with required columns and InnoDB storage.
+- The preflight is read-only: it does not create tables, run migrations, bootstrap an account or change any data. It explicitly does not claim to verify effective MySQL grants.
+- Hardened GM DB URL parsing and disabled multi-statement execution in the GM pool. Bootstrap now validates the display-name length against the database column.
+- Updated the deployment runbook and foundation docs with the actual standalone startup requirements and preflight order; removed outdated statements that multi-shard routing was not implemented.
+- No CTXD game DB credentials are required to start and sign into the GM console. CTXD read-only data pages remain unavailable until a dedicated SELECT-only shard reader is configured.

@@ -44,7 +44,10 @@ NODE_ENV=production
 PORT=3000
 CLIENT_ORIGIN=https://gm.example.invalid
 ADMIN_DATABASE_URL=mysql://gm_admin_app:URL_ENCODED_PASSWORD@GM_DB_HOST:3306/ctxd_gm_admin
+GM_EXPECTED_DATABASE_NAME=ctxd_gm_admin
 ```
+
+`DATABASE_URL` is optional for the standalone GM console. It is required only if you also run the separate player-prototype API. The backend now initializes that pool lazily, so missing prototype DB configuration does not prevent GM startup.
 
 If the backend is deployed behind a reverse proxy, configure the proxy to forward the original host/protocol correctly and restrict direct access to the Node port. Review Express proxy trust before relying on `req.ip` for audit/rate-limit identity. Do not enable broad proxy trust on an internet-facing server.
 
@@ -103,18 +106,25 @@ URL-encode reserved characters in usernames/passwords. Browser input can select 
 npm install
 npm run build
 npm run test -w backend
-npm run dev -w backend
+npm run gm:check -w backend
+npm run dev
+```
+
+The root `npm run dev` starts both the backend API and frontend development server. To start only the API, use `npm run dev -w backend`.
 ```
 
 For staging/production, run the built backend under a process supervisor and serve the frontend over HTTPS behind a reverse proxy. Keep the GM API inaccessible directly from untrusted networks.
 
+The GM preflight command checks that `ADMIN_DATABASE_URL` resolves to the expected dedicated GM database (default name `ctxd_gm_admin`), and that the three required InnoDB tables and columns exist. If you use a different dedicated database name, set `GM_EXPECTED_DATABASE_NAME` accordingly. It does not run migrations or inspect effective MySQL grants.
+
 Verify in this order:
-1. GM login works and `GET /api/admin/auth/me` returns the expected role.
-2. `GET /api/admin/health` reports the GM database separately from each CTXD shard.
-3. Server preflight shows required columns, data types and key markers.
-4. Read-only pages show the selected shard label and live/read-only state.
-5. Confirm at MySQL level that the CTXD reader cannot INSERT, UPDATE, DELETE or run DDL.
-6. Confirm Viewer cannot see audit or manage GM accounts; only SUPER_ADMIN can manage GM accounts.
+1. `npm run gm:check -w backend` passes.
+2. GM login works and `GET /api/admin/auth/me` returns the expected role.
+3. `GET /api/admin/health` reports the GM database separately from each CTXD shard.
+4. Server preflight shows required columns, data types and key markers.
+5. Read-only pages show the selected shard label and live/read-only state.
+6. Confirm at MySQL level that the CTXD reader cannot INSERT, UPDATE, DELETE or run DDL.
+7. Confirm Viewer cannot see audit or manage GM accounts; only SUPER_ADMIN can manage GM accounts.
 
 ## 7. Security and operational boundary
 

@@ -47,14 +47,21 @@ function clearCookie(res: Response): void {
   const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
   res.append("Set-Cookie", `${COOKIE_NAME}=; Path=/api/admin; HttpOnly; SameSite=Strict; Max-Age=0${secure}`);
 }
-async function verifyPassword(password: string, encoded: string): Promise<boolean> {
+export async function hashAdminPassword(password: string): Promise<string> {
+  if (password.length < 12 || password.length > 128) throw new Error("GM password must be 12-128 characters.");
+  const salt = randomBytes(16);
+  const derived = await scrypt(password, salt, 64) as Buffer;
+  return `scrypt${salt.toString("hex")}${derived.toString("hex")}`;
+}
+
+export async function verifyAdminPassword(password: string, encoded: string): Promise<boolean> {
   const [algorithm, saltHex, hashHex] = encoded.split("$");
   if (algorithm !== "scrypt" || !saltHex || !hashHex) return false;
   const expected = Buffer.from(hashHex, "hex");
   const actual = await scrypt(password, Buffer.from(saltHex, "hex"), expected.length) as Buffer;
   return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
-async function recordAudit(adminId: string | null, action: string, req: Request): Promise<void> {
+export async function recordAdminAudit(adminId: string | null, action: string, req: Request): Promise<void> {
   await getAdminDb().execute(
     "INSERT INTO gm_admin_audit_events (id, admin_user_id, action, ip_address, user_agent) VALUES (?, ?, ?, ?, ?)",
     [randomUUID(), adminId, action, req.ip ?? null, req.get("user-agent")?.slice(0, 500) ?? null],
@@ -71,7 +78,7 @@ export async function adminLogin(req: Request, res: Response): Promise<void> {
     "SELECT id, email, display_name, password_hash, role, status FROM gm_admin_users WHERE email = ? LIMIT 1", [email],
   );
   const admin = rows[0];
-  if (!admin || admin.status !== "ACTIVE" || !(await verifyPassword(password, admin.password_hash))) {
+  if (!admin || admin.status !== "ACTIVE" || !(await verifyAdminPassword(password, admin.password_hash))) {
     res.status(401).json({ error: "INVALID_CREDENTIALS", message: "Email hoặc mật khẩu không chính xác." }); return;
   }
   const token = randomBytes(32).toString("base64url");
@@ -80,14 +87,14 @@ export async function adminLogin(req: Request, res: Response): Promise<void> {
     [randomUUID(), admin.id, tokenHash(token)],
   );
   res.append("Set-Cookie", cookie(token, SESSION_TTL_SECONDS));
-  await recordAudit(admin.id, "ADMIN_LOGIN", req);
+  await recordAdminAudit(admin.id, "ADMIN_LOGIN", req);
   res.json({ admin: { id: admin.id, email: admin.email, displayName: admin.display_name, role: admin.role }, permissions: rolePermissions[admin.role] });
 }
 
 export async function adminLogout(req: Request, res: Response): Promise<void> {
   const token = cookies(req.headers.cookie)[COOKIE_NAME];
   if (token) await getAdminDb().execute("DELETE FROM gm_admin_sessions WHERE token_hash = ?", [tokenHash(token)]);
-  if (req.admin) await recordAudit(req.admin.id, "ADMIN_LOGOUT", req);
+  if (req.admin) await recordAdminAudit(req.admin.id, "ADMIN_LOGOUT", req);
   clearCookie(res);
   res.json({ success: true });
 }

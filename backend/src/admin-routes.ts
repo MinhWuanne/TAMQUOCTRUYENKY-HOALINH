@@ -1,7 +1,8 @@
 import { Router } from "express";
-import { adminLogin, adminLogout, adminMe, requireAdminAuth, requireAdminPermission } from "./admin-auth.js";
+import { adminLogin, adminLogout, adminMe, hashAdminPassword, recordAdminAudit, requireAdminAuth, requireAdminPermission } from "./admin-auth.js";
 import { isAdminDatabaseConfigured, getAdminDb } from "./admin-db.js";
 import type { RowDataPacket } from "mysql2";
+import { randomUUID } from "node:crypto";
 import { getCtxdReadOnlyDb, getCtxdServerLabel, isCtxdReadOnlyDatabaseConfigured } from "./ctxd-readonly-db.js";
 
 function requireSameOrigin(req: import("express").Request, res: import("express").Response, next: import("express").NextFunction): void {
@@ -14,6 +15,8 @@ function requireSameOrigin(req: import("express").Request, res: import("express"
 
 type AuditRow = RowDataPacket & { id: string; action: string; display_name: string | null; email: string | null; ip_address: string | null; created_at: Date };
 type CountRow = RowDataPacket & { total: number };
+type ManagedAdminRow = RowDataPacket & { id: string; email: string; display_name: string; role: string; status: "ACTIVE" | "DISABLED"; created_at: Date; updated_at: Date };
+type ManagedAdminStateRow = RowDataPacket & { id: string; role: string; status: "ACTIVE" | "DISABLED" };
 type PlayerRow = RowDataPacket & { player_id: number; player_name: string; player_lv: number; status: number; vip_lv: number; force_id: number };
 type RouletteRow = RowDataPacket & { player_id: number; player_name: string; total_times: number; has_times: number };
 type ServerConfigRow = RowDataPacket & { time: number | null };
@@ -234,6 +237,83 @@ adminRouter.get("/server-config", requireAdminAuth, requireAdminPermission("serv
       serverLabel: getCtxdServerLabel(),
       openTimeUnix: rows[0]?.time === null || rows[0]?.time === undefined ? null : Number(rows[0].time),
     });
+  } catch (error) { next(error); }
+});
+
+adminRouter.get("/admins", requireAdminAuth, requireAdminPermission("admins.manage"), async (_req, res, next) => {
+  try {
+    const [rows] = await getAdminDb().execute<ManagedAdminRow[]>("SELECT id, email, display_name, role, status, created_at, updated_at FROM gm_admin_users ORDER BY created_at DESC");
+    res.json({ admins: rows.map((row) => ({ id: row.id, email: row.email, displayName: row.display_name, role: row.role, status: row.status, createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at), updatedAt: row.updated_at instanceof Date ? row.updated_at.toISOString() : String(row.updated_at) })) });
+  } catch (error) { next(error); }
+});
+
+adminRouter.post("/admins", requireSameOrigin, requireAdminAuth, requireAdminPermission("admins.manage"), async (req, res, next) => {
+  const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+  const displayName = typeof req.body?.displayName === "string" ? req.body.displayName.trim() : "";
+  const password = typeof req.body?.password === "string" ? req.body.password : "";
+  const role = req.body?.role;
+  if (!/^\S+@\S+\.\S+$/.test(email) || email.length > 190 || displayName.length < 2 || displayName.length > 100 || password.length < 12 || password.length > 128 || !["ADMIN", "OPERATOR", "VIEWER"].includes(role)) {
+    res.status(400).json({ error: "INVALID_ADMIN_INPUT", message: "Email, tên, vai trò hoặc mật khẩu không hợp lệ. Mật khẩu cần 12–128 ký tự." }); return;
+  }
+  try {
+    const id = randomUUID(); const passwordHash = await hashAdminPassword(password);
+    await getAdminDb().execute("INSERT INTO gm_admin_users (id, email, display_name, password_hash, role, status) VALUES (?, ?, ?, ?, ?, 'ACTIVE')", [id, email, displayName, passwordHash, role]);
+    await recordAdminAudit(req.admin!.id, `ADMIN_CREATED:${id}`, req);
+    res.status(201).json({ success: true, id });
+  } catch (error) {
+    if ((error as { code?: string }).code === "ER_DUP_ENTRY") { res.status(409).json({ error: "ADMIN_EMAIL_EXISTS", message: "Email quản trị này đã tồn tại." }); return; }
+    next(error);
+  }
+});
+
+adminRouter.patch("/admins/:id/status", requireSameOrigin, requireAdminAuth, requireAdminPermission("admins.manage"), async (req, res, next) => {
+  const id = req.params.id; const status = req.body?.status;
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !["ACTIVE", "DISABLED"].includes(status)) { res.status(400).json({ error: "INVALID_ADMIN_INPUT", message: "ID hoặc trạng thái tài khoản không hợp lệ." }); return; }
+  if (id === req.admin!.id) { res.status(400).json({ error: "SELF_STATUS_CHANGE", message: "Không thể tự khóa tài khoản đang sử dụng." }); return; }
+  const connection = await getAdminDb().getConnection();
+  try {
+    await connection.beginTransaction();
+    const [rows] = await connection.execute<ManagedAdminStateRow[]>("SELECT id, role, status FROM gm_admin_users WHERE id = ? FOR UPDATE", [id]);
+    const target = rows[0];
+    if (!target) { await connection.rollback(); res.status(404).json({ error: "ADMIN_NOT_FOUND" }); return; }
+    if (target.role === "SUPER_ADMIN" && status === "DISABLED" && target.status === "ACTIVE") {
+      const [activeSuperAdmins] = await connection.execute<Array<RowDataPacket & { id: string }>>("SELECT id FROM gm_admin_users WHERE role = 'SUPER_ADMIN' AND status = 'ACTIVE' FOR UPDATE");
+      if (activeSuperAdmins.length <= 1) { await connection.rollback(); res.status(409).json({ error: "LAST_SUPER_ADMIN", message: "Không thể khóa SUPER_ADMIN hoạt động cuối cùng." }); return; }
+    }
+    await connection.execute("UPDATE gm_admin_users SET status = ? WHERE id = ?", [status, id]);
+    if (status === "DISABLED") await connection.execute("DELETE FROM gm_admin_sessions WHERE admin_user_id = ?", [id]);
+    await connection.commit();
+    await recordAdminAudit(req.admin!.id, `ADMIN_STATUS_CHANGED:${id}:${status}`, req);
+    res.json({ success: true });
+  } catch (error) { await connection.rollback(); next(error); }
+  finally { connection.release(); }
+});
+
+adminRouter.patch("/admins/:id/role", requireSameOrigin, requireAdminAuth, requireAdminPermission("admins.manage"), async (req, res, next) => {
+  const id = req.params.id; const role = req.body?.role;
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !["ADMIN", "OPERATOR", "VIEWER"].includes(role)) { res.status(400).json({ error: "INVALID_ADMIN_INPUT", message: "ID hoặc vai trò tài khoản không hợp lệ." }); return; }
+  if (id === req.admin!.id) { res.status(400).json({ error: "SELF_ROLE_CHANGE", message: "Không thể tự thay đổi vai trò đang sử dụng." }); return; }
+  try {
+    const [rows] = await getAdminDb().execute<ManagedAdminStateRow[]>("SELECT id, role, status FROM gm_admin_users WHERE id = ? LIMIT 1", [id]);
+    if (!rows[0]) { res.status(404).json({ error: "ADMIN_NOT_FOUND" }); return; }
+    if (rows[0].role === "SUPER_ADMIN") { res.status(409).json({ error: "SUPER_ADMIN_ROLE_LOCKED", message: "Vai trò SUPER_ADMIN chỉ được quản lý ngoài giao diện thông thường." }); return; }
+    await getAdminDb().execute("UPDATE gm_admin_users SET role = ? WHERE id = ?", [role, id]);
+    await recordAdminAudit(req.admin!.id, `ADMIN_ROLE_CHANGED:${id}:${role}`, req);
+    res.json({ success: true });
+  } catch (error) { next(error); }
+});
+
+adminRouter.post("/admins/:id/reset-password", requireSameOrigin, requireAdminAuth, requireAdminPermission("admins.manage"), async (req, res, next) => {
+  const id = req.params.id; const password = typeof req.body?.password === "string" ? req.body.password : "";
+  if (!/^[0-9a-f-]{36}$/i.test(id) || password.length < 12 || password.length > 128) { res.status(400).json({ error: "INVALID_ADMIN_INPUT", message: "ID hoặc mật khẩu không hợp lệ; mật khẩu cần 12–128 ký tự." }); return; }
+  if (id === req.admin!.id) { res.status(400).json({ error: "SELF_PASSWORD_RESET", message: "Không thể đặt lại mật khẩu của chính phiên đang sử dụng." }); return; }
+  try {
+    const passwordHash = await hashAdminPassword(password);
+    const [result] = await getAdminDb().execute("UPDATE gm_admin_users SET password_hash = ? WHERE id = ?", [passwordHash, id]);
+    if (result.affectedRows === 0) { res.status(404).json({ error: "ADMIN_NOT_FOUND" }); return; }
+    await getAdminDb().execute("DELETE FROM gm_admin_sessions WHERE admin_user_id = ?", [id]);
+    await recordAdminAudit(req.admin!.id, `ADMIN_PASSWORD_RESET:${id}`, req);
+    res.json({ success: true });
   } catch (error) { next(error); }
 });
 

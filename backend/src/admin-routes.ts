@@ -21,7 +21,10 @@ adminRouter.post("/auth/login", requireSameOrigin, async (req, res, next) => {
 adminRouter.post("/auth/logout", requireSameOrigin, requireAdminAuth, async (req, res, next) => {
   try { await adminLogout(req, res); } catch (error) { next(error); }
 });
-adminRouter.get("/auth/me", requireAdminAuth, adminMe);
+adminRouter.get("/auth/me", (req, res, next) => {
+  if (!isAdminDatabaseConfigured()) { res.status(503).json({ error: "GM_DATABASE_NOT_CONFIGURED" }); return; }
+  next();
+}, requireAdminAuth, adminMe);
 
 adminRouter.get("/health", requireAdminAuth, requireAdminPermission("dashboard.read"), async (_req, res, next) => {
   try {

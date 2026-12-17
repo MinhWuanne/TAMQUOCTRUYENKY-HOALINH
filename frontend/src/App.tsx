@@ -1,5 +1,5 @@
-import AdminApp from "./AdminApp";
+import AdminAuthGate from "./AdminAuthGate";
 
 export default function App() {
-  return <AdminApp />;
+  return <AdminAuthGate />;
 }

@@ -51,7 +51,7 @@ export async function hashAdminPassword(password: string): Promise<string> {
   if (password.length < 12 || password.length > 128) throw new Error("GM password must be 12-128 characters.");
   const salt = randomBytes(16);
   const derived = await scrypt(password, salt, 64) as Buffer;
-  return `scrypt${salt.toString("hex")}${derived.toString("hex")}`;
+  return "scrypt$" + salt.toString("hex") + "$" + derived.toString("hex");
 }
 
 export async function verifyAdminPassword(password: string, encoded: string): Promise<boolean> {

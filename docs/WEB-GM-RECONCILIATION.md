@@ -27,6 +27,8 @@ Các hạng mục UI đã bổ sung trong đợt gần nhất và những phần
 - Đã xác minh schema snapshot `package/qqsg/空数据库/s1.sql`: bảng `player` có `player_id`, `player_name`, `player_lv`, `status`, `vip_lv`, `force_id`; bảng `turntable_info` có `player_id`, `total_times`, `day_times`, `has_times` và unique key trên `player_id`.
 - HT `UserModel::getall/allfind` đọc bảng `player`; `QsModel::alldata/finddata` JOIN `turntable_info a` với `player b` theo `player_id` và trả `player_name`, `total_times`, `has_times`, `player_id`.
 - Web API `GET /api/admin/players` và `GET /api/admin/roulette` đã được triển khai với selected columns, prepared values, giới hạn phân trang, tìm kiếm tên/ID và RBAC.
+- `GET /api/admin/overview` trả tổng nhân vật, tài khoản bị khóa (`status=1`) và VIP 5+ (`vip_lv>=5`). Không suy diễn online count từ trường status.
+- Dashboard và trang Server hiển thị trạng thái kết nối DB thực tế; không còn dựng số online, port hoặc CPU/JVM load giả.
 - Adapter dùng pool riêng `CTXD_READONLY_DATABASE_URL`; không dùng `DATABASE_URL` hoặc `ADMIN_DATABASE_URL`. Database user phải được cấp SELECT-only ở MySQL.
 - Mỗi instance hiện cấu hình một DB game bằng `CTXD_SERVER_LABEL`; chưa có routing nhiều server.
 - `player.status` là trạng thái tài khoản (0 bình thường, 1 bị khóa), không phải trạng thái online.
@@ -92,7 +94,7 @@ Inventory trước đó ghi nhận:
 
 - Đã có màn hình login, restore session, logout, backend role checks và trang audit xác thực.
 - Players và Roulette đã có API chỉ đọc; UI tự gọi API và chỉ dùng dữ liệu CTXD khi kết nối thành công. Nếu chưa cấu hình CTXD reader, API trả 503 và UI giữ dữ liệu demo có cảnh báo.
-- Dashboard, VIP, month card, chariot và server/config vẫn hiển thị dữ liệu demo.
+- VIP, month card và chariot vẫn hiển thị dữ liệu demo. Server page hiện hiển thị trạng thái kết nối database, nhưng chưa phải giám sát tiến trình Java.
 - Adapter hiện chỉ nhắm tới một database/server mỗi backend instance; chưa triển khai multi-server routing.
 - Chưa có thao tác ghi nào vào database game gốc.
 

@@ -13,6 +13,8 @@
 - Added an independent CTXD MySQL pool using CTXD_READONLY_DATABASE_URL. It is not the GM identity database and is not the player prototype DATABASE_URL.
 - Added GET /api/admin/players with explicit selected fields, name/ID search and bounded server-side pagination.
 - Added GET /api/admin/roulette with the original HT join from turntable_info to player, name/ID search and bounded server-side pagination.
+- Added GET /api/admin/overview for verified total-player, locked-account and VIP 5+ counts; it does not invent online counts.
+- Dashboard and Server pages now show actual CTXD DB connection state and one configured database label, not fabricated server ports, online counts or JVM load.
 - Both endpoints require GM authentication and their respective read permission.
 - Both endpoints issue SELECT only, use prepared values and return HTTP 503 when the read-only database is not configured.
 - Frontend player and roulette sections now request these APIs, show the configured source/server label when connected, and clearly fall back to demo records if the CTXD reader is unavailable.
@@ -24,7 +26,7 @@
 
 ## Still demo / not delivered
 
-- Dashboard statistics, online counts, server load/JVM state and server topology.
+- Online counts, server load/JVM state and multi-server topology. Dashboard aggregate counts are now read from CTXD, but runtime metrics remain unavailable.
 - VIP, month-card, chariot and server configuration pages. The source/schema evidence for these sections has not yet been promoted into live adapters.
 - Multi-server database routing. The current read-only adapter targets one explicitly configured game database and labels it with CTXD_SERVER_LABEL.
 - Player online status. The HT player.status field is account state, not proof of online/offline runtime state.
@@ -51,5 +53,5 @@
 
 ## Verification
 - Earlier GM auth batch CI passed typecheck, build and backend tests.
-- The CTXD read-only adapter/frontend batch is awaiting its GitHub Actions validation and local pull/build.
+- GitHub Actions passed for the read-only player/roulette adapter and dashboard batch: npm install, typecheck, build and backend tests. Local verification after the latest commits is still required.
 - No live DB integration test has been run; no CTXD database has been connected or modified.

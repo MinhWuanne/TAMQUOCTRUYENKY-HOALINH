@@ -22,6 +22,12 @@ This is the schema bundled with the research package. It must be compared with t
 
 ## API contract
 
+### GET /api/admin/overview
+- Requires GM session and `dashboard.read`.
+- Returns total player count, locked account count (`status = 1`) and VIP 5+ count (`vip_lv >= 5`).
+- Does not return online counts because the HT player table's `status` field represents account state, not online presence.
+
+
 ### GET /api/admin/players
 - Requires GM session and `players.read`.
 - Query: `page` (1-based), `limit` (1–100), `q` (name or ID).

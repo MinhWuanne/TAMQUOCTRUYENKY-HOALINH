@@ -1,4 +1,5 @@
 name: Web GM validation
+# Full validation is run for every update to the reward-mail feature branch.
 
 on:
   push:

@@ -64,7 +64,7 @@ Web GM đã có đăng nhập GM riêng, RBAC, audit, quản lý tài khoản GM
 - Chưa kết nối CTXD database thực tế; schema trong package là snapshot 2020 và cần so sánh với deployment.
 - Chưa có online count, JVM/process health, CPU/RAM, game port, restart/maintenance controls.
 - Multi-server routing đã được thêm theo danh sách allowlist ở backend. Mỗi shard có pool riêng và UI có bộ chọn server; chưa có live database connection test.
-- Chưa có bất kỳ mutation nào tới bảng CTXD. Các thao tác gốc về account, VIP, month, roulette, chariot và server time đều bị khóa.
+- Ngoại lệ mutation duy nhất hiện tại là gửi thư phần thưởng vào bảng mail theo đường PHP GM gốc. Các thao tác account, VIP, month, roulette, chariot và server time vẫn bị khóa.
 - Chưa chứng minh browser client có thể giao tiếp trực tiếp với HTTP gateway của Java game server.
 
 ## 6. Hướng tiếp theo
@@ -72,7 +72,7 @@ Web GM đã có đăng nhập GM riêng, RBAC, audit, quản lý tài khoản GM
 1. Khi sẵn sàng, đối chiếu schema deployment và cấu hình một MySQL reader SELECT-only trên môi trường thử nghiệm.
 2. So sánh từng trang Web GM với HT gốc bằng cùng server, bộ lọc và nhân vật; đặc biệt kiểm tra player_month_card có duplicate rows.
 3. Tiếp tục nghiên cứu Java gateway/session/runtime để xác định cách quan sát trạng thái online và side effects.
-4. Chỉ thiết kế write API sau khi có transaction plan, validation, Java cache/push, rollback và audit cho từng nghiệp vụ.
+4. Với các thao tác khác, chỉ thiết kế write API sau khi có transaction plan, validation, Java cache/push, rollback và audit cho từng nghiệp vụ.
 
 
 ## 7. Shard topology evidence
@@ -82,7 +82,7 @@ The package-level server mapping is documented in `CTXD-SHARD-TOPOLOGY.md`: thre
 
 ## 8. Write-operation safety review
 
-See GM-WRITE-OPERATIONS-SAFETY.md for the source-backed mutation matrix and the conditions that must be met before any CTXD game-data write is exposed. The current Web GM deliberately remains read-only for game data.
+See GM-WRITE-OPERATIONS-SAFETY.md for the source-backed mutation matrix. The only implemented game-data write is the constrained legacy GM reward-mail path; all other CTXD game-data modules remain read-only.
 
 
 ## 9. Original GM reward catalog integrated into Web GM
@@ -91,3 +91,12 @@ See GM-WRITE-OPERATIONS-SAFETY.md for the source-backed mutation matrix and the 
 - The Web GM endpoint is authenticated and read-only; it does not depend on the CTXD player database.
 - Catalog IDs and names are preserved as packaged, including original Chinese labels. The list is not claimed to be the complete static game configuration.
 - Sending mail/rewards remains disabled until Java mail handling is traced and tested. The PHP source alone proves a direct insert into `mail`, not that every attachment format is accepted or delivered correctly by the live game runtime.
+
+## 10. GM reward mail delivery
+
+- UI page: Phát thưởng qua thư; visible only to ADMIN and SUPER_ADMIN.
+- Recipient search uses the selected shard's live player table. No sample player records are created.
+- Item/hero/technology expressions are composed from the original GM allowlist; diamond and gold use the special PHP expressions. diamond1 and the malformed item,21 source line are not sendable.
+- POST /api/admin/rewards/mail inserts into the selected shard's mail table using the legacy PHP field values and an 80-hour expiry. A dedicated writer URL is required; the read-only URL is never reused for writes.
+- gm_reward_mail_deliveries stores operator, target, attachment, mail VID and UUID idempotency state in the GM database. Apply backend/migrations/gm/002_reward_mail_deliveries.sql to that GM database and run npm run gm:check -w backend.
+- This path does not call Java MailService.sendGmMail() or emit MessageHelper.sendPlayerMailChangeMessage(). Mail persistence is confirmed by the insert result; live mailbox visibility and refresh behavior must be tested with a controlled player on the intended shard.

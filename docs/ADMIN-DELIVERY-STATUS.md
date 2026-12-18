@@ -192,3 +192,14 @@ The packaged HT menu exposes User, Qs and Month. VIP and Car have source files b
 - The parser follows the legacy PHP two-column semicolon format. The malformed `item,21,：战功册` line is intentionally excluded because the original PHP parser would not render it.
 - Added the `items.read` permission to all current GM roles; no write permission or game-database mutation was added.
 - GM mail delivery is not enabled in this batch. The legacy PHP inserts rows into `mail`, but Java-side attachment parsing, grant semantics, online delivery/cache behavior and validation must be traced before implementing a real send operation.
+
+## Current batch — GM reward mail delivery
+
+- Added the Web GM page Phát thưởng qua thư for ADMIN and SUPER_ADMIN. It searches real player records on the selected shard, uses the original GM item allowlist, previews the attachment expression and requires explicit confirmation.
+- Added POST /api/admin/rewards/mail and GET /api/admin/rewards/mail/history, with RBAC, exact-Origin enforcement, rate limiting, parameterized SQL and GM audit events.
+- Ported the legacy PHP GM mail-row contract: type=1, from_id=0, from_name=T_COMM_10005, attachment_attribute=GM2, item=attachment, and an 80-hour expiry. Supported attachment forms are based on the original playerquery.php and historical GM mail logs.
+- The game DB writer is separate from the SELECT-only reader. It is allowlisted per shard and should receive only SELECT on the required player/mail columns plus INSERT on the required mail columns.
+- Added a GM-DB delivery ledger and UUID idempotency recovery. Added backend/migrations/gm/002_reward_mail_deliveries.sql; run it only against the dedicated GM database.
+- Java MailService.sendGmMail() is not directly invoked. This path follows the legacy PHP GM's direct mail-table insertion and does not emit the Java mail-change push; an online recipient may need to refresh the mailbox or log in again.
+- No live send has been performed. The writer account, GM ledger migration and target shard still require local configuration and a controlled test account.
+- GitHub Actions on feature/gm-reward-mail passed: install, typecheck, build and backend tests.

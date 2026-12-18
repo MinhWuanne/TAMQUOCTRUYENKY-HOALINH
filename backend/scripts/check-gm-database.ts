@@ -11,6 +11,7 @@ const requiredColumns: Record<string, string[]> = {
   gm_admin_users: ["id", "email", "display_name", "password_hash", "role", "status", "created_at", "updated_at"],
   gm_admin_sessions: ["id", "admin_user_id", "token_hash", "expires_at", "created_at"],
   gm_admin_audit_events: ["id", "admin_user_id", "action", "ip_address", "user_agent", "created_at"],
+  gm_reward_mail_deliveries: ["request_id", "admin_user_id", "server_id", "player_id", "player_name", "item_code", "quantity", "attachment", "status", "mail_vid", "created_at", "sent_at"],
 };
 
 let db: Pool | undefined;

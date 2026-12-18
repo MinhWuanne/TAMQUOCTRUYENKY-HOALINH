@@ -1,6 +1,6 @@
 # GM write operations — safety review
 
-**Decision:** no write operation against CTXD game tables is enabled in Web GM. This is deliberate. The packaged HT PHP controller shows database mutations, but it does not prove that the Java runtime, online sessions, caches, scheduled jobs or client state are updated safely.
+**Decision:** CTXD game data remains read-only except for the narrowly scoped legacy GM reward-mail operation. Other game-data mutations remain disabled until their Java/runtime side effects are verified.
 
 ## 1. Source-backed operation matrix
 
@@ -15,6 +15,7 @@
 | VIP edit — Vip::editnew | Updates player.vip_lv. | No Java attribute refresh, client push, transaction or before/after audit is shown. | Read-only. |
 | Chariot max aptitude — Car::car | Sets att_aptitude, def_aptitude, hp_aptitude to 1200 for the selected chariot record. | Only rows filtered to improvement_lv=50 are shown. No validation against current cap or Java recalculation is established. | Read-only. |
 | Server opening time — User::editTime | Updates server_config.time for id=1. | May affect event schedules, date calculations or runtime timers; Java scheduler/cache behavior is unknown. | Read-only. |
+| GM reward mail — playerquery.php | Inserts a type=1 row into mail, with attachment expression, GM2 attribute and 80-hour expiry. | Direct DB insert does not invoke Java MailService or mail-change push. Historical GM logs record successful hero/item/tech attachment expressions. | Implemented as a separately permissioned legacy-compatible mail insert; online push is not provided. |
 
 ## 2. Cross-cutting findings
 
@@ -38,7 +39,7 @@
 
 ## 4. Current implementation boundary
 
-- CTXD routes in Web GM are GET-only and use a dedicated read-only MySQL account by design.
-- The schema preflight verifies required table/column presence; it does not grant privileges or enable mutations.
-- GM account management is allowed because it writes only to the separate GM identity database.
-- No CTXD write route should be added merely because the original HT PHP has an endpoint. Java-side effects must be traced first.
+- CTXD read adapters remain GET-only and use a dedicated SELECT-only MySQL account.
+- The only CTXD write exception is POST /api/admin/rewards/mail: it uses a separate per-shard writer account, reads only the recipient identity and matching mail GUID, and inserts one legacy GM mail row. It does not update or delete game rows.
+- The GM delivery ledger and operator audit are stored in the separate GM database; apply 002_reward_mail_deliveries.sql there only.
+- The reward-mail path does not emit Java push notifications. Do not infer that other HT PHP mutations are safe to port; their Java-side cache/session/scheduler effects remain unverified.

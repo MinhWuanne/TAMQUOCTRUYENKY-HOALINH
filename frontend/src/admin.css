@@ -152,3 +152,5 @@
 .reward-history .table-wrap{border:1px solid #29384a}
 @media(max-width:850px){.reward-form-wrap{grid-template-columns:1fr}}
 @media(max-width:620px){.reward-form-wrap{padding:13px}.reward-search-form{align-items:stretch;flex-direction:column}.reward-search-form .outline-button{width:max-content}.reward-history{padding:0 13px}.reward-history-heading{align-items:flex-start}}
+
+.catalog-name strong{display:block;color:#e9dfcf;font-weight:600}.catalog-original,.catalog-review{display:block;margin-top:3px;font-size:10px;color:#8290a1}.catalog-review{color:#d6ad70}

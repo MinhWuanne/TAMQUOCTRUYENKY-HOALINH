@@ -247,7 +247,7 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
   );
 }
 
-type GmCatalogItem = { code: string; category: "hero" | "item" | "currency" | "resource" | "other"; id: number | null; name: string; line: number };
+type GmCatalogItem = { code: string; category: "hero" | "item" | "currency" | "resource" | "other"; id: number | null; name: string; displayName: string; translationStatus: "verified" | "review"; line: number };
 type GmCatalogPayload = { source: "ORIGINAL_GM_ITEM_TXT"; sourcePath: string; page: number; pageSize: number; total: number; categoryCounts: Record<string, number>; ignoredSourceLines: number; items: GmCatalogItem[] };
 
 function ItemCatalog() {
@@ -285,7 +285,7 @@ function ItemCatalog() {
     <div className="section-toolbar">
       <div><h2>Danh mục phần thưởng GM gốc</h2><p>{total.toLocaleString("vi-VN")} mục phù hợp · nguồn danh mục đóng gói cùng server</p></div>
       <div className="toolbar-actions">
-        <div className="search-box"><span>⌕</span><input value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder="Tìm tên tiếng Trung, mã hoặc ID..." /></div>
+        <div className="search-box"><span>⌕</span><input value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder="Tìm tên tiếng Việt, tên gốc, mã hoặc ID..." /></div>
         <select value={category} onChange={(event) => { setCategory(event.target.value); setPage(1); }} aria-label="Lọc loại phần thưởng">
           <option value="all">Tất cả loại</option><option value="hero">Tướng</option><option value="item">Vật phẩm</option><option value="currency">Tài nguyên</option><option value="resource">Điểm hệ thống</option><option value="other">Khác</option>
         </select>
@@ -296,13 +296,13 @@ function ItemCatalog() {
       {(["hero", "item", "currency", "resource"] as const).map((key) => <div className="catalog-count" key={key}><span>{labels[key]}</span><strong>{(counts[key] ?? 0).toLocaleString("vi-VN")}</strong></div>)}
     </div>
     {error && <div className="admin-inline-error">{error}</div>}
-    <div className="table-wrap"><table><thead><tr><th>LOẠI</th><th>MÃ GM GỐC</th><th>ID</th><th>TÊN TRONG GÓI GỐC</th><th>DÒNG NGUỒN</th></tr></thead><tbody>
-      {items.map((item) => <tr key={item.line}><td><span className="catalog-kind">{labels[item.category] ?? item.category}</span></td><td><code>{item.code}</code></td><td className="mono">{item.id ?? "—"}</td><td className="catalog-name">{item.name}</td><td className="mono">{item.line}</td></tr>)}
+    <div className="table-wrap"><table><thead><tr><th>LOẠI</th><th>MÃ GM GỐC</th><th>ID</th><th>TÊN TIẾNG VIỆT / TÊN GỐC</th><th>DÒNG NGUỒN</th></tr></thead><tbody>
+      {items.map((item) => <tr key={item.line}><td><span className="catalog-kind">{labels[item.category] ?? item.category}</span></td><td><code>{item.code}</code></td><td className="mono">{item.id ?? "—"}</td><td className="catalog-name"><strong>{item.displayName}</strong>{item.displayName !== item.name && <small className="catalog-original">{item.name}</small>}{item.translationStatus === "review" && <small className="catalog-review">Cần đối chiếu thêm tài liệu</small>}</td><td className="mono">{item.line}</td></tr>)}
       {!loading && !error && items.length === 0 && <tr><td colSpan={5} className="empty-cell">Không tìm thấy mục nào trong danh mục gốc.</td></tr>}
       {loading && <tr><td colSpan={5} className="empty-cell">Đang tải danh mục...</td></tr>}
     </tbody></table></div>
     <div className="table-footer"><span>Trang {page} / {pageCount} · {total.toLocaleString("vi-VN")} mục · danh mục tĩnh, không phụ thuộc database người chơi</span><div><button disabled={page <= 1 || loading} onClick={() => setPage((value) => Math.max(1, value - 1))}>‹</button><button className="current-page">{page} / {pageCount}</button><button disabled={page >= pageCount || loading} onClick={() => setPage((value) => Math.min(pageCount, value + 1))}>›</button></div></div>
-    <p className="source-note">Nguồn: package/qqsg/127.0.0.1/gm/item.txt. Tên được giữ nguyên như bản gốc để đối chiếu ID. {ignoredLines ? ignoredLines + " dòng sai định dạng semicolon của PHP GM gốc không được đưa vào danh sách." : ""} Danh mục này là allowlist phần thưởng của GM, không phải toàn bộ bảng cấu hình vật phẩm trong game. Chức năng gửi thư dùng allowlist này và đường ghi mail tương thích GM PHP gốc; xem mục Phát thưởng qua thư.</p>
+    <p className="source-note">Nguồn: package/qqsg/127.0.0.1/gm/item.txt. Tên tiếng Việt là lớp hiển thị; tên Trung Quốc, mã và ID gốc vẫn được giữ để đối chiếu. Các mục gắn nhãn cần đối chiếu thêm chưa được xem là bản dịch xác minh. {ignoredLines ? ignoredLines + " dòng sai định dạng semicolon của PHP GM gốc không được đưa vào danh sách." : ""} Danh mục này là allowlist phần thưởng của GM, không phải toàn bộ bảng cấu hình vật phẩm trong game. Chức năng gửi thư dùng allowlist này và đường ghi mail tương thích GM PHP gốc; xem mục Phát thưởng qua thư.</p>
   </section>;
 }
 
@@ -367,7 +367,7 @@ function RewardMail({ selectedServer }: { selectedServer: string }) {
     { code: "gold", name: "Vàng", category: "currency" },
     ...catalog.map((item) => ({
       code: item.code,
-      name: item.code === "diamond" ? "Kim cương" : item.name,
+      name: item.code === "diamond" ? "Kim cương" : item.displayName,
       category: item.category,
     })),
   ];
@@ -435,14 +435,14 @@ function RewardMail({ selectedServer }: { selectedServer: string }) {
       <span className="readonly-tag">GM MAIL</span>
     </div>
     <div className="reward-warning">
-      <strong>Phương thức gửi tương thích GM PHP gốc</strong>
-      <p>Thư được ghi vào bảng mail với hạn 80 giờ. Đường này không phát Java push realtime; người chơi đang online có thể cần làm mới hộp thư hoặc đăng nhập lại. Cần cấu hình tài khoản MySQL writer riêng, không dùng tài khoản reader.</p>
+      <strong>Cơ chế gửi thư tương thích GM PHP gốc</strong>
+      <p>Thư được ghi vào hộp thư trong game, thời hạn 80 giờ. Chức năng này chưa phát thông báo Java theo thời gian thực; người chơi đang online có thể cần làm mới hộp thư hoặc đăng nhập lại. Cần cấu hình tài khoản MySQL ghi riêng, không dùng tài khoản chỉ đọc.</p>
     </div>
     <div className="reward-form-wrap">
       <div className="reward-card">
         <div className="reward-card-heading"><span>01</span><div><strong>Người nhận</strong><small>Tra cứu trực tiếp từ bảng player của máy chủ đã chọn</small></div></div>
         <form className="reward-search-form" onSubmit={searchPlayer}>
-          <label className="reward-field"><span>Tên nhân vật hoặc Player ID</span><input value={playerQuery} onChange={(event) => setPlayerQuery(event.target.value)} placeholder="Nhập tên hoặc ID..." maxLength={80} /></label>
+          <label className="reward-field"><span>Tên nhân vật hoặc ID người chơi</span><input value={playerQuery} onChange={(event) => setPlayerQuery(event.target.value)} placeholder="Nhập tên hoặc ID..." maxLength={80} /></label>
           <button className="outline-button" type="submit" disabled={searching || !selectedServer}>{searching ? "Đang tìm..." : "Tra cứu"}</button>
         </form>
         {searchError && <p className="reward-error">{searchError}</p>}
@@ -454,15 +454,15 @@ function RewardMail({ selectedServer }: { selectedServer: string }) {
         {selectedPlayer && <div className="reward-selected-player">Người nhận: <strong>{selectedPlayer.name}</strong> · Player ID {selectedPlayer.id}</div>}
       </div>
       <form className="reward-card" onSubmit={submitReward}>
-        <div className="reward-card-heading"><span>02</span><div><strong>Phần thưởng</strong><small>Chỉ sử dụng mã hợp lệ từ danh mục GM gốc</small></div></div>
-        <label className="reward-field"><span>Loại phần thưởng</span>
+        <div className="reward-card-heading"><span>02</span><div><strong>Phần thưởng</strong><small>Tên hiển thị tiếng Việt · mã gửi thưởng giữ nguyên theo danh mục GM gốc</small></div></div>
+        <label className="reward-field"><span>Chọn tướng / vật phẩm / tài nguyên</span>
           <select value={itemCode} onChange={(event) => setItemCode(event.target.value)} disabled={catalog.length === 0}>
             <option value="">Chọn phần thưởng...</option>
             {options.map((item) => <option key={item.code} value={item.code}>{item.name} · {item.code}</option>)}
           </select>
         </label>
         <label className="reward-field"><span>Số lượng (1–9.999)</span><input type="number" min="1" max="9999" step="1" value={quantity} onChange={(event) => setQuantity(event.target.value)} /></label>
-        <div className="reward-expression"><span>Biểu thức attachment</span><code>{selectedOption && Number.isInteger(count) && count > 0 ? attachmentPreview : "—"}</code></div>
+        <div className="reward-expression"><span>Mã đính kèm gốc (attachment)</span><code>{selectedOption && Number.isInteger(count) && count > 0 ? attachmentPreview : "—"}</code></div>
         {catalogError && <p className="reward-error">{catalogError}</p>}
         {sendError && <p className="reward-error">{sendError}</p>}
         {sendMessage && <p className="reward-success">{sendMessage}</p>}

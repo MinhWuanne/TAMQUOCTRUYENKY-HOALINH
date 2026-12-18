@@ -201,19 +201,21 @@ adminRouter.post("/rewards/mail", requireAdminAuth, requireAdminPermission("rewa
   }
 
   const adminConnection = await getAdminDb().getConnection();
-  const gameConnection = await getCtxdMailWriteDb(server.id).getConnection();
+  let gameConnection: PoolConnection | undefined;
   let adminTransaction = false;
   let gameTransaction = false;
   try {
+    gameConnection = await getCtxdMailWriteDb(server.id).getConnection();
+    const gameConn = gameConnection;
     await adminConnection.beginTransaction(); adminTransaction = true;
-    await gameConnection.beginTransaction(); gameTransaction = true;
+    await gameConn.beginTransaction(); gameTransaction = true;
 
-    const [playerRows] = await gameConnection.execute<RewardPlayerRow[]>(
+    const [playerRows] = await gameConn.execute<RewardPlayerRow[]>(
       "SELECT player_id, player_name FROM player WHERE player_id = ? LIMIT 1", [playerId],
     );
     const player = playerRows[0];
     if (!player) {
-      await gameConnection.rollback(); gameTransaction = false;
+      await gameConn.rollback(); gameTransaction = false;
       await adminConnection.rollback(); adminTransaction = false;
       res.status(404).json({ error: "PLAYER_NOT_FOUND", message: "Không tìm thấy nhân vật trên máy chủ đã chọn." }); return;
     }
@@ -234,24 +236,24 @@ adminRouter.post("/rewards/mail", requireAdminAuth, requireAdminPermission("rewa
     const ledger = ledgerRows[0];
     if (!ledger || ledger.server_id !== server.id || Number(ledger.player_id) !== player.player_id ||
         ledger.item_code !== itemCode || Number(ledger.quantity) !== quantity || ledger.attachment !== attachment) {
-      await gameConnection.rollback(); gameTransaction = false;
+      await gameConn.rollback(); gameTransaction = false;
       await adminConnection.rollback(); adminTransaction = false;
       res.status(409).json({ error: "IDEMPOTENCY_KEY_CONFLICT", message: "Mã yêu cầu đã được dùng cho một nội dung gửi khác." }); return;
     }
     if (ledger.status === "SENT" && ledger.mail_vid !== null) {
-      await gameConnection.rollback(); gameTransaction = false;
+      await gameConn.rollback(); gameTransaction = false;
       await adminConnection.commit(); adminTransaction = false;
       res.json({ success: true, alreadySent: true, mailVid: ledger.mail_vid, playerId: player.player_id, playerName: player.player_name, attachment, serverLabel: server.label });
       return;
     }
 
-    const [existingRows] = await gameConnection.execute<ExistingMailRow[]>(
+    const [existingRows] = await gameConn.execute<ExistingMailRow[]>(
       "SELECT vid, to_id, attachment FROM mail WHERE to_id = ? AND guid = ? LIMIT 1",
       [player.player_id, requestId],
     );
     const existingMail = existingRows[0];
     if (existingMail && (Number(existingMail.to_id) !== player.player_id || existingMail.attachment !== attachment)) {
-      await gameConnection.rollback(); gameTransaction = false;
+      await gameConn.rollback(); gameTransaction = false;
       await adminConnection.rollback(); adminTransaction = false;
       res.status(409).json({ error: "MAIL_GUID_CONFLICT", message: "Mã yêu cầu đã tồn tại trong hộp thư với nội dung khác." }); return;
     }
@@ -260,13 +262,13 @@ adminRouter.post("/rewards/mail", requireAdminAuth, requireAdminPermission("rewa
     if (existingMail) {
       mailVid = Number(existingMail.vid);
     } else {
-      const [insertResult] = await gameConnection.execute<ResultSetHeader>(
+      const [insertResult] = await gameConn.execute<ResultSetHeader>(
         "INSERT INTO mail (mail_time, expire_time, type, from_id, from_name, to_id, title, content, attachment, has_read, has_deleted, attachment_attribute, start_time, guid, item) VALUES (NOW(), DATE_ADD(NOW(), INTERVAL 80 HOUR), 1, 0, 'T_COMM_10005', ?, '', '', ?, 0, 0, 'GM2', NOW(), ?, ?)",
         [player.player_id, attachment, requestId, attachment],
       );
       mailVid = Number(insertResult.insertId);
     }
-    await gameConnection.commit(); gameTransaction = false;
+    await gameConn.commit(); gameTransaction = false;
 
     await adminConnection.execute(
       "UPDATE gm_reward_mail_deliveries SET player_name = ?, status = 'SENT', mail_vid = ?, sent_at = CURRENT_TIMESTAMP(3) WHERE request_id = ?",
@@ -281,11 +283,11 @@ adminRouter.post("/rewards/mail", requireAdminAuth, requireAdminPermission("rewa
       expiryHours: 80, deliveryMode: "LEGACY_GM_MAIL_TABLE",
     });
   } catch (error) {
-    if (gameTransaction) await gameConnection.rollback().catch(() => undefined);
+    if (gameTransaction && gameConnection) await gameConnection.rollback().catch(() => undefined);
     if (adminTransaction) await adminConnection.rollback().catch(() => undefined);
     next(error);
   } finally {
-    gameConnection.release();
+    gameConnection?.release();
     adminConnection.release();
   }
 });

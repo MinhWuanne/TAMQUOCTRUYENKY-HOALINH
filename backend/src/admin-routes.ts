@@ -1,10 +1,12 @@
 import { Router } from "express";
 import { adminLogin, adminLogout, adminMe, hashAdminPassword, isAllowedAdminOrigin, recordAdminAudit, requireAdminAuth, requireAdminPermission } from "./admin-auth.js";
 import { isAdminDatabaseConfigured, getAdminDb } from "./admin-db.js";
-import type { RowDataPacket } from "mysql2";
+import type { ResultSetHeader, RowDataPacket } from "mysql2";
 import type { PoolConnection } from "mysql2/promise";
 import { randomUUID } from "node:crypto";
 import { getCtxdReadOnlyDb, getCtxdServer, isCtxdReadOnlyDatabaseConfigured, listCtxdServers } from "./ctxd-readonly-db.js";
+import { getCtxdMailWriteDb, isCtxdMailWriteDatabaseConfigured } from "./ctxd-mail-write-db.js";
+import { buildGmRewardAttachment } from "./gm-reward-mail.js";
 import { CTXD_REQUIRED_SCHEMA, inspectCtxdSchema } from "./ctxd-schema.js";
 import { getGmItemCatalog, getGmItemCatalogDiagnostics, searchGmItemCatalog, type GmItemCategory } from "./gm-item-catalog.js";
 
@@ -136,6 +138,156 @@ adminRouter.get("/catalog/items", requireAdminAuth, requireAdminPermission("item
     ignoredSourceLines: getGmItemCatalogDiagnostics().ignoredLines,
     items: filtered.slice(paging.offset, paging.offset + paging.limit),
   });
+});
+
+
+type RewardLedgerRow = RowDataPacket & {
+  request_id: string; server_id: string; player_id: number; player_name: string | null;
+  item_code: string; quantity: number; attachment: string; status: "PROCESSING" | "SENT";
+  mail_vid: number | null; created_at: Date; sent_at: Date | null;
+};
+type RewardPlayerRow = RowDataPacket & { player_id: number; player_name: string };
+type ExistingMailRow = RowDataPacket & { vid: number; to_id: number; attachment: string };
+
+adminRouter.get("/rewards/mail/history", requireAdminAuth, requireAdminPermission("rewards.read"), async (req, res, next) => {
+  const paging = pagination(req, 20);
+  const serverId = typeof req.query.server === "string" ? req.query.server.trim().toLowerCase() : "";
+  if (!paging || !serverId || !getCtxdServer(serverId)) {
+    res.status(400).json({ error: "INVALID_QUERY", message: "Cần chọn máy chủ hợp lệ và tham số phân trang." }); return;
+  }
+  try {
+    const [countRows] = await getAdminDb().execute<CountRow[]>(
+      "SELECT COUNT(*) AS total FROM gm_reward_mail_deliveries WHERE server_id = ?", [serverId],
+    );
+    const [rows] = await getAdminDb().execute<RewardLedgerRow[]>(
+      "SELECT request_id, server_id, player_id, player_name, item_code, quantity, attachment, status, mail_vid, created_at, sent_at FROM gm_reward_mail_deliveries WHERE server_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?",
+      [serverId, paging.limit, paging.offset],
+    );
+    res.json({
+      page: paging.page, pageSize: paging.limit, total: Number(countRows[0]?.total ?? 0),
+      deliveries: rows.map((row) => ({
+        requestId: row.request_id, serverId: row.server_id, playerId: row.player_id,
+        playerName: row.player_name, itemCode: row.item_code, quantity: row.quantity,
+        attachment: row.attachment, status: row.status, mailVid: row.mail_vid,
+        createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at),
+        sentAt: row.sent_at instanceof Date ? row.sent_at.toISOString() : row.sent_at ? String(row.sent_at) : null,
+      })),
+    });
+  } catch (error) { next(error); }
+});
+
+adminRouter.post("/rewards/mail", requireAdminAuth, requireAdminPermission("rewards.send"), async (req, res, next) => {
+  const serverId = typeof req.body?.server === "string" ? req.body.server.trim().toLowerCase() : "";
+  const playerId = Number(req.body?.playerId);
+  const itemCode = typeof req.body?.itemCode === "string" ? req.body.itemCode : "";
+  const quantity = Number(req.body?.quantity);
+  const requestId = typeof req.body?.requestId === "string" ? req.body.requestId.toLowerCase() : "";
+  const adminId = req.admin?.id;
+  if (!adminId || !/^[a-z0-9_-]{1,24}$/.test(serverId) ||
+      !Number.isSafeInteger(playerId) || playerId < 1 ||
+      !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 9999 ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(requestId)) {
+    res.status(400).json({ error: "INVALID_REWARD_INPUT", message: "Máy chủ, Player ID, số lượng hoặc mã yêu cầu không hợp lệ. Số lượng giới hạn 1–9.999." }); return;
+  }
+  const server = getCtxdServer(serverId);
+  if (!server) { res.status(400).json({ error: "CTXD_SERVER_REQUIRED", message: "Máy chủ không nằm trong danh sách cấu hình." }); return; }
+  if (!isCtxdMailWriteDatabaseConfigured(server.id)) {
+    res.status(503).json({ error: "CTXD_MAIL_WRITER_NOT_CONFIGURED", message: "Chưa cấu hình tài khoản MySQL riêng có quyền gửi thư cho máy chủ này." }); return;
+  }
+  let attachment: string;
+  try { attachment = buildGmRewardAttachment(itemCode, quantity); }
+  catch (error) {
+    res.status(400).json({ error: "INVALID_REWARD_ITEM", message: error instanceof Error ? error.message : "Mã phần thưởng không hợp lệ." }); return;
+  }
+
+  const adminConnection = await getAdminDb().getConnection();
+  const gameConnection = await getCtxdMailWriteDb(server.id).getConnection();
+  let adminTransaction = false;
+  let gameTransaction = false;
+  try {
+    await adminConnection.beginTransaction(); adminTransaction = true;
+    await gameConnection.beginTransaction(); gameTransaction = true;
+
+    const [playerRows] = await gameConnection.execute<RewardPlayerRow[]>(
+      "SELECT player_id, player_name FROM player WHERE player_id = ? LIMIT 1", [playerId],
+    );
+    const player = playerRows[0];
+    if (!player) {
+      await gameConnection.rollback(); gameTransaction = false;
+      await adminConnection.rollback(); adminTransaction = false;
+      res.status(404).json({ error: "PLAYER_NOT_FOUND", message: "Không tìm thấy nhân vật trên máy chủ đã chọn." }); return;
+    }
+
+    try {
+      await adminConnection.execute(
+        "INSERT INTO gm_reward_mail_deliveries (request_id, admin_user_id, server_id, player_id, player_name, item_code, quantity, attachment, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PROCESSING')",
+        [requestId, adminId, server.id, player.player_id, player.player_name, itemCode, quantity, attachment],
+      );
+    } catch (error) {
+      if ((error as { code?: string }).code !== "ER_DUP_ENTRY") throw error;
+    }
+
+    const [ledgerRows] = await adminConnection.execute<RewardLedgerRow[]>(
+      "SELECT request_id, server_id, player_id, player_name, item_code, quantity, attachment, status, mail_vid, created_at, sent_at FROM gm_reward_mail_deliveries WHERE request_id = ? FOR UPDATE",
+      [requestId],
+    );
+    const ledger = ledgerRows[0];
+    if (!ledger || ledger.server_id !== server.id || Number(ledger.player_id) !== player.player_id ||
+        ledger.item_code !== itemCode || Number(ledger.quantity) !== quantity || ledger.attachment !== attachment) {
+      await gameConnection.rollback(); gameTransaction = false;
+      await adminConnection.rollback(); adminTransaction = false;
+      res.status(409).json({ error: "IDEMPOTENCY_KEY_CONFLICT", message: "Mã yêu cầu đã được dùng cho một nội dung gửi khác." }); return;
+    }
+    if (ledger.status === "SENT" && ledger.mail_vid !== null) {
+      await gameConnection.rollback(); gameTransaction = false;
+      await adminConnection.commit(); adminTransaction = false;
+      res.json({ success: true, alreadySent: true, mailVid: ledger.mail_vid, playerId: player.player_id, playerName: player.player_name, attachment, serverLabel: server.label });
+      return;
+    }
+
+    const [existingRows] = await gameConnection.execute<ExistingMailRow[]>(
+      "SELECT vid, to_id, attachment FROM mail WHERE to_id = ? AND guid = ? LIMIT 1",
+      [player.player_id, requestId],
+    );
+    const existingMail = existingRows[0];
+    if (existingMail && (Number(existingMail.to_id) !== player.player_id || existingMail.attachment !== attachment)) {
+      await gameConnection.rollback(); gameTransaction = false;
+      await adminConnection.rollback(); adminTransaction = false;
+      res.status(409).json({ error: "MAIL_GUID_CONFLICT", message: "Mã yêu cầu đã tồn tại trong hộp thư với nội dung khác." }); return;
+    }
+
+    let mailVid: number;
+    if (existingMail) {
+      mailVid = Number(existingMail.vid);
+    } else {
+      const [insertResult] = await gameConnection.execute<ResultSetHeader>(
+        "INSERT INTO mail (mail_time, expire_time, type, from_id, from_name, to_id, title, content, attachment, has_read, has_deleted, attachment_attribute, start_time, guid, item) VALUES (NOW(), DATE_ADD(NOW(), INTERVAL 80 HOUR), 1, 0, 'T_COMM_10005', ?, '', '', ?, 0, 0, 'GM2', NOW(), ?, ?)",
+        [player.player_id, attachment, requestId, attachment],
+      );
+      mailVid = Number(insertResult.insertId);
+    }
+    await gameConnection.commit(); gameTransaction = false;
+
+    await adminConnection.execute(
+      "UPDATE gm_reward_mail_deliveries SET player_name = ?, status = 'SENT', mail_vid = ?, sent_at = CURRENT_TIMESTAMP(3) WHERE request_id = ?",
+      [player.player_name, mailVid, requestId],
+    );
+    await auditOnConnection(adminConnection, adminId, "reward.mail.send", req);
+    await adminConnection.commit(); adminTransaction = false;
+
+    res.status(201).json({
+      success: true, alreadySent: false, mailVid, playerId: player.player_id,
+      playerName: player.player_name, attachment, serverLabel: server.label,
+      expiryHours: 80, deliveryMode: "LEGACY_GM_MAIL_TABLE",
+    });
+  } catch (error) {
+    if (gameTransaction) await gameConnection.rollback().catch(() => undefined);
+    if (adminTransaction) await adminConnection.rollback().catch(() => undefined);
+    next(error);
+  } finally {
+    gameConnection.release();
+    adminConnection.release();
+  }
 });
 
 // These adapters issue SELECT statements only and use a separately provisioned CTXD read-only DB account.

@@ -31,6 +31,9 @@ test("GM role permission matrix keeps viewer read-only and reserves account mana
   assert.ok(rolePermissions.OPERATOR.includes("audit.read"));
   assert.equal(rolePermissions.ADMIN.includes("admins.manage"), false);
   assert.ok(rolePermissions.SUPER_ADMIN.includes("admins.manage"));
+  assert.ok(rolePermissions.ADMIN.includes("rewards.send"));
+  assert.equal(rolePermissions.OPERATOR.includes("rewards.send"), false);
+  assert.equal(rolePermissions.VIEWER.includes("rewards.send"), false);
 });
 
 

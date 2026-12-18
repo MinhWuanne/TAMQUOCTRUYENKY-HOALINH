@@ -13,7 +13,7 @@ export type AdminPermission =
   | "dashboard.read" | "items.read" | "players.read" | "players.write"
   | "vip.read" | "vip.write" | "month.read" | "month.write"
   | "roulette.read" | "roulette.write" | "chariot.read" | "chariot.write"
-  | "servers.read" | "servers.write" | "audit.read" | "admins.manage";
+  | "servers.read" | "servers.write" | "audit.read" | "admins.manage" | "rewards.read" | "rewards.send";
 
 export type AuthenticatedAdmin = { id: string; email: string; displayName: string; role: AdminRole };
 type AdminRow = RowDataPacket & { id: string; email: string; display_name: string; password_hash: string; role: AdminRole; status: "ACTIVE" | "DISABLED" };
@@ -26,8 +26,8 @@ declare global {
 }
 
 export const rolePermissions: Record<AdminRole, readonly AdminPermission[]> = {
-  SUPER_ADMIN: ["dashboard.read","items.read","players.read","players.write","vip.read","vip.write","month.read","month.write","roulette.read","roulette.write","chariot.read","chariot.write","servers.read","servers.write","audit.read","admins.manage"],
-  ADMIN: ["dashboard.read","items.read","players.read","players.write","vip.read","vip.write","month.read","month.write","roulette.read","roulette.write","chariot.read","chariot.write","servers.read","servers.write","audit.read"],
+  SUPER_ADMIN: ["dashboard.read","items.read","players.read","players.write","vip.read","vip.write","month.read","month.write","roulette.read","roulette.write","chariot.read","chariot.write","servers.read","servers.write","audit.read","admins.manage","rewards.read","rewards.send"],
+  ADMIN: ["dashboard.read","items.read","players.read","players.write","vip.read","vip.write","month.read","month.write","roulette.read","roulette.write","chariot.read","chariot.write","servers.read","servers.write","audit.read","rewards.read","rewards.send"],
   OPERATOR: ["dashboard.read","items.read","players.read","vip.read","month.read","roulette.read","chariot.read","servers.read","audit.read"],
   VIEWER: ["dashboard.read","items.read","players.read","vip.read","month.read","roulette.read","chariot.read","servers.read"],
 };

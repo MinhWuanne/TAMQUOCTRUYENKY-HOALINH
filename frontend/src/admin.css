@@ -112,3 +112,43 @@
 .catalog-kind{display:inline-block;padding:4px 7px;border:1px solid #b9945d44;color:#d7bc89;font-size:9px;white-space:nowrap}
 .catalog-name{font-family:"Noto Serif SC",serif;color:#e8e0d2}
 @media(max-width:620px){.catalog-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* GM reward mail */
+.reward-mail{padding-bottom:18px}
+.reward-warning{margin:16px 19px 0;padding:13px 15px;border:1px solid #a9854a55;background:#b58a3d0d;color:#d6b77c}
+.reward-warning strong{font-size:10px}
+.reward-warning p{margin:5px 0 0;color:#a5afbc;font-size:9px;line-height:1.7}
+.reward-form-wrap{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:18px 19px}
+.reward-card{min-width:0;padding:16px;border:1px solid #2b3b4e;background:#101a27}
+.reward-card-heading{display:flex;align-items:center;gap:11px;margin-bottom:15px}
+.reward-card-heading>span{width:28px;height:28px;display:grid;place-items:center;border:1px solid #b9945d66;color:#d2b47d;font:600 10px Cinzel,serif}
+.reward-card-heading strong{display:block;color:#e2d8c7;font-size:11px}
+.reward-card-heading small{display:block;margin-top:4px;color:#8290a1;font-size:8px}
+.reward-search-form{display:flex;align-items:end;gap:8px}
+.reward-field{display:flex;flex:1;flex-direction:column;gap:6px;min-width:0;color:#9aa8b8;font-size:9px}
+.reward-field input,.reward-field select{height:35px;min-width:0;width:100%;padding:0 10px;border:1px solid #344256;background:#0b141f;color:#e1e5ea;font:10px "Be Vietnam Pro",sans-serif;outline:none}
+.reward-field input:focus,.reward-field select:focus{border-color:#b9945d}
+.reward-search-form .outline-button{white-space:nowrap;cursor:pointer}
+.reward-player-list{display:grid;gap:5px;margin-top:12px;max-height:220px;overflow:auto}
+.reward-player-list button{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 11px;border:1px solid #29384a;background:#111c29;color:#cbd3dc;text-align:left;cursor:pointer}
+.reward-player-list button.selected{border-color:#b9945d;background:#b9945d12}
+.reward-player-list strong{display:block;font-size:10px}
+.reward-player-list small{display:block;margin-top:4px;color:#8493a4;font-size:8px}
+.reward-player-list b{color:#c8a66e;font-size:8px;white-space:nowrap}
+.reward-selected-player{margin-top:11px;padding:9px 10px;border:1px solid #718d6255;background:#8ca87510;color:#a9bd9b;font-size:9px}
+.reward-selected-player strong{color:#dce6d5}
+.reward-card>.reward-field{margin:0 0 13px}
+.reward-expression{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 11px;border:1px solid #29384a;background:#0b141f;color:#8795a6;font-size:8px}
+.reward-expression code{color:#d4b47b;font:10px Consolas,monospace}
+.reward-submit{width:100%;justify-content:center;margin-top:14px}
+.reward-error,.reward-success{margin:10px 0 0;padding:9px 11px;font-size:9px;line-height:1.6}
+.reward-error{border:1px solid #b66d5d55;background:#a64f3b12;color:#dfa092}
+.reward-success{border:1px solid #7d9c6b55;background:#8ca87510;color:#b7cda8}
+.reward-history{padding:0 19px}
+.reward-history-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 11px}
+.reward-history-heading h3{margin:0;color:#e2d8c7;font:600 14px "Noto Serif SC",serif}
+.reward-history-heading p{margin:4px 0 0;color:#8290a1;font-size:8px}
+.reward-history .table-wrap{border:1px solid #29384a}
+@media(max-width:850px){.reward-form-wrap{grid-template-columns:1fr}}
+@media(max-width:620px){.reward-form-wrap{padding:13px}.reward-search-form{align-items:stretch;flex-direction:column}.reward-search-form .outline-button{width:max-content}.reward-history{padding:0 13px}.reward-history-heading{align-items:flex-start}}

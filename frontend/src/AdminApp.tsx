@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import "./admin.css";
 
-type PageId = "overview" | "items" | "players" | "roulette" | "month" | "chariot" | "vip" | "servers" | "audit" | "admins";
+type PageId = "overview" | "items" | "players" | "rewards" | "roulette" | "month" | "chariot" | "vip" | "servers" | "audit" | "admins";
 type Row = Record<string, string | number>;
 type LivePage = "players" | "roulette" | "vip" | "month" | "chariot";
 type CtxdServerOption = { id: string; label: string; serverId: string | null };
@@ -16,6 +16,7 @@ const nav: { group: string; items: { id: PageId; label: string; icon: string }[]
   ] },
   { group: "QUẢN LÝ NGƯỜI CHƠI", items: [
     { id: "players", label: "Tài khoản & nhân vật", icon: "♙" },
+    { id: "rewards", label: "Phát thưởng qua thư", icon: "✉" },
     { id: "vip", label: "Tra cứu VIP", icon: "✦" },
     { id: "month", label: "Thẻ tháng", icon: "▣" },
     { id: "roulette", label: "Vòng quay", icon: "◉" },
@@ -30,7 +31,8 @@ const nav: { group: string; items: { id: PageId; label: string; icon: string }[]
 
 const pageMeta: Record<PageId, { title: string; subtitle: string; eyebrow: string }> = {
   overview: { title: "Bảng điều khiển", subtitle: "Tổng quan vận hành hệ thống Tam Quốc Truyền Kỳ.", eyebrow: "TỔNG QUAN HỆ THỐNG" },
-  items: { title: "Danh mục tướng & vật phẩm", subtitle: "Tra cứu danh mục phần thưởng được khai báo trong GM gốc; chưa thực hiện thao tác cấp vật phẩm.", eyebrow: "ORIGINAL GM ITEM CATALOG" },
+  items: { title: "Danh mục tướng & vật phẩm", subtitle: "Tra cứu mã phần thưởng gốc và đối chiếu ID.", eyebrow: "ORIGINAL GM ITEM CATALOG" },
+  rewards: { title: "Phát thưởng qua thư", subtitle: "Gửi tướng, vật phẩm, vàng và kim cương cho nhân vật qua hộp thư GM.", eyebrow: "GM REWARD DELIVERY" },
   players: { title: "Tài khoản & nhân vật", subtitle: "Tra cứu người chơi và theo dõi trạng thái nhân vật.", eyebrow: "PLAYER MANAGEMENT" },
   roulette: { title: "Quản lý vòng quay", subtitle: "Theo dõi lượt quay hiện có và tổng lượt quay của nhân vật.", eyebrow: "DRAW MANAGEMENT" },
   month: { title: "Thẻ tháng", subtitle: "Theo dõi trạng thái thẻ 7 ngày và 30 ngày.", eyebrow: "MONTH CARD" },
@@ -203,7 +205,7 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
         </div>
         <div className="admin-profile"><div className="profile-avatar">GM</div><div className="profile-copy"><strong>{admin.displayName}</strong><small>{admin.role}</small></div><span className="online-dot" /></div>
         <nav className="admin-nav">
-          {nav.map((group) => ({ ...group, items: group.items.filter((item) => (item.id !== "admins" || admin.role === "SUPER_ADMIN") && (item.id !== "audit" || admin.role !== "VIEWER")) })).filter((group) => group.items.length > 0).map((group) => <div className="nav-group" key={group.group}>
+          {nav.map((group) => ({ ...group, items: group.items.filter((item) => (item.id !== "admins" || admin.role === "SUPER_ADMIN") && (item.id !== "audit" || admin.role !== "VIEWER") && (item.id !== "rewards" || admin.role === "SUPER_ADMIN" || admin.role === "ADMIN")) })).filter((group) => group.items.length > 0).map((group) => <div className="nav-group" key={group.group}>
             <div className="nav-caption">{group.group}</div>
             {group.items.map((item) => <button key={item.id} className={`nav-item ${page === item.id ? "active" : ""}`} onClick={() => selectPage(item.id)}><span className="nav-icon">{item.icon}</span><span>{item.label}</span>{page === item.id && <b />}</button>)}
           </div>)}
@@ -223,6 +225,7 @@ export default function AdminApp({ admin, onLogout }: { admin: { displayName: st
           {liveState === "unavailable" && isLivePage && <div className="live-error" role="status">{liveError} Đang hiển thị dữ liệu mẫu để giữ giao diện hoạt động.</div>}
 
           {page === "items" && <ItemCatalog key={pageRefreshKey} />}
+          {page === "rewards" && (admin.role === "SUPER_ADMIN" || admin.role === "ADMIN") && <RewardMail key={pageRefreshKey} selectedServer={selectedServer} />}
           {page === "overview" && <Overview key={pageRefreshKey} onNavigate={selectPage} selectedServer={selectedServer} />}
           {page === "servers" && <Servers key={pageRefreshKey} onNotify={notify} selectedServer={selectedServer} />}
           {page === "audit" && <Audit key={pageRefreshKey} />}
@@ -299,9 +302,188 @@ function ItemCatalog() {
       {loading && <tr><td colSpan={5} className="empty-cell">Đang tải danh mục...</td></tr>}
     </tbody></table></div>
     <div className="table-footer"><span>Trang {page} / {pageCount} · {total.toLocaleString("vi-VN")} mục · danh mục tĩnh, không phụ thuộc database người chơi</span><div><button disabled={page <= 1 || loading} onClick={() => setPage((value) => Math.max(1, value - 1))}>‹</button><button className="current-page">{page} / {pageCount}</button><button disabled={page >= pageCount || loading} onClick={() => setPage((value) => Math.min(pageCount, value + 1))}>›</button></div></div>
-    <p className="source-note">Nguồn: package/qqsg/127.0.0.1/gm/item.txt. Tên được giữ nguyên như bản gốc để đối chiếu ID. {ignoredLines ? ignoredLines + " dòng sai định dạng semicolon của PHP GM gốc không được đưa vào danh sách." : ""} Danh mục này là allowlist phần thưởng của GM, không phải toàn bộ bảng cấu hình vật phẩm trong game. Chức năng gửi thư/cấp vật phẩm sẽ chỉ bật sau khi xác minh Java xử lý attachment.</p>
+    <p className="source-note">Nguồn: package/qqsg/127.0.0.1/gm/item.txt. Tên được giữ nguyên như bản gốc để đối chiếu ID. {ignoredLines ? ignoredLines + " dòng sai định dạng semicolon của PHP GM gốc không được đưa vào danh sách." : ""} Danh mục này là allowlist phần thưởng của GM, không phải toàn bộ bảng cấu hình vật phẩm trong game. Chức năng gửi thư dùng allowlist này và đường ghi mail tương thích GM PHP gốc; xem mục Phát thưởng qua thư.</p>
   </section>;
 }
+
+type RewardPlayer = { id: number; name: string; level?: number; vip?: number; nation?: string; status?: string };
+type RewardHistoryItem = { requestId: string; playerId: number; playerName: string | null; attachment: string; status: string; mailVid: number | null; createdAt: string; sentAt: string | null };
+type RewardOption = { code: string; name: string; category: string };
+
+function RewardMail({ selectedServer }: { selectedServer: string }) {
+  const [catalog, setCatalog] = useState<GmCatalogItem[]>([]);
+  const [catalogError, setCatalogError] = useState("");
+  const [playerQuery, setPlayerQuery] = useState("");
+  const [playersFound, setPlayersFound] = useState<RewardPlayer[]>([]);
+  const [selectedPlayer, setSelectedPlayer] = useState<RewardPlayer | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState("");
+  const [itemCode, setItemCode] = useState("");
+  const [quantity, setQuantity] = useState("1");
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState("");
+  const [sendMessage, setSendMessage] = useState("");
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
+  const [history, setHistory] = useState<RewardHistoryItem[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
+  const [historyRefresh, setHistoryRefresh] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/admin/catalog/items?page=1&limit=100&category=all", { credentials: "include", signal: controller.signal })
+      .then(async (response) => {
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(body.message || "Không thể tải danh mục phần thưởng.");
+        return body as GmCatalogPayload;
+      })
+      .then((body) => {
+        const available = body.items.filter((item) => item.code === "diamond" || ["hero", "item", "resource"].includes(item.category));
+        setCatalog(available);
+        setItemCode((current) => current || available.find((item) => item.category === "hero")?.code || available[0]?.code || "gold");
+      })
+      .catch((reason: unknown) => { if (!controller.signal.aborted) setCatalogError(reason instanceof Error ? reason.message : "Không thể tải danh mục."); });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (!selectedServer) { setHistory([]); setHistoryError("Chưa chọn máy chủ CTXD."); return; }
+    const controller = new AbortController();
+    setHistoryLoading(true); setHistoryError("");
+    const params = new URLSearchParams({ server: selectedServer, page: "1", limit: "20" });
+    fetch("/api/admin/rewards/mail/history?" + params.toString(), { credentials: "include", signal: controller.signal })
+      .then(async (response) => {
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(body.message || "Không thể tải lịch sử gửi.");
+        return body as { deliveries?: RewardHistoryItem[] };
+      })
+      .then((body) => setHistory(Array.isArray(body.deliveries) ? body.deliveries : []))
+      .catch((reason: unknown) => { if (!controller.signal.aborted) { setHistory([]); setHistoryError(reason instanceof Error ? reason.message : "Không thể tải lịch sử gửi."); } })
+      .finally(() => { if (!controller.signal.aborted) setHistoryLoading(false); });
+    return () => controller.abort();
+  }, [selectedServer, historyRefresh]);
+
+  const options: RewardOption[] = [
+    { code: "gold", name: "Vàng", category: "currency" },
+    ...catalog.map((item) => ({
+      code: item.code,
+      name: item.code === "diamond" ? "Kim cương" : item.name,
+      category: item.category,
+    })),
+  ];
+  const selectedOption = options.find((item) => item.code === itemCode);
+  const count = Number(quantity);
+  const attachmentPreview = itemCode === "gold" || itemCode === "diamond"
+    ? itemCode + "," + quantity
+    : itemCode + quantity;
+
+  async function searchPlayer(event: FormEvent) {
+    event.preventDefault();
+    if (!selectedServer) { setSearchError("Hãy chọn máy chủ trước khi tra cứu."); return; }
+    if (!playerQuery.trim()) { setSearchError("Nhập tên nhân vật hoặc Player ID."); return; }
+    setSearching(true); setSearchError(""); setPlayersFound([]); setSelectedPlayer(null);
+    try {
+      const params = new URLSearchParams({ server: selectedServer, page: "1", limit: "10", q: playerQuery.trim() });
+      const response = await fetch("/api/admin/players?" + params.toString(), { credentials: "include" });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.message || "Không thể tra cứu người chơi.");
+      if (body.source !== "CTXD_READ_ONLY" || !Array.isArray(body.items)) throw new Error("Nguồn dữ liệu người chơi không hợp lệ.");
+      setPlayersFound(body.items as RewardPlayer[]);
+      if (body.items.length === 0) setSearchError("Không tìm thấy nhân vật phù hợp trên máy chủ đã chọn.");
+    } catch (reason) {
+      setSearchError(reason instanceof Error ? reason.message : "Không thể tra cứu người chơi.");
+    } finally { setSearching(false); }
+  }
+
+  async function submitReward(event: FormEvent) {
+    event.preventDefault();
+    setSendError(""); setSendMessage("");
+    if (!selectedServer) { setSendError("Chưa chọn máy chủ."); return; }
+    if (!selectedPlayer) { setSendError("Hãy tra cứu và chọn nhân vật nhận thưởng."); return; }
+    if (!selectedOption) { setSendError("Hãy chọn phần thưởng."); return; }
+    if (!Number.isInteger(count) || count < 1 || count > 9999) { setSendError("Số lượng phải từ 1 đến 9.999."); return; }
+    const confirmed = window.confirm(
+      "Xác nhận gửi thư GM?\n\nMáy chủ: " + selectedServer +
+      "\nNhân vật: " + selectedPlayer.name + " (#" + selectedPlayer.id + ")" +
+      "\nPhần thưởng: " + selectedOption.name + " × " + count +
+      "\nBiểu thức: " + attachmentPreview
+    );
+    if (!confirmed) return;
+    setSending(true);
+    try {
+      const response = await fetch("/api/admin/rewards/mail", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ server: selectedServer, playerId: selectedPlayer.id, itemCode, quantity: count, requestId }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.message || "Gửi thư thất bại.");
+      setSendMessage(body.alreadySent
+        ? "Yêu cầu này đã được gửi trước đó. Không tạo thư trùng."
+        : "Đã ghi thư #" + body.mailVid + " cho " + body.playerName + " (" + body.attachment + ").");
+      setRequestId(crypto.randomUUID());
+      setHistoryRefresh((value) => value + 1);
+    } catch (reason) {
+      setSendError(reason instanceof Error ? reason.message : "Gửi thư thất bại. Có thể thử lại bằng cùng yêu cầu hiện tại.");
+    } finally { setSending(false); }
+  }
+
+  return <section className="data-section reward-mail">
+    <div className="section-toolbar">
+      <div><h2>Gửi phần thưởng qua thư</h2><p>Máy chủ đang chọn: {selectedServer || "Chưa cấu hình"} · chỉ ADMIN và SUPER_ADMIN được gửi</p></div>
+      <span className="readonly-tag">GM MAIL</span>
+    </div>
+    <div className="reward-warning">
+      <strong>Phương thức gửi tương thích GM PHP gốc</strong>
+      <p>Thư được ghi vào bảng mail với hạn 80 giờ. Đường này không phát Java push realtime; người chơi đang online có thể cần làm mới hộp thư hoặc đăng nhập lại. Cần cấu hình tài khoản MySQL writer riêng, không dùng tài khoản reader.</p>
+    </div>
+    <div className="reward-form-wrap">
+      <div className="reward-card">
+        <div className="reward-card-heading"><span>01</span><div><strong>Người nhận</strong><small>Tra cứu trực tiếp từ bảng player của máy chủ đã chọn</small></div></div>
+        <form className="reward-search-form" onSubmit={searchPlayer}>
+          <label className="reward-field"><span>Tên nhân vật hoặc Player ID</span><input value={playerQuery} onChange={(event) => setPlayerQuery(event.target.value)} placeholder="Nhập tên hoặc ID..." maxLength={80} /></label>
+          <button className="outline-button" type="submit" disabled={searching || !selectedServer}>{searching ? "Đang tìm..." : "Tra cứu"}</button>
+        </form>
+        {searchError && <p className="reward-error">{searchError}</p>}
+        {playersFound.length > 0 && <div className="reward-player-list">
+          {playersFound.map((player) => <button type="button" key={player.id} className={selectedPlayer?.id === player.id ? "selected" : ""} onClick={() => setSelectedPlayer(player)}>
+            <span><strong>{player.name}</strong><small>#{player.id} · Cấp {player.level ?? "—"} · VIP {player.vip ?? "—"}</small></span><b>{selectedPlayer?.id === player.id ? "Đã chọn" : "Chọn"}</b>
+          </button>)}
+        </div>}
+        {selectedPlayer && <div className="reward-selected-player">Người nhận: <strong>{selectedPlayer.name}</strong> · Player ID {selectedPlayer.id}</div>}
+      </div>
+      <form className="reward-card" onSubmit={submitReward}>
+        <div className="reward-card-heading"><span>02</span><div><strong>Phần thưởng</strong><small>Chỉ sử dụng mã hợp lệ từ danh mục GM gốc</small></div></div>
+        <label className="reward-field"><span>Loại phần thưởng</span>
+          <select value={itemCode} onChange={(event) => setItemCode(event.target.value)} disabled={catalog.length === 0}>
+            <option value="">Chọn phần thưởng...</option>
+            {options.map((item) => <option key={item.code} value={item.code}>{item.name} · {item.code}</option>)}
+          </select>
+        </label>
+        <label className="reward-field"><span>Số lượng (1–9.999)</span><input type="number" min="1" max="9999" step="1" value={quantity} onChange={(event) => setQuantity(event.target.value)} /></label>
+        <div className="reward-expression"><span>Biểu thức attachment</span><code>{selectedOption && Number.isInteger(count) && count > 0 ? attachmentPreview : "—"}</code></div>
+        {catalogError && <p className="reward-error">{catalogError}</p>}
+        {sendError && <p className="reward-error">{sendError}</p>}
+        {sendMessage && <p className="reward-success">{sendMessage}</p>}
+        <button className="gold-button reward-submit" type="submit" disabled={sending || !selectedServer || !selectedPlayer || !selectedOption || !Number.isInteger(count) || count < 1 || count > 9999}>
+          {sending ? "Đang gửi thư..." : "✉  Xác nhận gửi thư"}
+        </button>
+      </form>
+    </div>
+    <div className="reward-history">
+      <div className="reward-history-heading"><div><h3>Lịch sử gửi gần đây</h3><p>20 yêu cầu gần nhất trên máy chủ đã chọn</p></div><button className="outline-button" onClick={() => setHistoryRefresh((value) => value + 1)}>↻ Làm mới</button></div>
+      {historyError && <p className="reward-error">{historyError}</p>}
+      <div className="table-wrap"><table><thead><tr><th>THỜI GIAN</th><th>NHÂN VẬT</th><th>PLAYER ID</th><th>PHẦN THƯỞNG</th><th>MAIL VID</th><th>TRẠNG THÁI</th></tr></thead><tbody>
+        {history.map((entry) => <tr key={entry.requestId}><td>{new Date(entry.createdAt).toLocaleString("vi-VN")}</td><td>{entry.playerName ?? "—"}</td><td className="mono">{entry.playerId}</td><td><code>{entry.attachment}</code></td><td className="mono">{entry.mailVid ?? "—"}</td><td><Status value={entry.status === "SENT" ? "Đã gửi" : entry.status} /></td></tr>)}
+        {historyLoading && <tr><td colSpan={6} className="empty-cell">Đang tải lịch sử...</td></tr>}
+        {!historyLoading && !historyError && history.length === 0 && <tr><td colSpan={6} className="empty-cell">Chưa có lịch sử gửi trên máy chủ này.</td></tr>}
+      </tbody></table></div>
+    </div>
+    <p className="source-note">Nguồn nghiệp vụ: package/qqsg/127.0.0.1/gm/playerquery.php và log/mail*.log trong QQSG-SERVER-RESEARCH. Mỗi lần gửi tạo một thư riêng; không tự động gửi thử hoặc tạo nhân vật mẫu.</p>
+  </section>;
+}
+
 function Overview({ onNavigate, selectedServer }: { onNavigate: (id: PageId) => void; selectedServer: string }) {
   const [summary, setSummary] = useState<{ serverLabel: string; totalPlayers: number; lockedAccounts: number; vip5Plus: number } | null>(null);
   const [health, setHealth] = useState<{ gmDatabase: string; ctxdReadOnlyDatabase: string; ctxdServerLabel: string | null; ctxdServers?: CtxdServerHealth[] } | null>(null);

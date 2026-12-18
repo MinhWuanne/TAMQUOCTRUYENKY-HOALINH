@@ -52,7 +52,7 @@ const players: Row[] = [
   { id: "100006", name: "Tử Long", server: "S2 · Khai Nguyên", nation: "Ngô", level: 99, status: "Đang hoạt động", power: "2.14M", vip: 12 },
 ];
 
-const data: Record<Exclude<PageId, "overview" | "items" | "players" | "servers" | "audit" | "admins">, Row[]> = {
+const data: Record<Exclude<PageId, "overview" | "items" | "players" | "rewards" | "servers" | "audit" | "admins">, Row[]> = {
   roulette: [
     { id: "100001", name: "Long Hổ", total: 126, available: 8, server: "S1 · Hoa Linh" },
     { id: "100002", name: "Thanh Vân", total: 82, available: 3, server: "S1 · Hoa Linh" },

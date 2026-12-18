@@ -9,7 +9,7 @@ function configuredWriteUrl(serverId: string): string | null {
   const suffix = server.id.toUpperCase().replace(/-/g, "_");
   const value = server.id === "default"
     ? process.env.CTXD_GM_WRITE_DATABASE_URL?.trim()
-    : process.env[\`CTXD_GM_WRITE_DATABASE_URL_\${suffix}\`]?.trim();
+    : process.env["CTXD_GM_WRITE_DATABASE_URL_" + suffix]?.trim();
   return value || null;
 }
 
@@ -26,7 +26,7 @@ export function getCtxdMailWriteDb(serverId: string): mysql.Pool {
   if (!configuredUrl) throw new Error("CTXD GM mail writer is not configured for this server.");
   const url = new URL(configuredUrl);
   if (url.protocol !== "mysql:") throw new Error("CTXD GM mail writer URLs must use mysql://.");
-  const database = decodeURIComponent(url.pathname.replace(/^\\//, ""));
+  const database = decodeURIComponent(url.pathname.slice(1));
   if (!database) throw new Error("CTXD GM mail writer URL must include a database name.");
   const pool = mysql.createPool({
     host: url.hostname,

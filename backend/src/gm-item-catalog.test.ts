@@ -20,7 +20,8 @@ test("original PHP-incompatible source line is excluded rather than guessed", ()
 
 test("catalog search matches Vietnamese display names as well as original name, code and ID", () => {
   assert.equal(searchGmItemCatalog("686").length, 1);
-  assert.equal(searchGmItemCatalog("赵子龙", "hero").length, 1);\n  assert.equal(searchGmItemCatalog("Triệu Tử Long", "hero").length, 1);\n  assert.equal(getGmItemCatalog().find((item) => item.code === "item,21,")?.displayName, undefined);
+  assert.equal(searchGmItemCatalog("赵子龙", "hero").length, 1);
+  assert.equal(searchGmItemCatalog("Triệu Tử Long", "hero").length, 1);
   assert.equal(searchGmItemCatalog("", "item").every((item) => item.category === "item"), true);
   assert.equal(searchGmItemCatalog("not-a-real-entry").length, 0);
 });

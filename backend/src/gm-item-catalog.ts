@@ -198,7 +198,8 @@ function parseOriginalCatalog(): { items: GmCatalogItem[]; ignoredLines: number 
     const kind = tokens[0] ?? "";
     const category: GmItemCategory = kind === "hero" ? "hero" : kind === "item" ? "item" : kind === "diamond" || kind === "diamond1" ? "currency" : kind === "tech" ? "resource" : "other";
     const numericId = tokens[1] ?? "";
-    const localized = localizedName(name);\n    items.push({ code, category, id: numericId.length > 0 && [...numericId].every((character) => character >= "0" && character <= "9") ? Number(numericId) : null, name, displayName: localized.value, translationStatus: localized.status, line: index + 1 });
+    const localized = localizedName(name);
+    items.push({ code, category, id: numericId.length > 0 && [...numericId].every((character) => character >= "0" && character <= "9") ? Number(numericId) : null, name, displayName: localized.value, translationStatus: localized.status, line: index + 1 });
   });
   return { items, ignoredLines };
 }
